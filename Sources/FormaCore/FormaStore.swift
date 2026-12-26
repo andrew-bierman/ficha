@@ -1,0 +1,112 @@
+import Foundation
+import Observation
+
+/// Persists `WidgetDocument` specs in the shared App Group container (with `UserDefaults.standard` fallback)
+/// and provides JSON import/export helpers.
+@MainActor
+@Observable
+public final class FormaStore {
+    public static let appGroupID = "group.dev.forma.shared"
+    private static let storageKey = "forma.widget.documents.v1"
+
+    public private(set) var documents: [WidgetDocument] = []
+
+    private let defaults: UserDefaults
+    private let validator = FormaValidator()
+
+    public init(defaults: UserDefaults? = nil) {
+        if let defaults {
+            self.defaults = defaults
+        } else if let groupDefaults = UserDefaults(suiteName: Self.appGroupID) {
+            self.defaults = groupDefaults
+        } else {
+            self.defaults = .standard
+        }
+        self.documents = loadDocuments()
+        seedPresetsIfNeeded()
+    }
+
+    /// Loads all saved widget documents from persistence.
+    @discardableResult
+    public func loadDocuments() -> [WidgetDocument] {
+        guard let data = defaults.data(forKey: Self.storageKey) else {
+            return []
+        }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let decoded = try? decoder.decode([WidgetDocument].self, from: data) else {
+            return []
+        }
+        self.documents = decoded
+        return decoded
+    }
+
+    /// Saves the provided list of widget documents to persistence.
+    public func saveDocuments(_ newDocuments: [WidgetDocument]) {
+        self.documents = newDocuments
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(newDocuments) {
+            defaults.set(data, forKey: Self.storageKey)
+        }
+    }
+
+    /// Inserts or updates a widget document by `id`.
+    public func upsert(_ document: WidgetDocument) {
+        var updated = documents
+        var stamped = document
+        stamped.updatedAt = Date()
+        if let index = updated.firstIndex(where: { $0.id == stamped.id }) {
+            updated[index] = stamped
+        } else {
+            updated.insert(stamped, at: 0)
+        }
+        saveDocuments(updated)
+    }
+
+    /// Deletes a widget document by `id`.
+    public func delete(id: UUID) {
+        let updated = documents.filter { $0.id != id }
+        saveDocuments(updated)
+    }
+
+    /// Finds a widget document by `id`.
+    public func document(id: UUID) -> WidgetDocument? {
+        documents.first(where: { $0.id == id })
+    }
+
+    /// Seeds the 5 starter presets on first launch if no documents exist.
+    public func seedPresetsIfNeeded() {
+        guard documents.isEmpty else { return }
+        saveDocuments(FormaPresets.all)
+    }
+
+    /// Resets/restores any missing starter presets without deleting user widgets.
+    public func restorePresets() {
+        var updated = documents
+        for preset in FormaPresets.all where !updated.contains(where: { $0.id == preset.id }) {
+            updated.append(preset)
+        }
+        saveDocuments(updated)
+    }
+
+    /// Exports a `WidgetDocument` as formatted JSON.
+    public func exportJSON(_ document: WidgetDocument) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(document)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Validates and imports a `WidgetDocument` from JSON.
+    public func importJSON(_ json: String) throws -> WidgetDocument {
+        switch validator.validateJSON(json) {
+        case .success(let document):
+            upsert(document)
+            return document
+        case .failure(let failure):
+            throw failure.errors.first ?? FormaValidationError.invalidJSON("Unknown validation error")
+        }
+    }
+}

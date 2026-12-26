@@ -1,0 +1,479 @@
+import Foundation
+
+/// Five curated, customizable starter widget specifications.
+public enum FormaPresets {
+    public static let all: [WidgetDocument] = [
+        minimalClock,
+        apiMetricCard,
+        countdown,
+        sparklineMonitor,
+        dailyFocus
+    ]
+
+    /// 1. Minimal Clock (Small)
+    public static let minimalClock = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111101")!,
+        name: "Minimal Clock",
+        family: .small,
+        refreshMinutes: 15,
+        accentHex: "#38BDF8",
+        background: .gradient("#0F172A", "#1E293B", direction: .topLeadingToBottomTrailing),
+        dataSource: nil,
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 6,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    spacing: 6,
+                    children: [
+                        WidgetNode(
+                            type: .symbol,
+                            systemName: "clock.fill",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8", font: .size(14))
+                        ),
+                        WidgetNode(
+                            type: .text,
+                            text: "{{date.weekdayShort}}",
+                            modifiers: WidgetNodeModifiers(
+                                foregroundHex: "#94A3B8",
+                                font: .size(13),
+                                weight: .semibold,
+                                design: .rounded
+                            )
+                        ),
+                        WidgetNode(type: .spacer)
+                    ]
+                ),
+                WidgetNode(type: .spacer),
+                WidgetNode(
+                    type: .text,
+                    text: "{{date.time}}",
+                    modifiers: WidgetNodeModifiers(
+                        foregroundHex: "#F8FAFC",
+                        font: .size(38),
+                        weight: .bold,
+                        design: .rounded
+                    )
+                ),
+                WidgetNode(
+                    type: .text,
+                    text: "{{date.short}}",
+                    modifiers: WidgetNodeModifiers(
+                        foregroundHex: "#CBD5E1",
+                        font: .size(14),
+                        weight: .medium
+                    )
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 14)
+        )
+    )
+
+    /// 2. API Metric Card (Medium)
+    public static let apiMetricCard = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111102")!,
+        name: "API Metric Card",
+        family: .medium,
+        refreshMinutes: 15,
+        accentHex: "#10B981",
+        background: .solid("#111827"),
+        dataSource: WidgetDataSource(
+            url: "",
+            sampleJSON: """
+            {
+              "service": "Forma API",
+              "status": "Healthy",
+              "requestsPerMin": "1,482",
+              "delta": "+12.4%",
+              "uptime": 0.994
+            }
+            """
+        ),
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 10,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    spacing: 8,
+                    children: [
+                        WidgetNode(
+                            type: .symbol,
+                            systemName: "server.rack",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#10B981", font: .size(15))
+                        ),
+                        WidgetNode(
+                            type: .text,
+                            text: "{{service}}",
+                            modifiers: WidgetNodeModifiers(
+                                foregroundHex: "#F9FAFB",
+                                font: .size(15),
+                                weight: .semibold
+                            )
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .badge,
+                            text: "{{status}}",
+                            systemName: "checkmark.circle.fill",
+                            modifiers: WidgetNodeModifiers(
+                                padding: 6,
+                                background: "#064E3B",
+                                foregroundHex: "#34D399",
+                                cornerRadius: 8,
+                                font: .size(11),
+                                weight: .semibold
+                            )
+                        )
+                    ]
+                ),
+                WidgetNode(type: .divider),
+                WidgetNode(
+                    type: .hstack,
+                    spacing: 12,
+                    alignment: .bottom,
+                    children: [
+                        WidgetNode(
+                            type: .vstack,
+                            spacing: 2,
+                            alignment: .leading,
+                            children: [
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{requestsPerMin}}",
+                                    modifiers: WidgetNodeModifiers(
+                                        foregroundHex: "#FFFFFF",
+                                        font: .size(30),
+                                        weight: .bold,
+                                        design: .monospaced
+                                    )
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "req / min",
+                                    modifiers: WidgetNodeModifiers(
+                                        foregroundHex: "#9CA3AF",
+                                        font: .size(12)
+                                    )
+                                )
+                            ]
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .badge,
+                            text: "{{delta}}",
+                            systemName: "arrow.up.right",
+                            modifiers: WidgetNodeModifiers(
+                                padding: 6,
+                                background: "#1F2937",
+                                foregroundHex: "#10B981",
+                                cornerRadius: 8,
+                                font: .size(12),
+                                weight: .bold
+                            )
+                        )
+                    ]
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 16)
+        )
+    )
+
+    /// 3. Countdown (Small)
+    public static let countdown = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111103")!,
+        name: "Launch Countdown",
+        family: .small,
+        refreshMinutes: 60,
+        accentHex: "#F59E0B",
+        background: .gradient("#1C1917", "#292524", direction: .topToBottom),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "event": "v1.0 Launch",
+              "daysLeft": "14",
+              "progress": 0.72
+            }
+            """
+        ),
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 8,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    children: [
+                        WidgetNode(
+                            type: .badge,
+                            text: "GOAL",
+                            systemName: "flag.fill",
+                            modifiers: WidgetNodeModifiers(
+                                padding: 5,
+                                background: "#451A03",
+                                foregroundHex: "#FBBF24",
+                                cornerRadius: 6,
+                                font: .size(10),
+                                weight: .bold
+                            )
+                        ),
+                        WidgetNode(type: .spacer)
+                    ]
+                ),
+                WidgetNode(type: .spacer),
+                WidgetNode(
+                    type: .text,
+                    text: "{{daysLeft}}d",
+                    modifiers: WidgetNodeModifiers(
+                        foregroundHex: "#FEF3C7",
+                        font: .size(36),
+                        weight: .heavy,
+                        design: .rounded
+                    )
+                ),
+                WidgetNode(
+                    type: .text,
+                    text: "{{event}}",
+                    modifiers: WidgetNodeModifiers(
+                        foregroundHex: "#D6D3D1",
+                        font: .size(13),
+                        weight: .medium,
+                        lineLimit: 1
+                    )
+                ),
+                WidgetNode(
+                    type: .gauge,
+                    label: "Readiness",
+                    value: 0.72,
+                    valueTemplate: "{{progress}}",
+                    minValue: 0,
+                    maxValue: 1,
+                    modifiers: WidgetNodeModifiers(foregroundHex: "#F59E0B")
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 14)
+        )
+    )
+
+    /// 4. Sparkline Monitor (Medium)
+    public static let sparklineMonitor = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111104")!,
+        name: "Sparkline Monitor",
+        family: .medium,
+        refreshMinutes: 15,
+        accentHex: "#A855F7",
+        background: .gradient("#13111C", "#1E1B2E", direction: .leadingToTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "cluster": "us-east-prod",
+              "latencyMs": "24ms",
+              "series": [28, 26, 31, 24, 22, 27, 25, 21, 24, 23, 20, 24]
+            }
+            """
+        ),
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 10,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    spacing: 8,
+                    children: [
+                        WidgetNode(
+                            type: .symbol,
+                            systemName: "waveform.path.ecg",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#C084FC", font: .size(15))
+                        ),
+                        WidgetNode(
+                            type: .text,
+                            text: "{{cluster}}",
+                            modifiers: WidgetNodeModifiers(
+                                foregroundHex: "#F3E8FF",
+                                font: .size(14),
+                                weight: .semibold,
+                                design: .monospaced
+                            )
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .text,
+                            text: "{{latencyMs}}",
+                            modifiers: WidgetNodeModifiers(
+                                foregroundHex: "#C084FC",
+                                font: .size(18),
+                                weight: .bold,
+                                design: .monospaced
+                            )
+                        )
+                    ]
+                ),
+                WidgetNode(
+                    type: .sparkline,
+                    values: [28, 26, 31, 24, 22, 27, 25, 21, 24, 23, 20, 24],
+                    valuesKey: "series",
+                    modifiers: WidgetNodeModifiers(
+                        foregroundHex: "#A855F7",
+                        frame: WidgetFrame(height: 68)
+                    )
+                ),
+                WidgetNode(
+                    type: .hstack,
+                    children: [
+                        WidgetNode(
+                            type: .text,
+                            text: "p95 latency · last 12 samples",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#9CA3AF", font: .size(11))
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .text,
+                            text: "{{date.time}}",
+                            modifiers: WidgetNodeModifiers(
+                                foregroundHex: "#9CA3AF",
+                                font: .size(11),
+                                design: .monospaced
+                            )
+                        )
+                    ]
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 16)
+        )
+    )
+
+    /// 5. Daily Focus (Large)
+    public static let dailyFocus = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111105")!,
+        name: "Daily Focus",
+        family: .large,
+        refreshMinutes: 60,
+        accentHex: "#EC4899",
+        background: .gradient("#18181B", "#27272A", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "task1": "Ship FormaCore Swift Package",
+              "task2": "Review WidgetKit Timeline",
+              "task3": "Publish Open Source Repo",
+              "completion": 0.67
+            }
+            """
+        ),
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 12,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    children: [
+                        WidgetNode(
+                            type: .vstack,
+                            spacing: 2,
+                            alignment: .leading,
+                            children: [
+                                WidgetNode(
+                                    type: .text,
+                                    text: "DAILY FOCUS",
+                                    modifiers: WidgetNodeModifiers(
+                                        foregroundHex: "#F472B6",
+                                        font: .size(11),
+                                        weight: .bold
+                                    )
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{date.weekday}}, {{date.short}}",
+                                    modifiers: WidgetNodeModifiers(
+                                        foregroundHex: "#FAFAFA",
+                                        font: .size(20),
+                                        weight: .bold,
+                                        design: .rounded
+                                    )
+                                )
+                            ]
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .symbol,
+                            systemName: "sparkles",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#EC4899", font: .size(22))
+                        )
+                    ]
+                ),
+                WidgetNode(type: .divider),
+                WidgetNode(
+                    type: .vstack,
+                    spacing: 10,
+                    alignment: .leading,
+                    children: [
+                        WidgetNode(
+                            type: .hstack,
+                            spacing: 10,
+                            children: [
+                                WidgetNode(
+                                    type: .symbol,
+                                    systemName: "checkmark.circle.fill",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#EC4899", font: .size(16))
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{task1}}",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#F4F4F5", font: .size(15), weight: .medium)
+                                )
+                            ]
+                        ),
+                        WidgetNode(
+                            type: .hstack,
+                            spacing: 10,
+                            children: [
+                                WidgetNode(
+                                    type: .symbol,
+                                    systemName: "checkmark.circle.fill",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#EC4899", font: .size(16))
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{task2}}",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#F4F4F5", font: .size(15), weight: .medium)
+                                )
+                            ]
+                        ),
+                        WidgetNode(
+                            type: .hstack,
+                            spacing: 10,
+                            children: [
+                                WidgetNode(
+                                    type: .symbol,
+                                    systemName: "circle",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#71717A", font: .size(16))
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{task3}}",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#D4D4D8", font: .size(15), weight: .regular)
+                                )
+                            ]
+                        )
+                    ]
+                ),
+                WidgetNode(type: .spacer),
+                WidgetNode(
+                    type: .gauge,
+                    label: "Daily Progress",
+                    value: 0.67,
+                    valueTemplate: "{{completion}}",
+                    minValue: 0,
+                    maxValue: 1,
+                    modifiers: WidgetNodeModifiers(foregroundHex: "#EC4899")
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 18)
+        )
+    )
+}
