@@ -7,6 +7,8 @@ struct FichaTimelineEntry: TimelineEntry {
     let date: Date
     let document: WidgetDocument
     let data: [String: Any]
+    let images: [String: Data]
+    let relevance: TimelineEntryRelevance?
 }
 
 struct FichaTimelineProvider: AppIntentTimelineProvider {
@@ -14,23 +16,60 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
         FichaTimelineEntry(
             date: Date(),
             document: FichaPresets.minimalClock,
-            data: [:]
+            data: [:],
+            images: [:],
+            relevance: nil
         )
     }
 
     func snapshot(for configuration: SelectFichaWidgetIntent, in context: Context) async -> FichaTimelineEntry {
         let document = await resolveDocument(for: configuration)
-        let data = await FichaDataFetcher().fetchData(for: document.dataSource)
-        return FichaTimelineEntry(date: Date(), document: document, data: data)
+        let payload = await FichaDataFetcher().fetchWidgetPayload(for: document)
+        return FichaTimelineEntry(
+            date: Date(),
+            document: document,
+            data: payload.data,
+            images: payload.images,
+            relevance: resolveRelevance(for: document)
+        )
     }
 
     func timeline(for configuration: SelectFichaWidgetIntent, in context: Context) async -> Timeline<FichaTimelineEntry> {
         let document = await resolveDocument(for: configuration)
-        let data = await FichaDataFetcher().fetchData(for: document.dataSource)
+        let payload = await FichaDataFetcher().fetchWidgetPayload(for: document)
         let now = Date()
-        let entry = FichaTimelineEntry(date: now, document: document, data: data)
-        let nextRefresh = Calendar.current.date(byAdding: .minute, value: max(5, document.refreshMinutes), to: now) ?? now.addingTimeInterval(1800)
-        return Timeline(entries: [entry], policy: .after(nextRefresh))
+        let entryRelevance = resolveRelevance(for: document)
+        let mappedEntries = FichaTemplateEngine().resolveTimelineEntries(
+            for: document,
+            data: payload.data,
+            now: now
+        )
+
+        let entries = mappedEntries.map { item in
+            FichaTimelineEntry(
+                date: item.date,
+                document: document,
+                data: item.data,
+                images: payload.images,
+                relevance: entryRelevance
+            )
+        }
+
+        let lastDate = entries.last?.date ?? now
+        let refreshAnchor = max(now, lastDate)
+        let nextRefresh = Calendar.current.date(
+            byAdding: .minute,
+            value: max(5, document.refreshMinutes),
+            to: refreshAnchor
+        ) ?? refreshAnchor.addingTimeInterval(1800)
+
+        return Timeline(entries: entries, policy: .after(nextRefresh))
+    }
+
+    private func resolveRelevance(for document: WidgetDocument) -> TimelineEntryRelevance? {
+        guard let rel = document.relevance else { return nil }
+        let duration = TimeInterval(max(0, rel.durationMinutes ?? 60) * 60)
+        return TimelineEntryRelevance(score: Float(rel.score), duration: duration)
     }
 
     @MainActor
@@ -45,13 +84,43 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
 }
 
 struct FichaWidgetEntryView: View {
+    @Environment(\.widgetFamily) private var widgetFamily
     var entry: FichaTimelineEntry
 
     var body: some View {
-        FichaDocumentView(document: entry.document, data: entry.data, now: entry.date)
-            .containerBackground(for: .widget) {
-                Color.clear
-            }
+        FichaDocumentView(
+            document: entry.document,
+            family: resolvedFamily,
+            data: entry.data,
+            images: entry.images,
+            now: entry.date
+        )
+        .containerBackground(for: .widget) {
+            Color.clear
+        }
+    }
+
+    private var resolvedFamily: WidgetFamilyKind {
+        switch widgetFamily {
+        case .systemSmall:
+            return .small
+        case .systemMedium:
+            return .medium
+        case .systemLarge:
+            return .large
+        case .systemExtraLarge:
+            return .extraLarge
+        #if os(iOS)
+        case .accessoryCircular:
+            return .accessoryCircular
+        case .accessoryRectangular:
+            return .accessoryRectangular
+        case .accessoryInline:
+            return .accessoryInline
+        #endif
+        default:
+            return entry.document.family
+        }
     }
 }
 
@@ -69,7 +138,28 @@ struct FichaWidget: Widget {
         }
         .configurationDisplayName("Ficha Widget")
         .description("Render any customizable JSON-driven Ficha widget.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies(Self.supportedWidgetFamilies)
         .contentMarginsDisabled()
+    }
+
+    private static var supportedWidgetFamilies: [WidgetFamily] {
+        #if os(iOS)
+        return [
+            .systemSmall,
+            .systemMedium,
+            .systemLarge,
+            .systemExtraLarge,
+            .accessoryCircular,
+            .accessoryRectangular,
+            .accessoryInline
+        ]
+        #else
+        return [
+            .systemSmall,
+            .systemMedium,
+            .systemLarge,
+            .systemExtraLarge
+        ]
+        #endif
     }
 }

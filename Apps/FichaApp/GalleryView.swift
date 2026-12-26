@@ -47,6 +47,7 @@ private struct PresetCard: View {
     let onUse: () -> Void
 
     @State private var sampleData: [String: Any] = [:]
+    @State private var prefetchedImages: [String: Data] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -66,12 +67,11 @@ private struct PresetCard: View {
 
             HStack {
                 Spacer()
-                FichaDocumentView(document: preset, data: sampleData)
-                    .frame(
-                        width: min(preset.family.previewSize.width, 330),
-                        height: min(preset.family.previewSize.height, 330)
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                let size = clampedPreviewSize(for: preset.family)
+                FichaDocumentView(document: preset, family: preset.family, data: sampleData, images: prefetchedImages)
+                    .frame(width: size.width, height: size.height)
+                    .background(preset.family.isAccessory ? Color.black.opacity(0.85) : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: preset.family.previewCornerRadius, style: .continuous))
                     .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
                 Spacer()
             }
@@ -79,7 +79,17 @@ private struct PresetCard: View {
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .task {
-            sampleData = await FichaDataFetcher().fetchData(for: preset.dataSource)
+            let payload = await FichaDataFetcher().fetchWidgetPayload(for: preset)
+            sampleData = payload.data
+            prefetchedImages = payload.images
         }
+    }
+
+    private func clampedPreviewSize(for family: WidgetFamilyKind) -> CGSize {
+        let base = family.previewSize
+        let maxWidth: CGFloat = 330
+        guard base.width > maxWidth else { return base }
+        let scale = maxWidth / base.width
+        return CGSize(width: maxWidth, height: base.height * scale)
     }
 }
