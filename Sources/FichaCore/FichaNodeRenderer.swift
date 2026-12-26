@@ -1,46 +1,80 @@
+import Charts
 import SwiftUI
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// Renders a complete `WidgetDocument` including its background, accent, and recursive `root` node.
 /// Shared by both `FichaApp` (live previews) and `FichaWidget` (WidgetKit extension) for 100% identical rendering.
 public struct FichaDocumentView: View {
     public let document: WidgetDocument
+    public let family: WidgetFamilyKind
     public let data: [String: Any]
+    public let images: [String: Data]
     public let now: Date
 
-    public init(document: WidgetDocument, data: [String: Any] = [:], now: Date = Date()) {
+    public init(
+        document: WidgetDocument,
+        family: WidgetFamilyKind? = nil,
+        data: [String: Any] = [:],
+        images: [String: Data] = [:],
+        now: Date = Date()
+    ) {
         self.document = document
+        self.family = family ?? document.family
         self.data = data
+        self.images = images
         self.now = now
     }
 
     public var body: some View {
-        ZStack {
+        let rootNode = document.resolvedRoot(for: family)
+        let content = ZStack {
             backgroundView
             FichaNodeRenderer(
-                node: document.root,
+                node: rootNode,
                 accentHex: document.accentHex,
                 data: data,
+                images: images,
                 now: now
             )
+        }
+
+        if let rawURL = document.widgetURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawURL.isEmpty,
+           let url = URL(string: rawURL),
+           url.scheme != nil {
+            content.widgetURL(url)
+        } else {
+            content
         }
     }
 
     @ViewBuilder
     private var backgroundView: some View {
-        switch document.background.type {
-        case .solid:
-            Color(hex: document.background.hex ?? "#0F172A") ?? Color(red: 0.06, green: 0.09, blue: 0.16)
-        case .gradient:
-            let start = Color(hex: document.background.startHex ?? "#0F172A") ?? .black
-            let end = Color(hex: document.background.endHex ?? "#1E293B") ?? .gray
-            let direction = document.background.direction ?? .topLeadingToBottomTrailing
-            LinearGradient(
-                colors: [start, end],
-                startPoint: direction.startPoint,
-                endPoint: direction.endPoint
-            )
-        case .system:
+        if family.isAccessory {
             Color.clear
+        } else {
+            switch document.background.type {
+            case .solid:
+                Color(hex: document.background.hex ?? "#0F172A") ?? Color(red: 0.06, green: 0.09, blue: 0.16)
+            case .gradient:
+                let start = Color(hex: document.background.startHex ?? "#0F172A") ?? .black
+                let end = Color(hex: document.background.endHex ?? "#1E293B") ?? .gray
+                let direction = document.background.direction ?? .topLeadingToBottomTrailing
+                LinearGradient(
+                    colors: [start, end],
+                    startPoint: direction.startPoint,
+                    endPoint: direction.endPoint
+                )
+            case .system:
+                Color.clear
+            }
         }
     }
 }
@@ -50,20 +84,39 @@ public struct FichaNodeRenderer: View {
     public let node: WidgetNode
     public let accentHex: String
     public let data: [String: Any]
+    public let images: [String: Data]
     public let now: Date
 
     private let engine = FichaTemplateEngine()
 
-    public init(node: WidgetNode, accentHex: String = "#38BDF8", data: [String: Any] = [:], now: Date = Date()) {
+    public init(
+        node: WidgetNode,
+        accentHex: String = "#38BDF8",
+        data: [String: Any] = [:],
+        images: [String: Data] = [:],
+        now: Date = Date()
+    ) {
         self.node = node
         self.accentHex = accentHex
         self.data = data
+        self.images = images
         self.now = now
     }
 
     public var body: some View {
-        coreView
+        let modified = coreView
             .modifier(FichaNodeModifierApplier(modifiers: node.modifiers))
+
+        if let rawURL = node.url?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawURL.isEmpty,
+           let destination = URL(string: rawURL),
+           destination.scheme != nil {
+            Link(destination: destination) {
+                modified
+            }
+        } else {
+            modified
+        }
     }
 
     @ViewBuilder
@@ -75,7 +128,7 @@ public struct FichaNodeRenderer: View {
                 spacing: node.spacing.map { CGFloat($0) }
             ) {
                 ForEach(node.children ?? []) { child in
-                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
+                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
                 }
             }
 
@@ -85,14 +138,24 @@ public struct FichaNodeRenderer: View {
                 spacing: node.spacing.map { CGFloat($0) }
             ) {
                 ForEach(node.children ?? []) { child in
-                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
+                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
                 }
             }
 
         case .zstack:
             ZStack(alignment: node.alignment?.zAlignment ?? .center) {
                 ForEach(node.children ?? []) { child in
-                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
+                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
+                }
+            }
+
+        case .grid:
+            let columnCount = max(1, node.columns ?? 2)
+            let spacing = CGFloat(node.spacing ?? 8)
+            let gridColumns = Array(repeating: GridItem(.flexible(), spacing: spacing), count: columnCount)
+            LazyVGrid(columns: gridColumns, alignment: node.alignment?.horizontalAlignment ?? .center, spacing: spacing) {
+                ForEach(node.children ?? []) { child in
+                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
                 }
             }
 
@@ -108,8 +171,27 @@ public struct FichaNodeRenderer: View {
             Text(rendered)
                 .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
 
+        case .liveDate:
+            let target = node.targetDate.flatMap { engine.resolveDate($0, data: data, now: now) } ?? now
+            let style = (node.dateStyle ?? .timer).swiftUIStyle
+            Text(target, style: style)
+                .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
+
         case .symbol:
             Image(systemName: node.systemName ?? "sparkles")
+
+        case .image:
+            let resolvedURL = engine.render(node.imageURL ?? "", data: data, now: now)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let mode = (node.contentMode ?? .fit).swiftUIMode
+            if let imageData = images[resolvedURL], let platformImage = makePlatformImage(from: imageData) {
+                platformImage
+                    .resizable()
+                    .aspectRatio(contentMode: mode)
+            } else {
+                Image(systemName: node.systemName ?? "photo")
+                    .aspectRatio(contentMode: mode)
+            }
 
         case .gauge:
             let minVal = node.minValue ?? 0
@@ -151,17 +233,188 @@ public struct FichaNodeRenderer: View {
             }
 
         case .sparkline:
-            let series: [Double] = {
-                if let key = node.valuesKey,
-                   let dynamic = engine.resolveDoubleArray(keyPath: key, data: data),
-                   !dynamic.isEmpty {
-                    return dynamic
-                }
-                return node.values ?? [0.2, 0.5, 0.4, 0.8, 0.6, 0.9]
-            }()
+            let series = resolvedSeries()
             let tint = Color(hex: node.modifiers?.foregroundHex ?? accentHex) ?? .accentColor
             FichaSparklineView(values: series, tint: tint)
+
+        case .chart:
+            let series = resolvedSeries()
+            let labels = resolvedLabels(count: series.count)
+            let tint = Color(hex: node.modifiers?.foregroundHex ?? accentHex) ?? .accentColor
+            FichaChartView(
+                values: series,
+                labels: labels,
+                chartType: node.chartType ?? .bar,
+                tint: tint,
+                showAxes: node.showAxes ?? false
+            )
+
+        case .shape:
+            let fill = Color(hex: node.modifiers?.foregroundHex ?? accentHex) ?? .accentColor
+            let radius = CGFloat(node.cornerRadius ?? node.modifiers?.cornerRadius ?? 8)
+            switch node.shapeKind ?? .roundedRectangle {
+            case .circle:
+                Circle().fill(fill)
+            case .capsule:
+                Capsule().fill(fill)
+            case .roundedRectangle:
+                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fill)
+            case .rectangle:
+                Rectangle().fill(fill)
+            }
+
+        case .button:
+            let action = node.action ?? WidgetNodeAction(type: .refresh, stateKey: node.stateKey)
+            Button(intent: FichaActionIntent(action: action, fallbackStateKey: node.stateKey)) {
+                if let children = node.children, !children.isEmpty {
+                    HStack(spacing: CGFloat(node.spacing ?? 6)) {
+                        ForEach(children) { child in
+                            FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
+                        }
+                    }
+                } else {
+                    let title = engine.render(node.label ?? node.text ?? "Action", data: data, now: now)
+                    HStack(spacing: 4) {
+                        if let systemName = node.systemName, !systemName.isEmpty {
+                            Image(systemName: systemName)
+                        }
+                        if !title.isEmpty {
+                            Text(title)
+                        }
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+
+        case .toggle:
+            let key = node.stateKey ?? node.action?.stateKey ?? "default"
+            let defaultOn = (node.value ?? 0) != 0
+            let isOn = FichaStateStore.shared.bool(forKey: key, defaultValue: defaultOn)
+            let title = engine.render(node.label ?? node.text ?? "", data: data, now: now)
+            Toggle(isOn: isOn, intent: FichaToggleIntent(stateKey: key, webhookURL: node.action?.webhookURL)) {
+                HStack(spacing: 4) {
+                    if let systemName = node.systemName, !systemName.isEmpty {
+                        Image(systemName: systemName)
+                    }
+                    if !title.isEmpty {
+                        Text(title)
+                    }
+                }
+            }
         }
+    }
+
+    private func resolvedSeries() -> [Double] {
+        if let key = node.valuesKey,
+           let dynamic = engine.resolveDoubleArray(keyPath: key, data: data),
+           !dynamic.isEmpty {
+            return dynamic
+        }
+        return node.values ?? [0.2, 0.5, 0.4, 0.8, 0.6, 0.9]
+    }
+
+    private func resolvedLabels(count: Int) -> [String] {
+        if let key = node.labelsKey,
+           let dynamic = engine.resolveStringArray(keyPath: key, data: data),
+           dynamic.count >= count {
+            return Array(dynamic.prefix(count))
+        }
+        if let staticLabels = node.labels, staticLabels.count >= count {
+            return Array(staticLabels.prefix(count))
+        }
+        return (0..<count).map { "\($0 + 1)" }
+    }
+
+    private func makePlatformImage(from data: Data) -> Image? {
+        #if canImport(UIKit)
+        guard let uiImage = UIImage(data: data) else { return nil }
+        return Image(uiImage: uiImage)
+        #elseif canImport(AppKit)
+        guard let nsImage = NSImage(data: data) else { return nil }
+        return Image(nsImage: nsImage)
+        #else
+        return nil
+        #endif
+    }
+}
+
+/// Native SwiftUI Charts view supporting bar, line, and area marks across iOS and macOS.
+public struct FichaChartView: View {
+    public let values: [Double]
+    public let labels: [String]
+    public let chartType: WidgetChartType
+    public let tint: Color
+    public let showAxes: Bool
+
+    public init(
+        values: [Double],
+        labels: [String],
+        chartType: WidgetChartType,
+        tint: Color,
+        showAxes: Bool = false
+    ) {
+        self.values = values
+        self.labels = labels
+        self.chartType = chartType
+        self.tint = tint
+        self.showAxes = showAxes
+    }
+
+    private struct DataPoint: Identifiable {
+        let id: Int
+        let label: String
+        let value: Double
+    }
+
+    private var points: [DataPoint] {
+        values.enumerated().map { index, val in
+            let label = index < labels.count ? labels[index] : "\(index + 1)"
+            return DataPoint(id: index, label: label, value: val)
+        }
+    }
+
+    public var body: some View {
+        Chart(points) { point in
+            switch chartType {
+            case .bar:
+                BarMark(
+                    x: .value("Label", point.label),
+                    y: .value("Value", point.value)
+                )
+                .foregroundStyle(tint.gradient)
+                .cornerRadius(4)
+            case .line:
+                LineMark(
+                    x: .value("Label", point.label),
+                    y: .value("Value", point.value)
+                )
+                .foregroundStyle(tint)
+                .interpolationMethod(.catmullRom)
+                .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            case .area:
+                AreaMark(
+                    x: .value("Label", point.label),
+                    y: .value("Value", point.value)
+                )
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [tint.opacity(0.45), tint.opacity(0.05)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .interpolationMethod(.catmullRom)
+
+                LineMark(
+                    x: .value("Label", point.label),
+                    y: .value("Value", point.value)
+                )
+                .foregroundStyle(tint)
+                .interpolationMethod(.catmullRom)
+            }
+        }
+        .chartXAxis(showAxes ? .automatic : .hidden)
+        .chartYAxis(showAxes ? .automatic : .hidden)
     }
 }
 
@@ -231,7 +484,7 @@ private struct FichaNodeModifierApplier: ViewModifier {
 
     func body(content: Content) -> some View {
         if let modifiers {
-            content
+            let styled = content
                 .font(resolvedFont(modifiers))
                 .foregroundStyle(resolvedForeground(modifiers))
                 .lineLimit(modifiers.lineLimit)
@@ -256,6 +509,16 @@ private struct FichaNodeModifierApplier: ViewModifier {
                     }
                 }
                 .opacity(modifiers.opacity ?? 1.0)
+
+            #if canImport(WidgetKit)
+            if modifiers.accentable == true {
+                styled.widgetAccentable()
+            } else {
+                styled
+            }
+            #else
+            styled
+            #endif
         } else {
             content
         }

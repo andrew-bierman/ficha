@@ -7,7 +7,11 @@ public enum FichaPresets {
         apiMetricCard,
         countdown,
         sparklineMonitor,
-        dailyFocus
+        dailyFocus,
+        interactiveHabitCounter,
+        lockScreenFocus,
+        liveLaunchCountdown,
+        weeklyMetricsChart
     ]
 
     /// 1. Minimal Clock (Small)
@@ -475,5 +479,375 @@ public enum FichaPresets {
             ],
             modifiers: WidgetNodeModifiers(padding: 18)
         )
+    )
+
+    /// 6. Interactive Habit Counter (Medium) — AppIntent button & toggle state
+    public static let interactiveHabitCounter = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111106")!,
+        name: "Interactive Habit Counter",
+        family: .medium,
+        refreshMinutes: 30,
+        accentHex: "#22D3EE",
+        background: .gradient("#082F49", "#0F172A", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "habit": "Hydration",
+              "goal": 8
+            }
+            """
+        ),
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 10,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    spacing: 8,
+                    children: [
+                        WidgetNode(
+                            type: .symbol,
+                            systemName: "drop.fill",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#22D3EE", font: .size(16))
+                        ),
+                        WidgetNode(
+                            type: .text,
+                            text: "{{habit}}",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#F8FAFC", font: .size(16), weight: .semibold)
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .toggle,
+                            systemName: "bell.fill",
+                            label: "Remind",
+                            stateKey: "hydration_remind",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#CBD5E1", font: .size(12))
+                        )
+                    ]
+                ),
+                WidgetNode(type: .spacer),
+                WidgetNode(
+                    type: .hstack,
+                    spacing: 12,
+                    children: [
+                        WidgetNode(
+                            type: .text,
+                            text: "{{state.water_cups | 0}} / {{goal}} cups",
+                            modifiers: WidgetNodeModifiers(
+                                foregroundHex: "#F8FAFC",
+                                font: .size(24),
+                                weight: .bold,
+                                design: .rounded
+                            )
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .button,
+                            systemName: "minus",
+                            label: "",
+                            action: WidgetNodeAction(type: .incrementState, stateKey: "water_cups", delta: -1),
+                            modifiers: WidgetNodeModifiers(
+                                padding: 8,
+                                background: "#1E293B",
+                                foregroundHex: "#94A3B8",
+                                cornerRadius: 10,
+                                font: .size(14),
+                                weight: .bold
+                            )
+                        ),
+                        WidgetNode(
+                            type: .button,
+                            systemName: "plus",
+                            label: "Add",
+                            action: WidgetNodeAction(type: .incrementState, stateKey: "water_cups", delta: 1),
+                            modifiers: WidgetNodeModifiers(
+                                padding: 8,
+                                background: "#0EA5E9",
+                                foregroundHex: "#FFFFFF",
+                                cornerRadius: 10,
+                                font: .size(14),
+                                weight: .bold
+                            )
+                        )
+                    ]
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 16)
+        )
+    )
+
+    /// 7. Lock Screen Focus Timer (Accessory Rectangular + Circular/Inline variants)
+    public static let lockScreenFocus = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111107")!,
+        name: "Lock Screen Focus",
+        family: .accessoryRectangular,
+        refreshMinutes: 15,
+        accentHex: "#F59E0B",
+        background: .system,
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "session": "Deep Work",
+              "endsAt": "2026-12-26T22:00:00Z"
+            }
+            """
+        ),
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 2,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    spacing: 4,
+                    children: [
+                        WidgetNode(
+                            type: .symbol,
+                            systemName: "timer",
+                            modifiers: WidgetNodeModifiers(font: .size(12), weight: .semibold, accentable: true)
+                        ),
+                        WidgetNode(
+                            type: .text,
+                            text: "{{session}}",
+                            modifiers: WidgetNodeModifiers(font: .style("caption"), weight: .semibold)
+                        )
+                    ]
+                ),
+                WidgetNode(
+                    type: .liveDate,
+                    targetDate: "{{endsAt}}",
+                    dateStyle: .timer,
+                    modifiers: WidgetNodeModifiers(
+                        font: .size(22),
+                        weight: .bold,
+                        design: .rounded,
+                        accentable: true
+                    )
+                )
+            ]
+        ),
+        familyLayouts: [
+            .accessoryCircular: WidgetNode(
+                type: .zstack,
+                children: [
+                    WidgetNode(
+                        type: .shape,
+                        shapeKind: .circle,
+                        modifiers: WidgetNodeModifiers(foregroundHex: "#FFFFFF", opacity: 0.18)
+                    ),
+                    WidgetNode(
+                        type: .vstack,
+                        spacing: 1,
+                        children: [
+                            WidgetNode(
+                                type: .symbol,
+                                systemName: "flame.fill",
+                                modifiers: WidgetNodeModifiers(font: .size(14), accentable: true)
+                            ),
+                            WidgetNode(
+                                type: .liveDate,
+                                targetDate: "{{endsAt}}",
+                                dateStyle: .timer,
+                                modifiers: WidgetNodeModifiers(font: .size(10), weight: .bold, design: .rounded)
+                            )
+                        ]
+                    )
+                ]
+            ),
+            .accessoryInline: WidgetNode(
+                type: .hstack,
+                spacing: 4,
+                children: [
+                    WidgetNode(type: .symbol, systemName: "timer"),
+                    WidgetNode(type: .text, text: "{{session}}:"),
+                    WidgetNode(type: .liveDate, targetDate: "{{endsAt}}", dateStyle: .timer)
+                ]
+            )
+        ]
+    )
+
+    /// 8. Live Launch Countdown (Small) — Live ticking `Text(date, style: .relative)` + `widgetURL`
+    public static let liveLaunchCountdown = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111108")!,
+        name: "Live Launch Timer",
+        family: .small,
+        refreshMinutes: 60,
+        accentHex: "#A855F7",
+        background: .gradient("#1E1B4B", "#3B0764", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "mission": "v2.0 Ship",
+              "target": "2026-12-31T23:59:59Z"
+            }
+            """
+        ),
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 6,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    spacing: 6,
+                    children: [
+                        WidgetNode(
+                            type: .shape,
+                            shapeKind: .circle,
+                            modifiers: WidgetNodeModifiers(
+                                foregroundHex: "#A855F7",
+                                frame: WidgetFrame(width: 8, height: 8)
+                            )
+                        ),
+                        WidgetNode(
+                            type: .text,
+                            text: "{{mission}}",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#E9D5FF", font: .size(13), weight: .semibold)
+                        )
+                    ]
+                ),
+                WidgetNode(type: .spacer),
+                WidgetNode(
+                    type: .liveDate,
+                    targetDate: "{{target}}",
+                    dateStyle: .relative,
+                    modifiers: WidgetNodeModifiers(
+                        foregroundHex: "#FFFFFF",
+                        font: .size(22),
+                        weight: .bold,
+                        design: .rounded,
+                        lineLimit: 2
+                    )
+                ),
+                WidgetNode(
+                    type: .text,
+                    text: "Live WidgetKit timer",
+                    modifiers: WidgetNodeModifiers(foregroundHex: "#C084FC", font: .size(11), weight: .medium)
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 14)
+        ),
+        widgetURL: "ficha://widget/launch-timer",
+        relevance: WidgetRelevance(score: 75, durationMinutes: 120)
+    )
+
+    /// 9. Weekly Metrics Chart & Grid (Large + ExtraLarge) — Charts, Grid, Multi-entry & Relevance
+    public static let weeklyMetricsChart = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111109")!,
+        name: "Weekly Metrics & Grid",
+        family: .large,
+        refreshMinutes: 30,
+        accentHex: "#34D399",
+        background: .solid("#09090B"),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "title": "Weekly Throughput",
+              "total": "18.4k",
+              "p95": "42ms",
+              "errors": "0.02%",
+              "days": ["M", "T", "W", "T", "F", "S", "S"],
+              "counts": [2100, 2450, 2300, 2900, 3150, 2600, 2900]
+            }
+            """
+        ),
+        root: WidgetNode(
+            type: .vstack,
+            spacing: 12,
+            alignment: .leading,
+            children: [
+                WidgetNode(
+                    type: .hstack,
+                    children: [
+                        WidgetNode(
+                            type: .text,
+                            text: "{{title}}",
+                            modifiers: WidgetNodeModifiers(foregroundHex: "#FAFAFA", font: .size(16), weight: .bold)
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .badge,
+                            text: "Live",
+                            systemName: "waveform.path.ecg",
+                            modifiers: WidgetNodeModifiers(
+                                padding: 5,
+                                background: "#064E3B",
+                                foregroundHex: "#34D399",
+                                cornerRadius: 8,
+                                font: .size(11),
+                                weight: .semibold
+                            )
+                        )
+                    ]
+                ),
+                WidgetNode(
+                    type: .chart,
+                    valuesKey: "counts",
+                    chartType: .bar,
+                    labelsKey: "days",
+                    showAxes: true,
+                    modifiers: WidgetNodeModifiers(
+                        foregroundHex: "#34D399",
+                        frame: WidgetFrame(height: 150, maxWidth: "infinity")
+                    )
+                ),
+                WidgetNode(
+                    type: .grid,
+                    spacing: 8,
+                    children: [
+                        WidgetNode(
+                            type: .vstack,
+                            spacing: 2,
+                            alignment: .leading,
+                            children: [
+                                WidgetNode(
+                                    type: .text,
+                                    text: "TOTAL",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#71717A", font: .size(10), weight: .bold)
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{total}}",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#FAFAFA", font: .size(18), weight: .bold, design: .rounded)
+                                )
+                            ],
+                            modifiers: WidgetNodeModifiers(
+                                padding: 10,
+                                background: "#18181B",
+                                cornerRadius: 10,
+                                frame: WidgetFrame(maxWidth: "infinity")
+                            )
+                        ),
+                        WidgetNode(
+                            type: .vstack,
+                            spacing: 2,
+                            alignment: .leading,
+                            children: [
+                                WidgetNode(
+                                    type: .text,
+                                    text: "P95 LATENCY",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#71717A", font: .size(10), weight: .bold)
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{p95}}",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#34D399", font: .size(18), weight: .bold, design: .rounded)
+                                )
+                            ],
+                            modifiers: WidgetNodeModifiers(
+                                padding: 10,
+                                background: "#18181B",
+                                cornerRadius: 10,
+                                frame: WidgetFrame(maxWidth: "infinity")
+                            )
+                        )
+                    ],
+                    columns: 2
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 16)
+        ),
+        relevance: WidgetRelevance(score: 85, durationMinutes: 60)
     )
 }

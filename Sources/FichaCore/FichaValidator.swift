@@ -10,6 +10,9 @@ public enum FichaValidationError: Error, LocalizedError, Equatable, Sendable {
     case maxDepthExceeded(depth: Int, limit: Int)
     case maxNodeCountExceeded(count: Int, limit: Int)
     case invalidRefreshInterval(Int)
+    case invalidURL(String)
+    case invalidRelevance(String)
+    case invalidGridColumns(Int)
 
     public var errorDescription: String? {
         switch self {
@@ -27,6 +30,12 @@ public enum FichaValidationError: Error, LocalizedError, Equatable, Sendable {
             return "Widget node count (\(count)) exceeds the maximum allowed count of \(limit)."
         case .invalidRefreshInterval(let minutes):
             return "Refresh interval (\(minutes)m) must be between 5 and 1440 minutes."
+        case .invalidURL(let urlString):
+            return "Invalid URL '\(urlString)'. Include a scheme such as https:// or app://."
+        case .invalidRelevance(let detail):
+            return "Invalid Smart Stack relevance: \(detail)"
+        case .invalidGridColumns(let columns):
+            return "Grid columns (\(columns)) must be at least 1."
         }
     }
 }
@@ -96,6 +105,19 @@ public struct FichaValidator: Sendable {
             errors.append(.invalidHexColor(document.accentHex))
         }
 
+        if let widgetURL = document.widgetURL {
+            validateStaticURL(widgetURL, errors: &errors)
+        }
+
+        if let relevance = document.relevance {
+            if relevance.score < 0 {
+                errors.append(.invalidRelevance("score (\(relevance.score)) must be >= 0."))
+            }
+            if let duration = relevance.durationMinutes, duration < 0 {
+                errors.append(.invalidRelevance("durationMinutes (\(duration)) must be >= 0."))
+            }
+        }
+
         switch document.background.type {
         case .solid:
             if let hex = document.background.hex, !Color.isValidHex(hex) {
@@ -112,9 +134,18 @@ public struct FichaValidator: Sendable {
             break
         }
 
+        validateTree(document.root, errors: &errors)
+        for (_, layoutRoot) in document.familyLayouts ?? [:] {
+            validateTree(layoutRoot, errors: &errors)
+        }
+
+        return errors
+    }
+
+    private func validateTree(_ root: WidgetNode, errors: inout [FichaValidationError]) {
         var maxObservedDepth = 0
         var totalNodes = 0
-        inspectNode(document.root, depth: 1, maxObservedDepth: &maxObservedDepth, totalNodes: &totalNodes, errors: &errors)
+        inspectNode(root, depth: 1, maxObservedDepth: &maxObservedDepth, totalNodes: &totalNodes, errors: &errors)
 
         if maxObservedDepth > Self.maxDepth {
             errors.append(.maxDepthExceeded(depth: maxObservedDepth, limit: Self.maxDepth))
@@ -122,8 +153,6 @@ public struct FichaValidator: Sendable {
         if totalNodes > Self.maxNodeCount {
             errors.append(.maxNodeCountExceeded(count: totalNodes, limit: Self.maxNodeCount))
         }
-
-        return errors
     }
 
     private func inspectNode(
@@ -135,6 +164,22 @@ public struct FichaValidator: Sendable {
     ) {
         maxObservedDepth = max(maxObservedDepth, depth)
         totalNodes += 1
+
+        if node.type == .grid, let cols = node.columns, cols < 1 {
+            errors.append(.invalidGridColumns(cols))
+        }
+
+        if let url = node.url {
+            validateStaticURL(url, errors: &errors)
+        }
+
+        if let imageURL = node.imageURL {
+            validateStaticURL(imageURL, errors: &errors)
+        }
+
+        if let webhookURL = node.action?.webhookURL {
+            validateStaticURL(webhookURL, errors: &errors)
+        }
 
         if let modifiers = node.modifiers {
             if let bg = modifiers.background, !Color.isValidHex(bg) {
@@ -150,6 +195,15 @@ public struct FichaValidator: Sendable {
 
         for child in node.children ?? [] {
             inspectNode(child, depth: depth + 1, maxObservedDepth: &maxObservedDepth, totalNodes: &totalNodes, errors: &errors)
+        }
+    }
+
+    private func validateStaticURL(_ raw: String, errors: inout [FichaValidationError]) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("{{") else { return }
+        guard let url = URL(string: trimmed), let scheme = url.scheme, !scheme.isEmpty else {
+            errors.append(.invalidURL(raw))
+            return
         }
     }
 

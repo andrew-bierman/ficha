@@ -2,8 +2,8 @@ import XCTest
 @testable import FichaCore
 
 final class FichaPresetsTests: XCTestCase {
-    func testAllFivePresetsValidateAndRoundTripJSON() throws {
-        XCTAssertEqual(FichaPresets.all.count, 5)
+    func testAllPresetsValidateAndRoundTripJSON() throws {
+        XCTAssertEqual(FichaPresets.all.count, 9)
         let validator = FichaValidator()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
