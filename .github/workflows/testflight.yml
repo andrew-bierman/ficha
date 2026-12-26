@@ -27,6 +27,7 @@ concurrency:
 jobs:
   resolve-build-number:
     name: Resolve Next ASC Build Number
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -106,7 +107,7 @@ jobs:
 
   ios:
     needs: resolve-build-number
-    if: inputs.platform != 'macos'
+    if: github.event.repository.private == false && inputs.platform != 'macos'
     uses: andrew-bierman/.github/.github/workflows/apple-testflight.yml@main
     with:
       platform: ios
@@ -123,7 +124,7 @@ jobs:
 
   macos:
     needs: resolve-build-number
-    if: inputs.platform != 'ios'
+    if: github.event.repository.private == false && inputs.platform != 'ios'
     uses: andrew-bierman/.github/.github/workflows/apple-testflight.yml@main
     with:
       platform: macos
