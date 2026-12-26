@@ -11,8 +11,8 @@ struct MyWidgetsView: View {
     @State private var selectedDocument: WidgetDocument?
 
     var body: some View {
-        NavigationStack {
-            List {
+        NavigationSplitView {
+            List(selection: $selectedDocument) {
                 ForEach(store.documents) { doc in
                     NavigationLink(value: doc) {
                         HStack(spacing: 12) {
@@ -30,13 +30,11 @@ struct MyWidgetsView: View {
                         }
                         .padding(.vertical, 4)
                     }
+                    .tag(doc)
                 }
                 .onDelete(perform: deleteItems)
             }
             .navigationTitle("My Widgets")
-            .navigationDestination(for: WidgetDocument.self) { doc in
-                WidgetEditorView(store: store, document: doc)
-            }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -118,6 +116,18 @@ struct MyWidgetsView: View {
                         }
                     }
                 }
+                .formPresentationSizing()
+            }
+        } detail: {
+            if let selectedDocument {
+                WidgetEditorView(store: store, document: selectedDocument)
+                    .id(selectedDocument.id)
+            } else {
+                ContentUnavailableView(
+                    "Select a Widget",
+                    systemImage: "rectangle.stack",
+                    description: Text("Choose a widget from the sidebar or create a new one.")
+                )
             }
         }
     }

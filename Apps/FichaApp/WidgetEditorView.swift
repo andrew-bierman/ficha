@@ -141,6 +141,7 @@ struct WidgetEditorView: View {
                     }
                 }
             }
+            .formPresentationSizing()
         }
         .task {
             refreshPreviewData()
@@ -180,6 +181,6 @@ struct WidgetEditorView: View {
         guard validationErrors.isEmpty else { return }
         store.upsert(document)
         WidgetCenter.shared.reloadAllTimelines()
-        statusMessage = "Saved at \(Date().fichatted(date: .omitted, time: .shortened))"
+        statusMessage = "Saved at \(Date().formatted(date: .omitted, time: .shortened))"
     }
 }

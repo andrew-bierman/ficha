@@ -90,10 +90,10 @@ public final class FichaStore {
         saveDocuments(updated)
     }
 
-    /// Exports a `WidgetDocument` as fichatted JSON.
+    /// Exports a `WidgetDocument` as formatted JSON.
     public func exportJSON(_ document: WidgetDocument) throws -> String {
         let encoder = JSONEncoder()
-        encoder.outputFichatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(document)
         return String(decoding: data, as: UTF8.self)

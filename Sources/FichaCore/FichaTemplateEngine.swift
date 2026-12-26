@@ -77,23 +77,23 @@ public struct FichaTemplateEngine: Sendable {
     private func resolveBuiltIn(_ keyPath: String, now: Date) -> String? {
         switch keyPath {
         case "date.time":
-            return Self.fichatDate(now, fichat: "HH:mm")
+            return Self.formatDate(now, format: "HH:mm")
         case "date.time12":
-            return Self.fichatDate(now, fichat: "h:mm a")
+            return Self.formatDate(now, format: "h:mm a")
         case "date.day":
-            return Self.fichatDate(now, fichat: "d")
+            return Self.formatDate(now, format: "d")
         case "date.weekday":
-            return Self.fichatDate(now, fichat: "EEEE")
+            return Self.formatDate(now, format: "EEEE")
         case "date.weekdayShort":
-            return Self.fichatDate(now, fichat: "EEE")
+            return Self.formatDate(now, format: "EEE")
         case "date.short":
-            return Self.fichatDate(now, fichat: "MMM d")
+            return Self.formatDate(now, format: "MMM d")
         case "date.month":
-            return Self.fichatDate(now, fichat: "MMMM")
+            return Self.formatDate(now, format: "MMMM")
         case "date.year":
-            return Self.fichatDate(now, fichat: "yyyy")
+            return Self.formatDate(now, format: "yyyy")
         case "date.iso":
-            return Self.fichatDate(now, fichat: "yyyy-MM-dd")
+            return Self.formatDate(now, format: "yyyy-MM-dd")
         default:
             if keyPath.hasPrefix("countdown.") {
                 let targetString = String(keyPath.dropFirst("countdown.".count))
@@ -104,11 +104,11 @@ public struct FichaTemplateEngine: Sendable {
     }
 
     private func resolveCountdownDays(to isoDate: String, from now: Date) -> String? {
-        let fichatter = DateFichatter()
-        fichatter.calendar = Calendar(identifier: .gregorian)
-        fichatter.locale = Locale(identifier: "en_US_POSIX")
-        fichatter.dateFichat = "yyyy-MM-dd"
-        guard let target = fichatter.date(from: isoDate) else { return nil }
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let target = formatter.date(from: isoDate) else { return nil }
         let startOfNow = Calendar.current.startOfDay(for: now)
         let startOfTarget = Calendar.current.startOfDay(for: target)
         let days = Calendar.current.dateComponents([.day], from: startOfNow, to: startOfTarget).day ?? 0
@@ -148,10 +148,10 @@ public struct FichaTemplateEngine: Sendable {
         }
     }
 
-    private static func fichatDate(_ date: Date, fichat: String) -> String {
-        let fichatter = DateFichatter()
-        fichatter.locale = Locale(identifier: "en_US_POSIX")
-        fichatter.dateFichat = fichat
-        return fichatter.string(from: date)
+    private static func formatDate(_ date: Date, format: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        return formatter.string(from: date)
     }
 }

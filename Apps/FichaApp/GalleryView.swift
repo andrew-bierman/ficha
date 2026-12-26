@@ -11,7 +11,7 @@ struct GalleryView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(spacing: 20) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 20)], spacing: 20) {
                     ForEach(FichaPresets.all) { preset in
                         PresetCard(preset: preset) {
                             var copy = preset

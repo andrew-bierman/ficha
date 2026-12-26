@@ -55,5 +55,26 @@ struct ContentView: View {
                 }
                 .tag(AppTab.settings)
         }
+        .sidebarAdaptableTabViewStyle()
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func formPresentationSizing() -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            self.presentationSizing(.form)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func sidebarAdaptableTabViewStyle() -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            self.tabViewStyle(.sidebarAdaptable)
+        } else {
+            self
+        }
     }
 }

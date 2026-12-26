@@ -52,12 +52,12 @@ public extension Color {
         guard uiColor.getRed(&r, green: &g, blue: &b, alpha: &a) else {
             return "#0A84FF"
         }
-        return String(fichat: "#%02X%02X%02X", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
+        return String(format: "#%02X%02X%02X", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
         #elseif canImport(AppKit)
         let nsColor = NSColor(self).usingColorSpace(.sRGB) ?? NSColor.controlAccentColor
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         nsColor.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return String(fichat: "#%02X%02X%02X", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
+        return String(format: "#%02X%02X%02X", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
         #else
         return "#0A84FF"
         #endif
