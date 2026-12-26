@@ -1,14 +1,14 @@
 import XCTest
-@testable import FormaCore
+@testable import FichaCore
 
 @MainActor
-final class FormaStoreTests: XCTestCase {
+final class FichaStoreTests: XCTestCase {
     private var suiteName: String!
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "dev.forma.tests.\(UUID().uuidString)"
+        suiteName = "com.biermancollective.ficha.tests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
     }
 
@@ -20,19 +20,19 @@ final class FormaStoreTests: XCTestCase {
     }
 
     func testSeedsFivePresetsOnFirstLaunch() {
-        let store = FormaStore(defaults: defaults)
+        let store = FichaStore(defaults: defaults)
         XCTAssertEqual(store.documents.count, 5)
     }
 
     func testUpsertDeleteAndExportImportRoundTrip() throws {
-        let store = FormaStore(defaults: defaults)
+        let store = FichaStore(defaults: defaults)
         let custom = WidgetDocument(
             name: "Custom Note",
             family: .small,
             refreshMinutes: 30,
             accentHex: "#22D3EE",
             background: .solid("#09090B"),
-            root: WidgetNode(type: .text, text: "Hello Forma")
+            root: WidgetNode(type: .text, text: "Hello Ficha")
         )
 
         store.upsert(custom)

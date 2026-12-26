@@ -1,9 +1,9 @@
 import SwiftUI
-import FormaCore
+import FichaCore
 import WidgetKit
 
 struct MyWidgetsView: View {
-    @Bindable var store: FormaStore
+    @Bindable var store: FichaStore
 
     @State private var showingImportSheet = false
     @State private var importJSONText = ""
@@ -59,7 +59,7 @@ struct MyWidgetsView: View {
                                         ),
                                         WidgetNode(
                                             type: .text,
-                                            text: "Custom Forma",
+                                            text: "Custom Ficha",
                                             modifiers: WidgetNodeModifiers(foregroundHex: "#94A3B8", font: .size(13))
                                         )
                                     ],

@@ -1,9 +1,9 @@
 import SwiftUI
-import FormaCore
+import FichaCore
 import WidgetKit
 
 struct GalleryView: View {
-    @Bindable var store: FormaStore
+    @Bindable var store: FichaStore
     var onAdded: () -> Void
 
     @State private var addedToast: String?
@@ -12,7 +12,7 @@ struct GalleryView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 20) {
-                    ForEach(FormaPresets.all) { preset in
+                    ForEach(FichaPresets.all) { preset in
                         PresetCard(preset: preset) {
                             var copy = preset
                             copy.id = UUID()
@@ -66,7 +66,7 @@ private struct PresetCard: View {
 
             HStack {
                 Spacer()
-                FormaDocumentView(document: preset, data: sampleData)
+                FichaDocumentView(document: preset, data: sampleData)
                     .frame(
                         width: min(preset.family.previewSize.width, 330),
                         height: min(preset.family.previewSize.height, 330)
@@ -79,7 +79,7 @@ private struct PresetCard: View {
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .task {
-            sampleData = await FormaDataFetcher().fetchData(for: preset.dataSource)
+            sampleData = await FichaDataFetcher().fetchData(for: preset.dataSource)
         }
     }
 }

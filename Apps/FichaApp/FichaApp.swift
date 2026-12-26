@@ -1,9 +1,9 @@
 import SwiftUI
-import FormaCore
+import FichaCore
 
 @main
-struct FormaApp: App {
-    @State private var store = FormaStore()
+struct FichaApp: App {
+    @State private var store = FichaStore()
 
     var body: some Scene {
         WindowGroup {
@@ -13,7 +13,7 @@ struct FormaApp: App {
 }
 
 struct ContentView: View {
-    @Bindable var store: FormaStore
+    @Bindable var store: FichaStore
     @State private var selectedTab: AppTab = .gallery
 
     enum AppTab: Hashable {

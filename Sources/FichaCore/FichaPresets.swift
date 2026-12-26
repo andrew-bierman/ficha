@@ -1,7 +1,7 @@
 import Foundation
 
 /// Five curated, customizable starter widget specifications.
-public enum FormaPresets {
+public enum FichaPresets {
     public static let all: [WidgetDocument] = [
         minimalClock,
         apiMetricCard,
@@ -83,7 +83,7 @@ public enum FormaPresets {
             url: "",
             sampleJSON: """
             {
-              "service": "Forma API",
+              "service": "Ficha API",
               "status": "Healthy",
               "requestsPerMin": "1,482",
               "delta": "+12.4%",
@@ -357,7 +357,7 @@ public enum FormaPresets {
         dataSource: WidgetDataSource(
             sampleJSON: """
             {
-              "task1": "Ship FormaCore Swift Package",
+              "task1": "Ship FichaCore Swift Package",
               "task2": "Review WidgetKit Timeline",
               "task3": "Publish Open Source Repo",
               "completion": 0.67

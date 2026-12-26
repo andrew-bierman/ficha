@@ -1,7 +1,7 @@
 import Foundation
 
 /// Evaluates `{{key.path}}` and built-in `{{date.*}}` template tokens against JSON payloads.
-public struct FormaTemplateEngine: Sendable {
+public struct FichaTemplateEngine: Sendable {
     public init() {}
 
     /// Renders `template` using raw JSON `Data` if provided.
@@ -77,23 +77,23 @@ public struct FormaTemplateEngine: Sendable {
     private func resolveBuiltIn(_ keyPath: String, now: Date) -> String? {
         switch keyPath {
         case "date.time":
-            return Self.formatDate(now, format: "HH:mm")
+            return Self.fichatDate(now, fichat: "HH:mm")
         case "date.time12":
-            return Self.formatDate(now, format: "h:mm a")
+            return Self.fichatDate(now, fichat: "h:mm a")
         case "date.day":
-            return Self.formatDate(now, format: "d")
+            return Self.fichatDate(now, fichat: "d")
         case "date.weekday":
-            return Self.formatDate(now, format: "EEEE")
+            return Self.fichatDate(now, fichat: "EEEE")
         case "date.weekdayShort":
-            return Self.formatDate(now, format: "EEE")
+            return Self.fichatDate(now, fichat: "EEE")
         case "date.short":
-            return Self.formatDate(now, format: "MMM d")
+            return Self.fichatDate(now, fichat: "MMM d")
         case "date.month":
-            return Self.formatDate(now, format: "MMMM")
+            return Self.fichatDate(now, fichat: "MMMM")
         case "date.year":
-            return Self.formatDate(now, format: "yyyy")
+            return Self.fichatDate(now, fichat: "yyyy")
         case "date.iso":
-            return Self.formatDate(now, format: "yyyy-MM-dd")
+            return Self.fichatDate(now, fichat: "yyyy-MM-dd")
         default:
             if keyPath.hasPrefix("countdown.") {
                 let targetString = String(keyPath.dropFirst("countdown.".count))
@@ -104,11 +104,11 @@ public struct FormaTemplateEngine: Sendable {
     }
 
     private func resolveCountdownDays(to isoDate: String, from now: Date) -> String? {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        guard let target = formatter.date(from: isoDate) else { return nil }
+        let fichatter = DateFichatter()
+        fichatter.calendar = Calendar(identifier: .gregorian)
+        fichatter.locale = Locale(identifier: "en_US_POSIX")
+        fichatter.dateFichat = "yyyy-MM-dd"
+        guard let target = fichatter.date(from: isoDate) else { return nil }
         let startOfNow = Calendar.current.startOfDay(for: now)
         let startOfTarget = Calendar.current.startOfDay(for: target)
         let days = Calendar.current.dateComponents([.day], from: startOfNow, to: startOfTarget).day ?? 0
@@ -148,10 +148,10 @@ public struct FormaTemplateEngine: Sendable {
         }
     }
 
-    private static func formatDate(_ date: Date, format: String) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = format
-        return formatter.string(from: date)
+    private static func fichatDate(_ date: Date, fichat: String) -> String {
+        let fichatter = DateFichatter()
+        fichatter.locale = Locale(identifier: "en_US_POSIX")
+        fichatter.dateFichat = fichat
+        return fichatter.string(from: date)
     }
 }

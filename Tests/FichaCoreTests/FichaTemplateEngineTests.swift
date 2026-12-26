@@ -1,19 +1,19 @@
 import XCTest
-@testable import FormaCore
+@testable import FichaCore
 
-final class FormaTemplateEngineTests: XCTestCase {
-    private let engine = FormaTemplateEngine()
+final class FichaTemplateEngineTests: XCTestCase {
+    private let engine = FichaTemplateEngine()
 
     func testKeyPathAndArrayInterpolation() {
         let json = """
         {
-          "service": { "name": "Forma", "metrics": [ { "rpm": 1482 }, { "rpm": 900 } ] },
+          "service": { "name": "Ficha", "metrics": [ { "rpm": 1482 }, { "rpm": 900 } ] },
           "healthy": true
         }
         """.data(using: .utf8)!
 
         let result = engine.render("{{service.name}} · {{service.metrics[0].rpm}} rpm ({{healthy}})", jsonData: json)
-        XCTAssertEqual(result, "Forma · 1482 rpm (true)")
+        XCTAssertEqual(result, "Ficha · 1482 rpm (true)")
     }
 
     func testFallbackValueWhenKeyMissing() {

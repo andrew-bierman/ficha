@@ -5,14 +5,14 @@ import Observation
 /// and provides JSON import/export helpers.
 @MainActor
 @Observable
-public final class FormaStore {
-    public static let appGroupID = "group.dev.forma.shared"
-    private static let storageKey = "forma.widget.documents.v1"
+public final class FichaStore {
+    public static let appGroupID = "group.com.biermancollective.ficha.shared"
+    private static let storageKey = "ficha.widget.documents.v1"
 
     public private(set) var documents: [WidgetDocument] = []
 
     private let defaults: UserDefaults
-    private let validator = FormaValidator()
+    private let validator = FichaValidator()
 
     public init(defaults: UserDefaults? = nil) {
         if let defaults {
@@ -78,22 +78,22 @@ public final class FormaStore {
     /// Seeds the 5 starter presets on first launch if no documents exist.
     public func seedPresetsIfNeeded() {
         guard documents.isEmpty else { return }
-        saveDocuments(FormaPresets.all)
+        saveDocuments(FichaPresets.all)
     }
 
     /// Resets/restores any missing starter presets without deleting user widgets.
     public func restorePresets() {
         var updated = documents
-        for preset in FormaPresets.all where !updated.contains(where: { $0.id == preset.id }) {
+        for preset in FichaPresets.all where !updated.contains(where: { $0.id == preset.id }) {
             updated.append(preset)
         }
         saveDocuments(updated)
     }
 
-    /// Exports a `WidgetDocument` as formatted JSON.
+    /// Exports a `WidgetDocument` as fichatted JSON.
     public func exportJSON(_ document: WidgetDocument) throws -> String {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFichatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(document)
         return String(decoding: data, as: UTF8.self)
@@ -106,7 +106,7 @@ public final class FormaStore {
             upsert(document)
             return document
         case .failure(let failure):
-            throw failure.errors.first ?? FormaValidationError.invalidJSON("Unknown validation error")
+            throw failure.errors.first ?? FichaValidationError.invalidJSON("Unknown validation error")
         }
     }
 }

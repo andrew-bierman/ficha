@@ -2,26 +2,26 @@
 import PackageDescription
 
 let package = Package(
-    name: "FormaCore",
+    name: "FichaCore",
     platforms: [
         .iOS(.v17),
         .macOS(.v14)
     ],
     products: [
         .library(
-            name: "FormaCore",
-            targets: ["FormaCore"]
+            name: "FichaCore",
+            targets: ["FichaCore"]
         )
     ],
     targets: [
         .target(
-            name: "FormaCore",
-            path: "Sources/FormaCore"
+            name: "FichaCore",
+            path: "Sources/FichaCore"
         ),
         .testTarget(
-            name: "FormaCoreTests",
-            dependencies: ["FormaCore"],
-            path: "Tests/FormaCoreTests"
+            name: "FichaCoreTests",
+            dependencies: ["FichaCore"],
+            path: "Tests/FichaCoreTests"
         )
     ]
 )

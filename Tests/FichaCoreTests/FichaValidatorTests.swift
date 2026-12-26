@@ -1,16 +1,16 @@
 import XCTest
-@testable import FormaCore
+@testable import FichaCore
 
-final class FormaValidatorTests: XCTestCase {
-    private let validator = FormaValidator()
+final class FichaValidatorTests: XCTestCase {
+    private let validator = FichaValidator()
 
     func testValidPresetProducesZeroErrors() {
-        let errors = validator.validate(FormaPresets.minimalClock)
+        let errors = validator.validate(FichaPresets.minimalClock)
         XCTAssertTrue(errors.isEmpty, "Expected no validation errors, got: \(errors)")
     }
 
     func testEmptyNameFails() {
-        var doc = FormaPresets.minimalClock
+        var doc = FichaPresets.minimalClock
         doc.name = "   "
         let errors = validator.validate(doc)
         XCTAssertTrue(errors.contains(.emptyName))
@@ -47,7 +47,7 @@ final class FormaValidatorTests: XCTestCase {
     }
 
     func testBadHexColorFails() {
-        var doc = FormaPresets.minimalClock
+        var doc = FichaPresets.minimalClock
         doc.accentHex = "not-a-hex"
         let errors = validator.validate(doc)
         XCTAssertTrue(errors.contains(.invalidHexColor("not-a-hex")))
@@ -55,7 +55,7 @@ final class FormaValidatorTests: XCTestCase {
 
     func testDepthCapEnforced() {
         var node = WidgetNode(type: .text, text: "Leaf")
-        for _ in 0..<(FormaValidator.maxDepth + 1) {
+        for _ in 0..<(FichaValidator.maxDepth + 1) {
             node = WidgetNode(type: .vstack, children: [node])
         }
         let doc = WidgetDocument(name: "Deep Tree", root: node)
@@ -67,7 +67,7 @@ final class FormaValidatorTests: XCTestCase {
     }
 
     func testNodeCountCapEnforced() {
-        let children = (0..<(FormaValidator.maxNodeCount + 5)).map { idx in
+        let children = (0..<(FichaValidator.maxNodeCount + 5)).map { idx in
             WidgetNode(type: .text, text: "Item \(idx)")
         }
         let doc = WidgetDocument(name: "Huge Tree", root: WidgetNode(type: .vstack, children: children))

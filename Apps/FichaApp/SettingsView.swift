@@ -1,9 +1,9 @@
 import SwiftUI
-import FormaCore
+import FichaCore
 import WidgetKit
 
 struct SettingsView: View {
-    @Bindable var store: FormaStore
+    @Bindable var store: FichaStore
     @State private var restoredBanner = false
 
     var body: some View {
@@ -11,7 +11,7 @@ struct SettingsView: View {
             Form {
                 Section("Presets & Storage") {
                     LabeledContent("Saved Widgets", value: "\(store.documents.count)")
-                    LabeledContent("App Group", value: FormaStore.appGroupID)
+                    LabeledContent("App Group", value: FichaStore.appGroupID)
 
                     Button("Restore Default Presets") {
                         store.restorePresets()
@@ -33,7 +33,7 @@ struct SettingsView: View {
                     LabeledContent("{{key.path|fallback}}", value: "JSON key + fallback")
                 }
 
-                Section("About Forma") {
+                Section("About Ficha") {
                     LabeledContent("License", value: "MIT (100% Free & Open Source)")
                     LabeledContent("Renderer", value: "Native SwiftUI + WidgetKit")
                 }

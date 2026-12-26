@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// Validation errors returned when checking a `WidgetDocument` or raw JSON spec.
-public enum FormaValidationError: Error, LocalizedError, Equatable, Sendable {
+public enum FichaValidationError: Error, LocalizedError, Equatable, Sendable {
     case emptyName
     case invalidJSON(String)
     case unknownNodeType(String)
@@ -31,11 +31,11 @@ public enum FormaValidationError: Error, LocalizedError, Equatable, Sendable {
     }
 }
 
-/// Wrapper error holding one or more `FormaValidationError` items.
-public struct FormaValidationFailure: Error, LocalizedError, Equatable, Sendable {
-    public let errors: [FormaValidationError]
+/// Wrapper error holding one or more `FichaValidationError` items.
+public struct FichaValidationFailure: Error, LocalizedError, Equatable, Sendable {
+    public let errors: [FichaValidationError]
 
-    public init(_ errors: [FormaValidationError]) {
+    public init(_ errors: [FichaValidationError]) {
         self.errors = errors
     }
 
@@ -45,16 +45,16 @@ public struct FormaValidationFailure: Error, LocalizedError, Equatable, Sendable
 }
 
 /// Validates `WidgetDocument` instances and raw JSON widget specs.
-public struct FormaValidator: Sendable {
+public struct FichaValidator: Sendable {
     public static let maxDepth = 12
     public static let maxNodeCount = 120
 
     public init() {}
 
     /// Decodes and validates a raw JSON string into a `WidgetDocument`.
-    public func validateJSON(_ jsonString: String) -> Result<WidgetDocument, FormaValidationFailure> {
+    public func validateJSON(_ jsonString: String) -> Result<WidgetDocument, FichaValidationFailure> {
         guard let data = jsonString.data(using: .utf8) else {
-            return .failure(FormaValidationFailure([.invalidJSON("Unable to encode string as UTF-8.")]))
+            return .failure(FichaValidationFailure([.invalidJSON("Unable to encode string as UTF-8.")]))
         }
 
         let decoder = JSONDecoder()
@@ -63,26 +63,26 @@ public struct FormaValidator: Sendable {
         do {
             let document = try decoder.decode(WidgetDocument.self, from: data)
             let errors = validate(document)
-            return errors.isEmpty ? .success(document) : .failure(FormaValidationFailure(errors))
+            return errors.isEmpty ? .success(document) : .failure(FichaValidationFailure(errors))
         } catch let DecodingError.dataCorrupted(context) {
             if let unknownType = extractUnknownNodeType(from: context) {
-                return .failure(FormaValidationFailure([.unknownNodeType(unknownType)]))
+                return .failure(FichaValidationFailure([.unknownNodeType(unknownType)]))
             }
-            return .failure(FormaValidationFailure([.invalidJSON(context.debugDescription)]))
+            return .failure(FichaValidationFailure([.invalidJSON(context.debugDescription)]))
         } catch let DecodingError.keyNotFound(key, context) {
-            return .failure(FormaValidationFailure([.invalidJSON("Missing key '\(key.stringValue)': \(context.debugDescription)")]))
+            return .failure(FichaValidationFailure([.invalidJSON("Missing key '\(key.stringValue)': \(context.debugDescription)")]))
         } catch let DecodingError.typeMismatch(_, context) {
-            return .failure(FormaValidationFailure([.invalidJSON(context.debugDescription)]))
+            return .failure(FichaValidationFailure([.invalidJSON(context.debugDescription)]))
         } catch let DecodingError.valueNotFound(_, context) {
-            return .failure(FormaValidationFailure([.invalidJSON(context.debugDescription)]))
+            return .failure(FichaValidationFailure([.invalidJSON(context.debugDescription)]))
         } catch {
-            return .failure(FormaValidationFailure([.invalidJSON(error.localizedDescription)]))
+            return .failure(FichaValidationFailure([.invalidJSON(error.localizedDescription)]))
         }
     }
 
     /// Validates an in-memory `WidgetDocument` and returns all discovered issues.
-    public func validate(_ document: WidgetDocument) -> [FormaValidationError] {
-        var errors: [FormaValidationError] = []
+    public func validate(_ document: WidgetDocument) -> [FichaValidationError] {
+        var errors: [FichaValidationError] = []
 
         if document.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             errors.append(.emptyName)
@@ -131,7 +131,7 @@ public struct FormaValidator: Sendable {
         depth: Int,
         maxObservedDepth: inout Int,
         totalNodes: inout Int,
-        errors: inout [FormaValidationError]
+        errors: inout [FichaValidationError]
     ) {
         maxObservedDepth = max(maxObservedDepth, depth)
         totalNodes += 1

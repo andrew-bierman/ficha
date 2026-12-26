@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Renders a complete `WidgetDocument` including its background, accent, and recursive `root` node.
-/// Shared by both `FormaApp` (live previews) and `FormaWidget` (WidgetKit extension) for 100% identical rendering.
-public struct FormaDocumentView: View {
+/// Shared by both `FichaApp` (live previews) and `FichaWidget` (WidgetKit extension) for 100% identical rendering.
+public struct FichaDocumentView: View {
     public let document: WidgetDocument
     public let data: [String: Any]
     public let now: Date
@@ -16,7 +16,7 @@ public struct FormaDocumentView: View {
     public var body: some View {
         ZStack {
             backgroundView
-            FormaNodeRenderer(
+            FichaNodeRenderer(
                 node: document.root,
                 accentHex: document.accentHex,
                 data: data,
@@ -46,13 +46,13 @@ public struct FormaDocumentView: View {
 }
 
 /// Recursively renders a `WidgetNode` and its SwiftUI modifiers.
-public struct FormaNodeRenderer: View {
+public struct FichaNodeRenderer: View {
     public let node: WidgetNode
     public let accentHex: String
     public let data: [String: Any]
     public let now: Date
 
-    private let engine = FormaTemplateEngine()
+    private let engine = FichaTemplateEngine()
 
     public init(node: WidgetNode, accentHex: String = "#38BDF8", data: [String: Any] = [:], now: Date = Date()) {
         self.node = node
@@ -63,7 +63,7 @@ public struct FormaNodeRenderer: View {
 
     public var body: some View {
         coreView
-            .modifier(FormaNodeModifierApplier(modifiers: node.modifiers))
+            .modifier(FichaNodeModifierApplier(modifiers: node.modifiers))
     }
 
     @ViewBuilder
@@ -75,7 +75,7 @@ public struct FormaNodeRenderer: View {
                 spacing: node.spacing.map { CGFloat($0) }
             ) {
                 ForEach(node.children ?? []) { child in
-                    FormaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
+                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
                 }
             }
 
@@ -85,14 +85,14 @@ public struct FormaNodeRenderer: View {
                 spacing: node.spacing.map { CGFloat($0) }
             ) {
                 ForEach(node.children ?? []) { child in
-                    FormaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
+                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
                 }
             }
 
         case .zstack:
             ZStack(alignment: node.alignment?.zAlignment ?? .center) {
                 ForEach(node.children ?? []) { child in
-                    FormaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
+                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, now: now)
                 }
             }
 
@@ -160,13 +160,13 @@ public struct FormaNodeRenderer: View {
                 return node.values ?? [0.2, 0.5, 0.4, 0.8, 0.6, 0.9]
             }()
             let tint = Color(hex: node.modifiers?.foregroundHex ?? accentHex) ?? .accentColor
-            FormaSparklineView(values: series, tint: tint)
+            FichaSparklineView(values: series, tint: tint)
         }
     }
 }
 
 /// Native SwiftUI sparkline chart rendered with `Path` and gradient fill.
-public struct FormaSparklineView: View {
+public struct FichaSparklineView: View {
     public let values: [Double]
     public let tint: Color
 
@@ -226,7 +226,7 @@ public struct FormaSparklineView: View {
     }
 }
 
-private struct FormaNodeModifierApplier: ViewModifier {
+private struct FichaNodeModifierApplier: ViewModifier {
     let modifiers: WidgetNodeModifiers?
 
     func body(content: Content) -> some View {

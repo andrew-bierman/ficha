@@ -2,7 +2,7 @@ import Foundation
 
 /// Fetches JSON payloads for widgets with remote `WidgetDataSource` URLs,
 /// falling back to `sampleJSON` when offline or when no URL is configured.
-public struct FormaDataFetcher: Sendable {
+public struct FichaDataFetcher: Sendable {
     public init() {}
 
     public func fetchData(for dataSource: WidgetDataSource?) async -> [String: Any] {

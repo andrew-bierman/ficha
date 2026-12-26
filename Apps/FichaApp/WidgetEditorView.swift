@@ -1,23 +1,23 @@
 import SwiftUI
-import FormaCore
+import FichaCore
 import WidgetKit
 
 struct WidgetEditorView: View {
-    @Bindable var store: FormaStore
+    @Bindable var store: FichaStore
 
     @State private var document: WidgetDocument
     @State private var accentColor: Color
     @State private var jsonText: String
     @State private var sampleJSONText: String
-    @State private var validationErrors: [FormaValidationError] = []
+    @State private var validationErrors: [FichaValidationError] = []
     @State private var previewData: [String: Any] = [:]
     @State private var statusMessage: String?
     @State private var showingExportSheet = false
 
-    private let validator = FormaValidator()
+    private let validator = FichaValidator()
     private let refreshOptions = [5, 15, 30, 60, 120, 360, 720, 1440]
 
-    init(store: FormaStore, document: WidgetDocument) {
+    init(store: FichaStore, document: WidgetDocument) {
         self.store = store
         self._document = State(initialValue: document)
         self._accentColor = State(initialValue: Color(hex: document.accentHex) ?? .accentColor)
@@ -31,7 +31,7 @@ struct WidgetEditorView: View {
             Section("Live Preview") {
                 HStack {
                     Spacer()
-                    FormaDocumentView(document: document, data: previewData)
+                    FichaDocumentView(document: document, data: previewData)
                         .frame(
                             width: min(document.family.previewSize.width, 320),
                             height: min(document.family.previewSize.height, 320)
@@ -96,7 +96,7 @@ struct WidgetEditorView: View {
                             .foregroundStyle(.red)
                     }
                 } else {
-                    Label("Valid Forma JSON spec", systemImage: "checkmark.circle.fill")
+                    Label("Valid Ficha JSON spec", systemImage: "checkmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(.green)
                 }
@@ -180,6 +180,6 @@ struct WidgetEditorView: View {
         guard validationErrors.isEmpty else { return }
         store.upsert(document)
         WidgetCenter.shared.reloadAllTimelines()
-        statusMessage = "Saved at \(Date().formatted(date: .omitted, time: .shortened))"
+        statusMessage = "Saved at \(Date().fichatted(date: .omitted, time: .shortened))"
     }
 }

@@ -1,14 +1,14 @@
 import XCTest
-@testable import FormaCore
+@testable import FichaCore
 
-final class FormaPresetsTests: XCTestCase {
+final class FichaPresetsTests: XCTestCase {
     func testAllFivePresetsValidateAndRoundTripJSON() throws {
-        XCTAssertEqual(FormaPresets.all.count, 5)
-        let validator = FormaValidator()
+        XCTAssertEqual(FichaPresets.all.count, 5)
+        let validator = FichaValidator()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
 
-        for preset in FormaPresets.all {
+        for preset in FichaPresets.all {
             let errors = validator.validate(preset)
             XCTAssertTrue(errors.isEmpty, "Preset \(preset.name) had errors: \(errors)")
 
