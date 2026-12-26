@@ -1,19 +1,114 @@
 # Ficha
 
-A 100% free, open-source, 100% native SwiftUI + WidgetKit app for iOS, iPadOS, and macOS that renders customizable home-screen and desktop widgets from declarative JSON specs.
+A 100% free, open-source, 100% native SwiftUI + WidgetKit app for iOS, iPadOS, and macOS that renders customizable Home Screen, Lock Screen, and Desktop widgets from declarative JSON specs.
 
 ## Features
 
-- **Declarative JSON Widget Specs (`FichaCore`)**: Compose layouts with `vstack`, `hstack`, `zstack`, `spacer`, `divider`, `text`, `symbol`, `gauge`, `badge`, and `sparkline` nodes.
-- **Native SwiftUI Modifiers**: `padding`, `background`, `foregroundHex`, `cornerRadius`, `frame`, `font`, `weight`, `design`, `lineLimit`, `opacity`, and `border`.
-- **Template Engine**: `{{key.path}}` interpolation for JSON API responses plus built-in dynamic tokens (`{{date.time}}`, `{{date.day}}`, `{{date.short}}`, `{{date.weekday}}`, `{{date.iso}}`, etc.) and `{{key|fallback}}` defaults.
-- **Live Customizer**: Edit JSON, accent color, widget family (`small` / `medium` / `large`), refresh interval, and test with sample JSON data in real time.
-- **Shared Renderer**: `FichaNodeRenderer` lives in `FichaCore`, so the app preview and `FichaWidget` extension render 100% identically.
-- **WidgetKit + AppIntents**: Pick any saved Ficha widget per home-screen widget instance using `WidgetConfigurationIntent` and `AppEntity`.
+- **All WidgetKit Families (`WidgetFamilyKind`)**:
+  - Home Screen & Desktop: `small`, `medium`, `large`, and `extraLarge` (iPadOS / macOS)
+  - Lock Screen (iOS): `accessoryCircular`, `accessoryRectangular`, and `accessoryInline`
+- **Adaptive Per-Family Layouts (`familyLayouts`)**: Provide optional per-family `WidgetNode` overrides on a single `WidgetDocument` so one widget adapts cleanly across Home Screen and Lock Screen sizes (falling back to `root`).
+- **Declarative JSON Node Primitives (`WidgetNodeType`)**:
+  - **Layout**: `vstack`, `hstack`, `zstack`, `grid` (`columns`, `spacing`), `spacer`, `divider`
+  - **Content**: `text`, `liveDate` (native ticking `Text(date, style:)` for `timer`, `relative`, `offset`, `time`, `date`), `symbol` (SF Symbols), `image` (prefetched remote `imageURL` with `fit`/`fill`), `badge`, `shape` (`circle`, `capsule`, `roundedRectangle`, `rectangle`)
+  - **Data Visualization**: `gauge`, `sparkline`, and SwiftUI `Charts` (`chart` with `bar`, `line`, `area`, `values`/`valuesKey`, `labels`/`labelsKey`, `showAxes`)
+  - **Interactive WidgetKit Controls (`AppIntent`)**: `button` (`refresh`, `toggleState`, `incrementState`, `setState`, `webhook`) and `toggle` (`stateKey`, `label`, optional `webhookURL`) backed by `FichaActionIntent`, `FichaToggleIntent`, and `FichaStateStore`
+- **Native SwiftUI & WidgetKit Modifiers**: `padding`, `background`, `foregroundHex`, `cornerRadius`, `frame` (`width`, `height`, `maxWidth`, `maxHeight`), `font` (point size or semantic text style), `weight`, `design`, `lineLimit`, `opacity`, `border`, and `accentable` (for StandBy / Lock Screen tinted rendering).
+- **Template Engine & Multi-Entry Timelines**:
+  - `{{key.path}}` and `{{key.path|fallback}}` interpolation for JSON API responses
+  - Built-in date & countdown tokens: `{{date.time}}`, `{{date.time12}}`, `{{date.day}}`, `{{date.weekday}}`, `{{date.weekdayShort}}`, `{{date.short}}`, `{{date.month}}`, `{{date.year}}`, `{{date.iso}}`, `{{countdown.YYYY-MM-DD}}`
+  - `entriesPath` to generate multi-entry `Timeline` schedules from an array in your JSON payload
+  - `relevance` (`score`, `durationMinutes`) for Smart Stack `TimelineEntryRelevance`
+  - `widgetURL` and per-node `url` deep links
+- **9 Built-in Presets (`FichaPresets`)**: `Minimal Clock`, `API Metric Card`, `Countdown`, `Sparkline Monitor`, `Daily Focus`, `Interactive Habit Counter`, `Lock Screen Focus`, `Live Launch Countdown`, and `Weekly Metrics Chart`.
+- **Shared Renderer**: `FichaNodeRenderer` lives in `FichaCore`, so the in-app preview and `FichaWidget` extension render 100% identically.
+- **WidgetKit + AppIntents**: Pick any saved Ficha widget per Home Screen, Lock Screen, or Desktop widget instance using `SelectFichaWidgetIntent` (`AppIntentConfiguration`).
+
+## JSON Examples
+
+### 1. Interactive Counter + Live Timer + `familyLayouts`
+
+```json
+{
+  "name": "Focus & Hydration",
+  "family": "small",
+  "refreshMinutes": 30,
+  "accentHex": "#38BDF8",
+  "background": {
+    "type": "gradient",
+    "startHex": "#0F172A",
+    "endHex": "#1E293B",
+    "direction": "topLeadingToBottomTrailing"
+  },
+  "root": {
+    "type": "vstack",
+    "spacing": 8,
+    "alignment": "leading",
+    "modifiers": { "padding": 14 },
+    "children": [
+      {
+        "type": "hstack",
+        "children": [
+          { "type": "text", "text": "Water", "modifiers": { "foregroundHex": "#94A3B8", "font": 13, "weight": "semibold" } },
+          { "type": "spacer" },
+          { "type": "liveDate", "targetDate": "2026-12-31T23:59:00Z", "dateStyle": "relative", "modifiers": { "foregroundHex": "#38BDF8", "font": 11 } }
+        ]
+      },
+      { "type": "spacer" },
+      { "type": "text", "text": "{{state.cups|0}} cups", "modifiers": { "foregroundHex": "#F8FAFC", "font": 26, "weight": "bold", "design": "rounded" } },
+      {
+        "type": "button",
+        "label": "+1 Cup",
+        "systemName": "drop.fill",
+        "action": { "type": "incrementState", "stateKey": "cups", "delta": 1 },
+        "modifiers": { "background": "#38BDF8", "foregroundHex": "#0F172A", "cornerRadius": 10, "padding": 8 }
+      }
+    ]
+  },
+  "familyLayouts": {
+    "accessoryRectangular": {
+      "type": "vstack",
+      "alignment": "leading",
+      "spacing": 2,
+      "children": [
+        { "type": "text", "text": "Hydration", "modifiers": { "font": "caption", "weight": "semibold" } },
+        { "type": "text", "text": "{{state.cups|0}} cups today", "modifiers": { "font": "headline", "accentable": true } }
+      ]
+    }
+  }
+}
+```
+
+### 2. SwiftUI Chart + `entriesPath` + Smart Stack `relevance`
+
+```json
+{
+  "name": "Weekly Metrics",
+  "family": "medium",
+  "refreshMinutes": 60,
+  "accentHex": "#10B981",
+  "background": { "type": "solid", "hex": "#111827" },
+  "entriesPath": "timeline",
+  "relevance": { "score": 0.85, "durationMinutes": 120 },
+  "dataSource": {
+    "sampleJSON": "{\"title\":\"Signups\",\"values\":[18,24,21,32,29,41,38],\"labels\":[\"M\",\"T\",\"W\",\"T\",\"F\",\"S\",\"S\"],\"timeline\":[{\"date\":\"2026-12-26T09:00:00Z\",\"title\":\"Morning Signups\"}]}"
+  },
+  "root": {
+    "type": "vstack",
+    "spacing": 8,
+    "alignment": "leading",
+    "modifiers": { "padding": 14 },
+    "children": [
+      { "type": "text", "text": "{{title}}", "modifiers": { "foregroundHex": "#F8FAFC", "font": 15, "weight": "semibold" } },
+      { "type": "chart", "chartType": "bar", "valuesKey": "values", "labelsKey": "labels", "showAxes": true, "modifiers": { "foregroundHex": "#10B981" } }
+    ]
+  }
+}
+```
 
 ## Project Structure
 
-- `Package.swift` — `FichaCore` Swift Package (models, template engine, validator, presets, store, data fetcher, SwiftUI renderer)
+- `Package.swift` — `FichaCore` Swift Package (models, template engine, validator, presets, store, state store, AppIntents, data fetcher, SwiftUI renderer)
 - `Sources/FichaCore/` — Core library shared between `FichaApp` and `FichaWidget`
 - `Tests/FichaCoreTests/` — Unit tests for `FichaCore`
 - `project.yml` — XcodeGen project specification
@@ -31,9 +126,14 @@ swift test
 ### Generate Xcode project & build
 ```bash
 xcodegen generate
+xcodebuild -project Ficha.xcodeproj -scheme FichaApp -destination 'platform=macOS' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project Ficha.xcodeproj -scheme FichaApp -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and pull request guidelines.
+
 ## License
 
-MIT License — 100% free and open source.
+[MIT License](LICENSE) — 100% free and open source.
