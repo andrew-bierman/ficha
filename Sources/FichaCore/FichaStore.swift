@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 public final class FichaStore {
-    public static let appGroupID = "group.com.biermancollective.ficha.shared"
+    nonisolated public static let appGroupID = "group.com.biermancollective.ficha.shared"
     private static let storageKey = "ficha.widget.documents.v1"
 
     public private(set) var documents: [WidgetDocument] = []
@@ -90,10 +90,10 @@ public final class FichaStore {
         saveDocuments(updated)
     }
 
-    /// Exports a `WidgetDocument` as fichatted JSON.
+    /// Exports a `WidgetDocument` as formatted JSON.
     public func exportJSON(_ document: WidgetDocument) throws -> String {
         let encoder = JSONEncoder()
-        encoder.outputFichatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(document)
         return String(decoding: data, as: UTF8.self)

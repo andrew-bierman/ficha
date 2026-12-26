@@ -43,7 +43,7 @@ public struct FichaTemplateEngine: Sendable {
         return output
     }
 
-    /// Resolves a numeric array from `data` using a dot-separated key path (for sparklines).
+    /// Resolves a numeric array from `data` using a dot-separated key path (for sparklines & charts).
     public func resolveDoubleArray(keyPath: String, data: [String: Any]) -> [Double]? {
         guard let raw = lookup(keyPath: keyPath, in: data) else { return nil }
         if let doubles = raw as? [Double] { return doubles }
@@ -52,10 +52,93 @@ public struct FichaTemplateEngine: Sendable {
         return nil
     }
 
+    /// Resolves a string array from `data` using a dot-separated key path (for chart axis labels).
+    public func resolveStringArray(keyPath: String, data: [String: Any]) -> [String]? {
+        guard let raw = lookup(keyPath: keyPath, in: data) else { return nil }
+        if let strings = raw as? [String] { return strings }
+        if let items = raw as? [Any] { return items.map(stringify) }
+        return nil
+    }
+
     /// Resolves a scalar `Double` from a template string or key path.
     public func resolveDouble(template: String, data: [String: Any], now: Date = Date()) -> Double? {
         let rendered = render(template, data: data, now: now)
         return Double(rendered.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Resolves a `Date` from an ISO-8601 string, `yyyy-MM-dd`, epoch timestamp, or `{{template}}`.
+    public func resolveDate(_ raw: String, data: [String: Any] = [:], now: Date = Date()) -> Date? {
+        let rendered = render(raw, data: data, now: now).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rendered.isEmpty, rendered != "—" else { return nil }
+
+        if let numeric = Double(rendered) {
+            // Treat values larger than 1e12 as milliseconds since epoch.
+            let seconds = numeric > 1_000_000_000_000 ? numeric / 1000.0 : numeric
+            return Date(timeIntervalSince1970: seconds)
+        }
+
+        let isoFractional = ISO8601DateFormatter()
+        isoFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = isoFractional.date(from: rendered) {
+            return date
+        }
+
+        let isoStandard = ISO8601DateFormatter()
+        isoStandard.formatOptions = [.withInternetDateTime]
+        if let date = isoStandard.date(from: rendered) {
+            return date
+        }
+
+        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = format
+            if let date = formatter.date(from: rendered) {
+                return date
+            }
+        }
+
+        return nil
+    }
+
+    /// Builds multi-entry timeline items when `document.entriesPath` points to an array in `data`.
+    public func resolveTimelineEntries(
+        for document: WidgetDocument,
+        data: [String: Any],
+        now: Date = Date()
+    ) -> [(date: Date, data: [String: Any])] {
+        guard let entriesPath = document.entriesPath?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !entriesPath.isEmpty,
+              let rawArray = lookup(keyPath: entriesPath, in: data) as? [[String: Any]],
+              !rawArray.isEmpty else {
+            return [(date: now, data: data)]
+        }
+
+        let stepSeconds = TimeInterval(max(5, document.refreshMinutes) * 60)
+        var entries: [(date: Date, data: [String: Any])] = []
+
+        for (index, item) in rawArray.enumerated() {
+            var merged = data
+            for (key, value) in item {
+                merged[key] = value
+            }
+
+            let entryDate: Date
+            if let rawDate = item["date"] as? String,
+               let parsed = resolveDate(rawDate, data: merged, now: now) {
+                entryDate = parsed
+            } else if let epoch = item["date"] as? Double {
+                let seconds = epoch > 1_000_000_000_000 ? epoch / 1000.0 : epoch
+                entryDate = Date(timeIntervalSince1970: seconds)
+            } else {
+                entryDate = now.addingTimeInterval(TimeInterval(index) * stepSeconds)
+            }
+
+            entries.append((date: entryDate, data: merged))
+        }
+
+        return entries.sorted { $0.date < $1.date }
     }
 
     private func resolveToken(_ rawToken: String, data: [String: Any], now: Date) -> String {
@@ -77,23 +160,23 @@ public struct FichaTemplateEngine: Sendable {
     private func resolveBuiltIn(_ keyPath: String, now: Date) -> String? {
         switch keyPath {
         case "date.time":
-            return Self.fichatDate(now, fichat: "HH:mm")
+            return Self.formatDate(now, format: "HH:mm")
         case "date.time12":
-            return Self.fichatDate(now, fichat: "h:mm a")
+            return Self.formatDate(now, format: "h:mm a")
         case "date.day":
-            return Self.fichatDate(now, fichat: "d")
+            return Self.formatDate(now, format: "d")
         case "date.weekday":
-            return Self.fichatDate(now, fichat: "EEEE")
+            return Self.formatDate(now, format: "EEEE")
         case "date.weekdayShort":
-            return Self.fichatDate(now, fichat: "EEE")
+            return Self.formatDate(now, format: "EEE")
         case "date.short":
-            return Self.fichatDate(now, fichat: "MMM d")
+            return Self.formatDate(now, format: "MMM d")
         case "date.month":
-            return Self.fichatDate(now, fichat: "MMMM")
+            return Self.formatDate(now, format: "MMMM")
         case "date.year":
-            return Self.fichatDate(now, fichat: "yyyy")
+            return Self.formatDate(now, format: "yyyy")
         case "date.iso":
-            return Self.fichatDate(now, fichat: "yyyy-MM-dd")
+            return Self.formatDate(now, format: "yyyy-MM-dd")
         default:
             if keyPath.hasPrefix("countdown.") {
                 let targetString = String(keyPath.dropFirst("countdown.".count))
@@ -104,11 +187,11 @@ public struct FichaTemplateEngine: Sendable {
     }
 
     private func resolveCountdownDays(to isoDate: String, from now: Date) -> String? {
-        let fichatter = DateFichatter()
-        fichatter.calendar = Calendar(identifier: .gregorian)
-        fichatter.locale = Locale(identifier: "en_US_POSIX")
-        fichatter.dateFichat = "yyyy-MM-dd"
-        guard let target = fichatter.date(from: isoDate) else { return nil }
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let target = formatter.date(from: isoDate) else { return nil }
         let startOfNow = Calendar.current.startOfDay(for: now)
         let startOfTarget = Calendar.current.startOfDay(for: target)
         let days = Calendar.current.dateComponents([.day], from: startOfNow, to: startOfTarget).day ?? 0
@@ -148,10 +231,10 @@ public struct FichaTemplateEngine: Sendable {
         }
     }
 
-    private static func fichatDate(_ date: Date, fichat: String) -> String {
-        let fichatter = DateFichatter()
-        fichatter.locale = Locale(identifier: "en_US_POSIX")
-        fichatter.dateFichat = fichat
-        return fichatter.string(from: date)
+    private static func formatDate(_ date: Date, format: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        return formatter.string(from: date)
     }
 }

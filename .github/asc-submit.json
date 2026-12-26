@@ -1,0 +1,9 @@
+{
+	"bundle_id": "com.biermancollective.ficha.app",
+	"version": "project.yml",
+	"primary_category": "PRODUCTIVITY",
+	"platforms": {
+		"ios": {},
+		"macos": {}
+	}
+}

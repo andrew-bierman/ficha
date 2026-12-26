@@ -1,19 +1,36 @@
 import Foundation
 import SwiftUI
 
-/// Supported widget families matching WidgetKit's small, medium, and large sizes.
-public enum WidgetFamilyKind: String, Codable, CaseIterable, Sendable, Hashable, Identifiable {
+/// Supported widget families matching WidgetKit's Home Screen, Lock Screen, and iPadOS/macOS sizes.
+public enum WidgetFamilyKind: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable, Hashable, Identifiable {
     case small
     case medium
     case large
+    case extraLarge
+    case accessoryCircular
+    case accessoryRectangular
+    case accessoryInline
 
     public var id: String { rawValue }
+
+    public var isAccessory: Bool {
+        switch self {
+        case .accessoryCircular, .accessoryRectangular, .accessoryInline:
+            return true
+        case .small, .medium, .large, .extraLarge:
+            return false
+        }
+    }
 
     public var displayName: String {
         switch self {
         case .small: "Small"
         case .medium: "Medium"
         case .large: "Large"
+        case .extraLarge: "Extra Large"
+        case .accessoryCircular: "Lock Circular"
+        case .accessoryRectangular: "Lock Rectangular"
+        case .accessoryInline: "Lock Inline"
         }
     }
 
@@ -23,6 +40,20 @@ public enum WidgetFamilyKind: String, Codable, CaseIterable, Sendable, Hashable,
         case .small: CGSize(width: 170, height: 170)
         case .medium: CGSize(width: 364, height: 170)
         case .large: CGSize(width: 364, height: 364)
+        case .extraLarge: CGSize(width: 715, height: 364)
+        case .accessoryCircular: CGSize(width: 76, height: 76)
+        case .accessoryRectangular: CGSize(width: 172, height: 76)
+        case .accessoryInline: CGSize(width: 220, height: 36)
+        }
+    }
+
+    /// Corner radius used for in-app preview clipping.
+    public var previewCornerRadius: CGFloat {
+        switch self {
+        case .accessoryCircular: 38
+        case .accessoryRectangular: 14
+        case .accessoryInline: 10
+        case .small, .medium, .large, .extraLarge: 22
         }
     }
 }
@@ -106,18 +137,118 @@ public struct WidgetDataSource: Codable, Sendable, Hashable {
     }
 }
 
+/// Smart Stack relevance hint for `TimelineEntryRelevance`.
+public struct WidgetRelevance: Codable, Sendable, Hashable {
+    public var score: Double
+    public var durationMinutes: Int?
+
+    public init(score: Double, durationMinutes: Int? = 60) {
+        self.score = score
+        self.durationMinutes = durationMinutes
+    }
+}
+
 /// Supported declarative node primitives.
 public enum WidgetNodeType: String, Codable, CaseIterable, Sendable, Hashable {
     case vstack
     case hstack
     case zstack
+    case grid
     case spacer
     case divider
     case text
+    case liveDate
     case symbol
+    case image
     case gauge
     case badge
     case sparkline
+    case chart
+    case shape
+    case button
+    case toggle
+}
+
+/// SwiftUI `Text.DateStyle` mapping for live ticking dates and timers.
+public enum WidgetLiveDateStyle: String, Codable, CaseIterable, Sendable, Hashable {
+    case timer
+    case relative
+    case offset
+    case time
+    case date
+
+    public var swiftUIStyle: Text.DateStyle {
+        switch self {
+        case .timer: .timer
+        case .relative: .relative
+        case .offset: .offset
+        case .time: .time
+        case .date: .date
+        }
+    }
+}
+
+/// Interactive action kinds executed via `AppIntent` in WidgetKit.
+public enum WidgetActionKind: String, Codable, CaseIterable, Sendable, Hashable {
+    case refresh
+    case toggleState
+    case incrementState
+    case setState
+    case webhook
+}
+
+/// Declarative action specification for `button` and `toggle` nodes.
+public struct WidgetNodeAction: Codable, Sendable, Hashable {
+    public var type: WidgetActionKind
+    public var stateKey: String?
+    public var delta: Double?
+    public var value: String?
+    public var webhookURL: String?
+    public var method: String?
+
+    public init(
+        type: WidgetActionKind,
+        stateKey: String? = nil,
+        delta: Double? = nil,
+        value: String? = nil,
+        webhookURL: String? = nil,
+        method: String? = nil
+    ) {
+        self.type = type
+        self.stateKey = stateKey
+        self.delta = delta
+        self.value = value
+        self.webhookURL = webhookURL
+        self.method = method
+    }
+}
+
+/// Image scaling mode for `image` nodes.
+public enum WidgetImageContentMode: String, Codable, CaseIterable, Sendable, Hashable {
+    case fit
+    case fill
+
+    public var swiftUIMode: ContentMode {
+        switch self {
+        case .fit: .fit
+        case .fill: .fill
+        }
+    }
+}
+
+/// Vector shape primitives for `shape` nodes.
+public enum WidgetShapeKind: String, Codable, CaseIterable, Sendable, Hashable {
+    case circle
+    case capsule
+    case roundedRectangle
+    case rectangle
+}
+
+/// Chart mark types for `chart` nodes.
+public enum WidgetChartType: String, Codable, CaseIterable, Sendable, Hashable {
+    case bar
+    case line
+    case area
 }
 
 /// Alignment options for stack containers and text.
@@ -280,7 +411,7 @@ public struct WidgetBorder: Codable, Sendable, Hashable {
     }
 }
 
-/// Native SwiftUI modifiers applicable to any `WidgetNode`.
+/// Native SwiftUI & WidgetKit modifiers applicable to any `WidgetNode`.
 public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
     public var padding: Double?
     public var background: String?
@@ -293,6 +424,7 @@ public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
     public var lineLimit: Int?
     public var opacity: Double?
     public var border: WidgetBorder?
+    public var accentable: Bool?
 
     public init(
         padding: Double? = nil,
@@ -305,7 +437,8 @@ public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
         design: WidgetFontDesign? = nil,
         lineLimit: Int? = nil,
         opacity: Double? = nil,
-        border: WidgetBorder? = nil
+        border: WidgetBorder? = nil,
+        accentable: Bool? = nil
     ) {
         self.padding = padding
         self.background = background
@@ -318,10 +451,11 @@ public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
         self.lineLimit = lineLimit
         self.opacity = opacity
         self.border = border
+        self.accentable = accentable
     }
 }
 
-/// Recursive declarative node representing a SwiftUI view in a Glint widget.
+/// Recursive declarative node representing a SwiftUI view in a Ficha widget.
 public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
     public var id: String
     public var type: WidgetNodeType
@@ -340,12 +474,35 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
     public var values: [Double]?
     public var valuesKey: String?
 
+    // Interactivity & deep links
+    public var url: String?
+    public var action: WidgetNodeAction?
+    public var stateKey: String?
+
+    // Live ticking dates & timers
+    public var targetDate: String?
+    public var dateStyle: WidgetLiveDateStyle?
+
+    // Richer nodes: image, grid, shape, chart
+    public var imageURL: String?
+    public var contentMode: WidgetImageContentMode?
+    public var columns: Int?
+    public var shapeKind: WidgetShapeKind?
+    public var cornerRadius: Double?
+    public var chartType: WidgetChartType?
+    public var labels: [String]?
+    public var labelsKey: String?
+    public var showAxes: Bool?
+
     // Modifiers
     public var modifiers: WidgetNodeModifiers?
 
     enum CodingKeys: String, CodingKey {
         case id, type, children, spacing, alignment
         case text, systemName, label, value, valueTemplate, minValue, maxValue, values, valuesKey
+        case url, action, stateKey
+        case targetDate, dateStyle
+        case imageURL, contentMode, columns, shapeKind, cornerRadius, chartType, labels, labelsKey, showAxes
         case modifiers
     }
 
@@ -364,6 +521,20 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
         maxValue: Double? = nil,
         values: [Double]? = nil,
         valuesKey: String? = nil,
+        url: String? = nil,
+        action: WidgetNodeAction? = nil,
+        stateKey: String? = nil,
+        targetDate: String? = nil,
+        dateStyle: WidgetLiveDateStyle? = nil,
+        imageURL: String? = nil,
+        contentMode: WidgetImageContentMode? = nil,
+        columns: Int? = nil,
+        shapeKind: WidgetShapeKind? = nil,
+        cornerRadius: Double? = nil,
+        chartType: WidgetChartType? = nil,
+        labels: [String]? = nil,
+        labelsKey: String? = nil,
+        showAxes: Bool? = nil,
         modifiers: WidgetNodeModifiers? = nil
     ) {
         self.id = id
@@ -380,6 +551,20 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
         self.maxValue = maxValue
         self.values = values
         self.valuesKey = valuesKey
+        self.url = url
+        self.action = action
+        self.stateKey = stateKey
+        self.targetDate = targetDate
+        self.dateStyle = dateStyle
+        self.imageURL = imageURL
+        self.contentMode = contentMode
+        self.columns = columns
+        self.shapeKind = shapeKind
+        self.cornerRadius = cornerRadius
+        self.chartType = chartType
+        self.labels = labels
+        self.labelsKey = labelsKey
+        self.showAxes = showAxes
         self.modifiers = modifiers
     }
 
@@ -399,6 +584,20 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
         self.maxValue = try container.decodeIfPresent(Double.self, forKey: .maxValue)
         self.values = try container.decodeIfPresent([Double].self, forKey: .values)
         self.valuesKey = try container.decodeIfPresent(String.self, forKey: .valuesKey)
+        self.url = try container.decodeIfPresent(String.self, forKey: .url)
+        self.action = try container.decodeIfPresent(WidgetNodeAction.self, forKey: .action)
+        self.stateKey = try container.decodeIfPresent(String.self, forKey: .stateKey)
+        self.targetDate = try container.decodeIfPresent(String.self, forKey: .targetDate)
+        self.dateStyle = try container.decodeIfPresent(WidgetLiveDateStyle.self, forKey: .dateStyle)
+        self.imageURL = try container.decodeIfPresent(String.self, forKey: .imageURL)
+        self.contentMode = try container.decodeIfPresent(WidgetImageContentMode.self, forKey: .contentMode)
+        self.columns = try container.decodeIfPresent(Int.self, forKey: .columns)
+        self.shapeKind = try container.decodeIfPresent(WidgetShapeKind.self, forKey: .shapeKind)
+        self.cornerRadius = try container.decodeIfPresent(Double.self, forKey: .cornerRadius)
+        self.chartType = try container.decodeIfPresent(WidgetChartType.self, forKey: .chartType)
+        self.labels = try container.decodeIfPresent([String].self, forKey: .labels)
+        self.labelsKey = try container.decodeIfPresent(String.self, forKey: .labelsKey)
+        self.showAxes = try container.decodeIfPresent(Bool.self, forKey: .showAxes)
         self.modifiers = try container.decodeIfPresent(WidgetNodeModifiers.self, forKey: .modifiers)
     }
 }
@@ -413,10 +612,15 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
     public var background: WidgetBackground
     public var dataSource: WidgetDataSource?
     public var root: WidgetNode
+    public var familyLayouts: [WidgetFamilyKind: WidgetNode]?
+    public var widgetURL: String?
+    public var entriesPath: String?
+    public var relevance: WidgetRelevance?
     public var updatedAt: Date
 
     enum CodingKeys: String, CodingKey {
-        case id, name, family, refreshMinutes, accentHex, background, dataSource, root, updatedAt
+        case id, name, family, refreshMinutes, accentHex, background, dataSource, root
+        case familyLayouts, widgetURL, entriesPath, relevance, updatedAt
     }
 
     public init(
@@ -428,6 +632,10 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
         background: WidgetBackground = .solid("#0F172A"),
         dataSource: WidgetDataSource? = nil,
         root: WidgetNode,
+        familyLayouts: [WidgetFamilyKind: WidgetNode]? = nil,
+        widgetURL: String? = nil,
+        entriesPath: String? = nil,
+        relevance: WidgetRelevance? = nil,
         updatedAt: Date = Date()
     ) {
         self.id = id
@@ -438,6 +646,10 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
         self.background = background
         self.dataSource = dataSource
         self.root = root
+        self.familyLayouts = familyLayouts
+        self.widgetURL = widgetURL
+        self.entriesPath = entriesPath
+        self.relevance = relevance
         self.updatedAt = updatedAt
     }
 
@@ -451,6 +663,15 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
         self.background = try container.decodeIfPresent(WidgetBackground.self, forKey: .background) ?? .solid("#0F172A")
         self.dataSource = try container.decodeIfPresent(WidgetDataSource.self, forKey: .dataSource)
         self.root = try container.decode(WidgetNode.self, forKey: .root)
+        self.familyLayouts = try container.decodeIfPresent([WidgetFamilyKind: WidgetNode].self, forKey: .familyLayouts)
+        self.widgetURL = try container.decodeIfPresent(String.self, forKey: .widgetURL)
+        self.entriesPath = try container.decodeIfPresent(String.self, forKey: .entriesPath)
+        self.relevance = try container.decodeIfPresent(WidgetRelevance.self, forKey: .relevance)
         self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+    }
+
+    /// Returns the layout tree for `targetFamily`, falling back to `root`.
+    public func resolvedRoot(for targetFamily: WidgetFamilyKind) -> WidgetNode {
+        familyLayouts?[targetFamily] ?? root
     }
 }

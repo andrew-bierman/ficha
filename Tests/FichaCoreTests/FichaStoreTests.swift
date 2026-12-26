@@ -19,13 +19,14 @@ final class FichaStoreTests: XCTestCase {
         super.tearDown()
     }
 
-    func testSeedsFivePresetsOnFirstLaunch() {
+    func testSeedsPresetsOnFirstLaunch() {
         let store = FichaStore(defaults: defaults)
-        XCTAssertEqual(store.documents.count, 5)
+        XCTAssertEqual(store.documents.count, FichaPresets.all.count)
     }
 
     func testUpsertDeleteAndExportImportRoundTrip() throws {
         let store = FichaStore(defaults: defaults)
+        let initialCount = store.documents.count
         let custom = WidgetDocument(
             name: "Custom Note",
             family: .small,
@@ -36,7 +37,7 @@ final class FichaStoreTests: XCTestCase {
         )
 
         store.upsert(custom)
-        XCTAssertEqual(store.documents.count, 6)
+        XCTAssertEqual(store.documents.count, initialCount + 1)
         XCTAssertEqual(store.document(id: custom.id)?.name, "Custom Note")
 
         let exported = try store.exportJSON(custom)
