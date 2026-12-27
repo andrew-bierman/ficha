@@ -150,28 +150,31 @@ struct WidgetEditorView: View {
         .scrollDismissesKeyboard(.interactively)
         #endif
         .navigationTitle(document.name.isEmpty ? "Edit Widget" : document.name)
+        .duoPrefersToolbarItemsCompression()
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Save") {
-                    saveChanges()
+            #if os(iOS) && compiler(>=6.4)
+            if #available(iOS 27.0, *) {
+                ToolbarItem(placement: .topBarPinnedTrailing) {
+                    Button("Save", systemImage: "checkmark", action: saveChanges)
+                        .keyboardShortcut("s", modifiers: .command)
+                        .disabled(!validationErrors.isEmpty)
                 }
-                .keyboardShortcut("s", modifiers: .command)
-                .disabled(!validationErrors.isEmpty)
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                Button {
-                    showingSchemaHelp = true
-                } label: {
-                    Label("JSON Schema", systemImage: "doc.text.magnifyingglass")
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Export JSON", systemImage: "square.and.arrow.up") {
+                        showingExportSheet = true
+                    }
                 }
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                Button {
-                    showingExportSheet = true
-                } label: {
-                    Label("Export JSON", systemImage: "square.and.arrow.up")
+                ToolbarOverflowMenu {
+                    Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
+                        showingSchemaHelp = true
+                    }
                 }
+            } else {
+                editorFallbackToolbar
             }
+            #else
+            editorFallbackToolbar
+            #endif
         }
         .sheet(isPresented: $showingExportSheet) {
             NavigationStack {
@@ -179,19 +182,26 @@ struct WidgetEditorView: View {
                     Text(jsonText)
                         .font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                 }
                 .navigationTitle("Export JSON")
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        ShareLink(item: jsonText, subject: Text(document.name)) {
-                            Label("Share", systemImage: "square.and.arrow.up")
+                    #if os(iOS) && compiler(>=6.4)
+                    if #available(iOS 27.0, *) {
+                        ToolbarItem(placement: .topBarLeading) {
+                            exportShareLink
                         }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done", systemImage: "checkmark") { showingExportSheet = false }
+                                .keyboardShortcut(.defaultAction)
+                        }
+                    } else {
+                        exportSheetFallbackToolbar
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { showingExportSheet = false }
-                            .keyboardShortcut(.defaultAction)
-                    }
+                    #else
+                    exportSheetFallbackToolbar
+                    #endif
                 }
             }
             .formPresentationSizing()
@@ -202,6 +212,48 @@ struct WidgetEditorView: View {
         }
         .task {
             await refreshPreviewDataAndImages()
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var editorFallbackToolbar: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button("Save", action: saveChanges)
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(!validationErrors.isEmpty)
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
+                showingSchemaHelp = true
+            }
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("Export JSON", systemImage: "square.and.arrow.up") {
+                showingExportSheet = true
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var exportSheetFallbackToolbar: some ToolbarContent {
+        #if os(iOS)
+        ToolbarItem(placement: .topBarLeading) {
+            exportShareLink
+        }
+        #else
+        ToolbarItem(placement: .cancellationAction) {
+            exportShareLink
+        }
+        #endif
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { showingExportSheet = false }
+                .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    private var exportShareLink: some View {
+        ShareLink(item: jsonText, subject: Text(document.name)) {
+            Label("Share", systemImage: "square.and.arrow.up")
         }
     }
 
@@ -313,10 +365,23 @@ private struct SchemaHelpSheet: View {
                 }
             }
             .navigationTitle("Ficha JSON Schema")
+            .duoDisableVerticalToolbar()
             .toolbar {
+                #if os(iOS) && compiler(>=6.4)
+                if #available(iOS 27.0, *) {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", systemImage: "checkmark") { dismiss() }
+                    }
+                } else {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+                #else
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+                #endif
             }
         }
     }
