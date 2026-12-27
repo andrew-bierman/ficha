@@ -79,10 +79,48 @@ extension View {
 
     @ViewBuilder
     func sidebarAdaptableTabViewStyle() -> some View {
+        #if os(iOS) && compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            self
+                .tabViewStyle(.sidebarAdaptable)
+                .defaultTabBarPlacement(.sidebar)
+        } else if #available(iOS 18.0, *) {
+            self.tabViewStyle(.sidebarAdaptable)
+        } else {
+            self
+        }
+        #else
         if #available(iOS 18.0, macOS 15.0, *) {
             self.tabViewStyle(.sidebarAdaptable)
         } else {
             self
         }
+        #endif
+    }
+
+    @ViewBuilder
+    func duoPrefersToolbarItemsCompression() -> some View {
+        #if os(iOS) && compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            self.toolbarVerticalCompressionBehavior(.prefersToolbarItems)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder
+    func duoDisableVerticalToolbar() -> some View {
+        #if os(iOS) && compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            self.toolbarVerticalBehavior(.disabled)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }

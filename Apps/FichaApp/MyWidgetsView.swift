@@ -16,7 +16,12 @@ struct MyWidgetsView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebar
                 .navigationTitle("My Widgets")
+                #if os(iOS)
+                // Omit `max:` on iOS so fold-aligned poses on iPhone Duo can widen the sidebar to the fold.
+                .navigationSplitViewColumnWidth(min: 240, ideal: 300)
+                #else
                 .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
+                #endif
         } detail: {
             if let selectedID, let document = store.document(id: selectedID) {
                 WidgetEditorView(store: store, document: document)
@@ -79,25 +84,37 @@ struct MyWidgetsView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button(action: addBlankWidget) {
-                        Label("New Blank Widget", systemImage: "plus")
-                    }
-                    .keyboardShortcut("n", modifiers: .command)
-
-                    Button {
-                        importJSONText = ""
-                        importError = nil
-                        showingImportSheet = true
-                    } label: {
-                        Label("Import JSON", systemImage: "square.and.arrow.down")
-                    }
-                    .keyboardShortcut("i", modifiers: [.command, .shift])
-                } label: {
-                    Label("Add Widget", systemImage: "plus")
+            #if os(iOS) && compiler(>=6.4)
+            if #available(iOS 27.0, *) {
+                ToolbarItem(placement: .topBarPinnedTrailing) {
+                    addWidgetMenu
+                }
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    addWidgetMenu
                 }
             }
+            #else
+            ToolbarItem(placement: .primaryAction) {
+                addWidgetMenu
+            }
+            #endif
+        }
+    }
+
+    private var addWidgetMenu: some View {
+        Menu {
+            Button("New Blank Widget", systemImage: "plus", action: addBlankWidget)
+                .keyboardShortcut("n", modifiers: .command)
+
+            Button("Import JSON", systemImage: "square.and.arrow.down") {
+                importJSONText = ""
+                importError = nil
+                showingImportSheet = true
+            }
+            .keyboardShortcut("i", modifiers: [.command, .shift])
+        } label: {
+            Label("Add Widget", systemImage: "plus")
         }
     }
 
@@ -137,18 +154,39 @@ struct MyWidgetsView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showingImportSheet = false }
-                        .keyboardShortcut(.cancelAction)
+                #if os(iOS) && compiler(>=6.4)
+                if #available(iOS 27.0, *) {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", systemImage: "xmark") { showingImportSheet = false }
+                            .keyboardShortcut(.cancelAction)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Import", systemImage: "square.and.arrow.down", action: importJSON)
+                            .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .keyboardShortcut(.defaultAction)
+                    }
+                } else {
+                    importSheetFallbackToolbar
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Import", action: importJSON)
-                        .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .keyboardShortcut(.defaultAction)
-                }
+                #else
+                importSheetFallbackToolbar
+                #endif
             }
         }
         .formPresentationSizing()
+    }
+
+    @ToolbarContentBuilder
+    private var importSheetFallbackToolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") { showingImportSheet = false }
+                .keyboardShortcut(.cancelAction)
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Import", action: importJSON)
+                .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .keyboardShortcut(.defaultAction)
+        }
     }
 
     private func importJSON() {
