@@ -179,7 +179,8 @@ final class FichaFullSchemaTests: XCTestCase {
             ]
         ]
 
-        let entries = engine.resolveTimelineEntries(for: doc, data: payload, now: Date(timeIntervalSince1970: 0))
+        // `now` is after both slots, so no synthetic "show something now" entry is prepended.
+        let entries = engine.resolveTimelineEntries(for: doc, data: payload, now: Date(timeIntervalSince1970: 1_800_000_000))
         XCTAssertEqual(entries.count, 2)
         XCTAssertEqual(entries[0].data["title"] as? String, "Noon")
         XCTAssertEqual(entries[1].data["title"] as? String, "Evening")

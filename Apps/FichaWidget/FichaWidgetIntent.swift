@@ -24,7 +24,7 @@ struct FichaWidgetEntity: AppEntity, Identifiable, Hashable {
 struct FichaWidgetQuery: EntityQuery {
     func entities(for identifiers: [UUID]) async throws -> [FichaWidgetEntity] {
         await MainActor.run {
-            let store = FichaStore()
+            let store = FichaStore(seedPresets: false)
             return store.documents
                 .filter { identifiers.contains($0.id) }
                 .map(FichaWidgetEntity.init(document:))
@@ -33,14 +33,14 @@ struct FichaWidgetQuery: EntityQuery {
 
     func suggestedEntities() async throws -> [FichaWidgetEntity] {
         await MainActor.run {
-            let store = FichaStore()
+            let store = FichaStore(seedPresets: false)
             return store.documents.map(FichaWidgetEntity.init(document:))
         }
     }
 
     func defaultResult() async -> FichaWidgetEntity? {
         await MainActor.run {
-            let store = FichaStore()
+            let store = FichaStore(seedPresets: false)
             return store.documents.first.map(FichaWidgetEntity.init(document:))
         }
     }

@@ -8,120 +8,19 @@ struct MyWidgetsView: View {
     @State private var showingImportSheet = false
     @State private var importJSONText = ""
     @State private var importError: String?
-    @State private var selectedDocument: WidgetDocument?
+    /// Selection is tracked by id (not by document value) so it survives edits, which change the document's hash.
+    @State private var selectedID: UUID?
+    @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selectedDocument) {
-                ForEach(store.documents) { doc in
-                    NavigationLink(value: doc) {
-                        HStack(spacing: 12) {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color(hex: doc.accentHex) ?? .accentColor)
-                                .frame(width: 10, height: 36)
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(doc.name)
-                                    .font(.headline)
-                                Text("\(doc.family.displayName) · Every \(doc.refreshMinutes)m")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .tag(doc)
-                }
-                .onDelete(perform: deleteItems)
-            }
-            .navigationTitle("My Widgets")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button {
-                            let blank = WidgetDocument(
-                                name: "New Widget",
-                                family: .small,
-                                refreshMinutes: 30,
-                                accentHex: "#38BDF8",
-                                background: .solid("#0F172A"),
-                                root: WidgetNode(
-                                    type: .vstack,
-                                    spacing: 6,
-                                    alignment: .leading,
-                                    children: [
-                                        WidgetNode(
-                                            type: .text,
-                                            text: "{{date.time}}",
-                                            modifiers: WidgetNodeModifiers(foregroundHex: "#F8FAFC", font: .size(28), weight: .bold)
-                                        ),
-                                        WidgetNode(
-                                            type: .text,
-                                            text: "Custom Ficha",
-                                            modifiers: WidgetNodeModifiers(foregroundHex: "#94A3B8", font: .size(13))
-                                        )
-                                    ],
-                                    modifiers: WidgetNodeModifiers(padding: 14)
-                                )
-                            )
-                            store.upsert(blank)
-                            WidgetCenter.shared.reloadAllTimelines()
-                        } label: {
-                            Label("New Blank Widget", systemImage: "plus")
-                        }
-
-                        Button {
-                            importJSONText = ""
-                            importError = nil
-                            showingImportSheet = true
-                        } label: {
-                            Label("Import JSON", systemImage: "square.and.arrow.down")
-                        }
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-            }
-            .sheet(isPresented: $showingImportSheet) {
-                NavigationStack {
-                    Form {
-                        Section("Paste Widget JSON") {
-                            TextEditor(text: $importJSONText)
-                                .font(.system(.caption, design: .monospaced))
-                                .frame(minHeight: 220)
-                        }
-                        if let importError {
-                            Section {
-                                Text(importError)
-                                    .foregroundStyle(.red)
-                                    .font(.caption)
-                            }
-                        }
-                    }
-                    .navigationTitle("Import JSON")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { showingImportSheet = false }
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Import") {
-                                do {
-                                    _ = try store.importJSON(importJSONText)
-                                    WidgetCenter.shared.reloadAllTimelines()
-                                    showingImportSheet = false
-                                } catch {
-                                    importError = error.localizedDescription
-                                }
-                            }
-                        }
-                    }
-                }
-                .formPresentationSizing()
-            }
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            sidebar
+                .navigationTitle("My Widgets")
+                .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
         } detail: {
-            if let selectedDocument {
-                WidgetEditorView(store: store, document: selectedDocument)
-                    .id(selectedDocument.id)
+            if let selectedID, let document = store.document(id: selectedID) {
+                WidgetEditorView(store: store, document: document)
+                    .id(document.id)
             } else {
                 ContentUnavailableView(
                     "Select a Widget",
@@ -130,13 +29,213 @@ struct MyWidgetsView: View {
                 )
             }
         }
+        .navigationSplitViewStyle(.balanced)
+        .sheet(isPresented: $showingImportSheet) { importSheet }
     }
 
-    private func deleteItems(at offsets: IndexSet) {
-        for index in offsets {
-            let id = store.documents[index].id
+    // MARK: Sidebar
+
+    private var sidebar: some View {
+        List(selection: $selectedID) {
+            ForEach(store.documents) { doc in
+                WidgetRow(document: doc)
+                    .tag(doc.id)
+                    .contextMenu {
+                        Button {
+                            duplicate(doc)
+                        } label: {
+                            Label("Duplicate", systemImage: "plus.square.on.square")
+                        }
+                        Button(role: .destructive) {
+                            delete(ids: [doc.id])
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
+            }
+            .onDelete { offsets in
+                delete(ids: offsets.map { store.documents[$0].id })
+            }
+        }
+        #if os(macOS)
+        .onDeleteCommand {
+            if let selectedID { delete(ids: [selectedID]) }
+        }
+        #endif
+        .overlay {
+            if store.documents.isEmpty {
+                ContentUnavailableView {
+                    Label("No Widgets", systemImage: "rectangle.stack.badge.plus")
+                } description: {
+                    Text("Create a blank widget, import JSON, or restore the starter presets.")
+                } actions: {
+                    Button("New Blank Widget", action: addBlankWidget)
+                        .buttonStyle(.borderedProminent)
+                    Button("Restore Presets") {
+                        store.restorePresets()
+                        WidgetCenter.shared.reloadAllTimelines()
+                    }
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button(action: addBlankWidget) {
+                        Label("New Blank Widget", systemImage: "plus")
+                    }
+                    .keyboardShortcut("n", modifiers: .command)
+
+                    Button {
+                        importJSONText = ""
+                        importError = nil
+                        showingImportSheet = true
+                    } label: {
+                        Label("Import JSON", systemImage: "square.and.arrow.down")
+                    }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+                } label: {
+                    Label("Add Widget", systemImage: "plus")
+                }
+            }
+        }
+    }
+
+    // MARK: Import
+
+    private var importSheet: some View {
+        NavigationStack {
+            Form {
+                Section("Paste Widget JSON") {
+                    TextEditor(text: $importJSONText)
+                        .font(.system(.caption, design: .monospaced))
+                        .frame(minHeight: 220)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .accessibilityLabel("Widget JSON")
+
+                    PasteButton(payloadType: String.self) { strings in
+                        if let pasted = strings.first {
+                            importJSONText = pasted
+                            importError = nil
+                        }
+                    }
+                }
+                if let importError {
+                    Section {
+                        Label(importError, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                            .font(.caption)
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Import JSON")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { showingImportSheet = false }
+                        .keyboardShortcut(.cancelAction)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Import", action: importJSON)
+                        .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .formPresentationSizing()
+    }
+
+    private func importJSON() {
+        do {
+            let document = try store.importJSON(importJSONText)
+            WidgetCenter.shared.reloadAllTimelines()
+            selectedID = document.id
+            showingImportSheet = false
+        } catch {
+            importError = error.localizedDescription
+        }
+    }
+
+    // MARK: Actions
+
+    private func addBlankWidget() {
+        let blank = WidgetDocument(
+            name: "New Widget",
+            family: .small,
+            refreshMinutes: 30,
+            accentHex: "#38BDF8",
+            background: .solid("#0F172A"),
+            root: WidgetNode(
+                type: .vstack,
+                spacing: 6,
+                alignment: .leading,
+                children: [
+                    WidgetNode(
+                        type: .text,
+                        text: "{{date.time}}",
+                        modifiers: WidgetNodeModifiers(foregroundHex: "#F8FAFC", font: .size(28), weight: .bold)
+                    ),
+                    WidgetNode(
+                        type: .text,
+                        text: "Custom Ficha",
+                        modifiers: WidgetNodeModifiers(foregroundHex: "#94A3B8", font: .size(13))
+                    )
+                ],
+                modifiers: WidgetNodeModifiers(padding: 14)
+            )
+        )
+        store.upsert(blank)
+        WidgetCenter.shared.reloadAllTimelines()
+        selectedID = blank.id
+    }
+
+    private func duplicate(_ document: WidgetDocument) {
+        var copy = document
+        copy.id = UUID()
+        copy.name = "\(document.name) Copy"
+        store.upsert(copy)
+        WidgetCenter.shared.reloadAllTimelines()
+        selectedID = copy.id
+    }
+
+    private func delete(ids: [UUID]) {
+        for id in ids {
             store.delete(id: id)
         }
+        if let selectedID, ids.contains(selectedID) {
+            self.selectedID = nil
+        }
         WidgetCenter.shared.reloadAllTimelines()
+    }
+}
+
+private struct WidgetRow: View {
+    let document: WidgetDocument
+    @ScaledMetric(relativeTo: .headline) private var barHeight: CGFloat = 36
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color(hex: document.accentHex) ?? .accentColor)
+                .frame(width: 10, height: barHeight)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(document.name)
+                    .font(.headline)
+                    .lineLimit(2)
+                Text("\(document.family.displayName) · Every \(document.refreshMinutes)m")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }

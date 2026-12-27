@@ -24,7 +24,8 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: SelectFichaWidgetIntent, in context: Context) async -> FichaTimelineEntry {
         let document = await resolveDocument(for: configuration)
-        let payload = await FichaDataFetcher().fetchWidgetPayload(for: document)
+        // Gallery previews must be instant and offline-safe: use bundled sample data only.
+        let payload = await FichaDataFetcher().fetchWidgetPayload(for: document, allowNetwork: !context.isPreview)
         return FichaTimelineEntry(
             date: Date(),
             document: document,
@@ -55,8 +56,10 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
             )
         }
 
+        // Never schedule the next reload beyond a day past `now`, even if the data contains far-future dates;
+        // otherwise a single bad `date` field would freeze the widget until then.
         let lastDate = entries.last?.date ?? now
-        let refreshAnchor = max(now, lastDate)
+        let refreshAnchor = min(max(now, lastDate), now.addingTimeInterval(24 * 60 * 60))
         let nextRefresh = Calendar.current.date(
             byAdding: .minute,
             value: max(5, document.refreshMinutes),
@@ -69,12 +72,14 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
     private func resolveRelevance(for document: WidgetDocument) -> TimelineEntryRelevance? {
         guard let rel = document.relevance else { return nil }
         let duration = TimeInterval(max(0, rel.durationMinutes ?? 60) * 60)
+        guard rel.score.isFinite else { return nil }
         return TimelineEntryRelevance(score: Float(rel.score), duration: duration)
     }
 
     @MainActor
     private func resolveDocument(for configuration: SelectFichaWidgetIntent) -> WidgetDocument {
-        let store = FichaStore()
+        // Read-only: the extension must never seed/write shared storage (it could race the app's first launch).
+        let store = FichaStore(seedPresets: false)
         if let selectedID = configuration.widget?.id,
            let match = store.document(id: selectedID) {
             return match

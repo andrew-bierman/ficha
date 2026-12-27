@@ -11,7 +11,7 @@ struct GalleryView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 20)], spacing: 20) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20)], spacing: 20) {
                     ForEach(FichaPresets.all) { preset in
                         PresetCard(preset: preset) {
                             var copy = preset
@@ -26,6 +26,8 @@ struct GalleryView: View {
                 }
                 .padding()
             }
+            .frame(maxWidth: 1400)
+            .frame(maxWidth: .infinity)
             .navigationTitle("Preset Gallery")
             .overlay(alignment: .bottom) {
                 if let addedToast {
@@ -36,7 +38,16 @@ struct GalleryView: View {
                         .background(.ultraThinMaterial, in: Capsule())
                         .padding(.bottom, 12)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .accessibilityAddTraits(.isStaticText)
                 }
+            }
+            .animation(.easeInOut(duration: 0.2), value: addedToast)
+            .task(id: addedToast) {
+                // The toast previously stayed on screen forever; dismiss it after a short delay.
+                guard let current = addedToast else { return }
+                AccessibilityNotification.Announcement("Added \(current)").post()
+                try? await Task.sleep(for: .seconds(2.5))
+                if !Task.isCancelled { addedToast = nil }
             }
         }
     }
@@ -63,18 +74,15 @@ private struct PresetCard: View {
                 Button("Use Preset", action: onUse)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
+                    .accessibilityLabel(Text("Use \(preset.name) preset"))
             }
 
-            HStack {
-                Spacer()
-                let size = clampedPreviewSize(for: preset.family)
-                FichaDocumentView(document: preset, family: preset.family, data: sampleData, images: prefetchedImages)
-                    .frame(width: size.width, height: size.height)
-                    .background(preset.family.isAccessory ? Color.black.opacity(0.85) : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: preset.family.previewCornerRadius, style: .continuous))
-                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
-                Spacer()
-            }
+            WidgetPreviewFrame(
+                document: preset,
+                family: preset.family,
+                data: sampleData,
+                images: prefetchedImages
+            )
         }
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -83,13 +91,5 @@ private struct PresetCard: View {
             sampleData = payload.data
             prefetchedImages = payload.images
         }
-    }
-
-    private func clampedPreviewSize(for family: WidgetFamilyKind) -> CGSize {
-        let base = family.previewSize
-        let maxWidth: CGFloat = 330
-        guard base.width > maxWidth else { return base }
-        let scale = maxWidth / base.width
-        return CGSize(width: maxWidth, height: base.height * scale)
     }
 }

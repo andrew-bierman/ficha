@@ -58,15 +58,9 @@ public struct FichaActionIntent: AppIntent {
                 FichaStateStore.shared.setString(value ?? "", forKey: key)
             }
         case .webhook:
-            if let rawURL = webhookURL?.trimmingCharacters(in: .whitespacesAndNewlines),
-               let url = URL(string: rawURL) {
-                var request = URLRequest(url: url, timeoutInterval: 8)
-                request.httpMethod = (method?.uppercased() == "GET") ? "GET" : "POST"
-                if let value, request.httpMethod == "POST" {
-                    request.httpBody = value.data(using: .utf8)
-                    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                }
-                _ = try? await URLSession.shared.data(for: request)
+            // Delivery is best-effort: a failed webhook must not fail the tap or skip the timeline reload.
+            if let rawURL = webhookURL {
+                await FichaNetwork.sendWebhook(rawURL: rawURL, method: method, body: value?.data(using: .utf8))
             }
         }
 
@@ -88,24 +82,30 @@ public struct FichaToggleIntent: AppIntent {
     @Parameter(title: "Webhook URL")
     public var webhookURL: String?
 
+    /// State assumed when nothing is stored yet; must match what the rendered toggle displays.
+    @Parameter(title: "Default On", default: false)
+    public var defaultOn: Bool
+
     public init() {
         self.stateKey = "default"
+        self.defaultOn = false
     }
 
-    public init(stateKey: String, webhookURL: String? = nil) {
+    public init(stateKey: String, webhookURL: String? = nil, defaultOn: Bool = false) {
         self.stateKey = stateKey
         self.webhookURL = webhookURL
+        self.defaultOn = defaultOn
     }
 
     public func perform() async throws -> some IntentResult {
-        let newValue = FichaStateStore.shared.toggleBool(forKey: stateKey)
-        if let rawURL = webhookURL?.trimmingCharacters(in: .whitespacesAndNewlines),
-           let url = URL(string: rawURL) {
-            var request = URLRequest(url: url, timeoutInterval: 8)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = "{\"key\":\"\(stateKey)\",\"value\":\(newValue)}".data(using: .utf8)
-            _ = try? await URLSession.shared.data(for: request)
+        let newValue = FichaStateStore.shared.toggleBool(forKey: stateKey, defaultValue: defaultOn)
+        if let rawURL = webhookURL,
+           let sanitizedKey = FichaStateStore.sanitizedKey(stateKey) {
+            await FichaNetwork.sendWebhook(
+                rawURL: rawURL,
+                method: "POST",
+                body: FichaNetwork.toggleWebhookBody(key: sanitizedKey, value: newValue)
+            )
         }
 
         #if canImport(WidgetKit)

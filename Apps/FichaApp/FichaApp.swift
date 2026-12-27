@@ -8,7 +8,13 @@ struct FichaApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(store: store)
+                #if os(macOS)
+                .frame(minWidth: 720, minHeight: 520)
+                #endif
         }
+        #if os(macOS)
+        .defaultSize(width: 1100, height: 760)
+        #endif
     }
 }
 
@@ -41,7 +47,9 @@ struct ContentView: View {
 
             if let first = store.documents.first {
                 NavigationStack {
+                    // `.id` rebuilds the editor when the first document changes; its draft state is seeded once in `init`.
                     WidgetEditorView(store: store, document: first)
+                        .id(first.id)
                 }
                 .tabItem {
                     Label("Customizer", systemImage: "slider.horizontal.3")

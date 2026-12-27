@@ -2,6 +2,11 @@ import Foundation
 
 /// Evaluates `{{key.path}}` and built-in `{{date.*}}` template tokens against JSON payloads.
 public struct FichaTemplateEngine: Sendable {
+    /// Maximum timeline entries emitted for one `entriesPath` array (WidgetKit discourages very large timelines).
+    public static let maxTimelineEntries = 48
+    /// Maximum number of points resolved for a sparkline/chart series.
+    public static let maxSeriesPoints = 500
+
     public init() {}
 
     /// Renders `template` using raw JSON `Data` if provided.
@@ -45,25 +50,37 @@ public struct FichaTemplateEngine: Sendable {
 
     /// Resolves a numeric array from `data` using a dot-separated key path (for sparklines & charts).
     public func resolveDoubleArray(keyPath: String, data: [String: Any]) -> [Double]? {
-        guard let raw = lookup(keyPath: keyPath, in: data) else { return nil }
-        if let doubles = raw as? [Double] { return doubles }
-        if let numbers = raw as? [NSNumber] { return numbers.map { $0.doubleValue } }
-        if let ints = raw as? [Int] { return ints.map(Double.init) }
-        return nil
+        guard let raw = lookup(keyPath: keyPath, in: data) as? [Any] else { return nil }
+        var result: [Double] = []
+        result.reserveCapacity(min(raw.count, Self.maxSeriesPoints))
+        for item in raw.prefix(Self.maxSeriesPoints) {
+            if let number = item as? NSNumber, !Self.isBoolean(number), number.doubleValue.isFinite {
+                result.append(number.doubleValue)
+            } else if let text = item as? String,
+                      let parsed = Double(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+                      parsed.isFinite {
+                result.append(parsed)
+            }
+            // null, bool, NaN/inf and non-numeric entries are skipped rather than failing the whole series.
+        }
+        return result.isEmpty ? nil : result
     }
 
     /// Resolves a string array from `data` using a dot-separated key path (for chart axis labels).
     public func resolveStringArray(keyPath: String, data: [String: Any]) -> [String]? {
         guard let raw = lookup(keyPath: keyPath, in: data) else { return nil }
-        if let strings = raw as? [String] { return strings }
-        if let items = raw as? [Any] { return items.map(stringify) }
+        if let strings = raw as? [String] { return Array(strings.prefix(Self.maxSeriesPoints)) }
+        if let items = raw as? [Any] { return items.prefix(Self.maxSeriesPoints).map { stringify($0) ?? "" } }
         return nil
     }
 
     /// Resolves a scalar `Double` from a template string or key path.
     public func resolveDouble(template: String, data: [String: Any], now: Date = Date()) -> Double? {
         let rendered = render(template, data: data, now: now)
-        return Double(rendered.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard let value = Double(rendered.trimmingCharacters(in: .whitespacesAndNewlines)), value.isFinite else {
+            return nil
+        }
+        return value
     }
 
     /// Resolves a `Date` from an ISO-8601 string, `yyyy-MM-dd`, epoch timestamp, or `{{template}}`.
@@ -72,6 +89,7 @@ public struct FichaTemplateEngine: Sendable {
         guard !rendered.isEmpty, rendered != "—" else { return nil }
 
         if let numeric = Double(rendered) {
+            guard numeric.isFinite else { return nil }
             // Treat values larger than 1e12 as milliseconds since epoch.
             let seconds = numeric > 1_000_000_000_000 ? numeric / 1000.0 : numeric
             return Date(timeIntervalSince1970: seconds)
@@ -118,7 +136,7 @@ public struct FichaTemplateEngine: Sendable {
         let stepSeconds = TimeInterval(max(5, document.refreshMinutes) * 60)
         var entries: [(date: Date, data: [String: Any])] = []
 
-        for (index, item) in rawArray.enumerated() {
+        for (index, item) in rawArray.prefix(Self.maxTimelineEntries).enumerated() {
             var merged = data
             for (key, value) in item {
                 merged[key] = value
@@ -128,7 +146,7 @@ public struct FichaTemplateEngine: Sendable {
             if let rawDate = item["date"] as? String,
                let parsed = resolveDate(rawDate, data: merged, now: now) {
                 entryDate = parsed
-            } else if let epoch = item["date"] as? Double {
+            } else if let epoch = (item["date"] as? NSNumber)?.doubleValue, epoch.isFinite {
                 let seconds = epoch > 1_000_000_000_000 ? epoch / 1000.0 : epoch
                 entryDate = Date(timeIntervalSince1970: seconds)
             } else {
@@ -138,7 +156,19 @@ public struct FichaTemplateEngine: Sendable {
             entries.append((date: entryDate, data: merged))
         }
 
-        return entries.sorted { $0.date < $1.date }
+        // Stable sort: break date ties by original index so equal-date entries keep array order.
+        var sorted = entries.enumerated()
+            .sorted { lhs, rhs in
+                lhs.element.date == rhs.element.date ? lhs.offset < rhs.offset : lhs.element.date < rhs.element.date
+            }
+            .map(\.element)
+
+        // WidgetKit needs an entry that is valid *now*; if every entry is in the future the widget would
+        // render blank until the first one, so show the first entry's data immediately.
+        if let first = sorted.first, first.date > now {
+            sorted.insert((date: now, data: first.data), at: 0)
+        }
+        return sorted
     }
 
     private func resolveToken(_ rawToken: String, data: [String: Any], now: Date) -> String {
@@ -150,8 +180,8 @@ public struct FichaTemplateEngine: Sendable {
             return builtIn
         }
 
-        if let value = lookup(keyPath: keyPath, in: data) {
-            return stringify(value)
+        if let value = lookup(keyPath: keyPath, in: data), let text = stringify(value) {
+            return text
         }
 
         return fallback
@@ -217,18 +247,29 @@ public struct FichaTemplateEngine: Sendable {
         return current
     }
 
-    private func stringify(_ value: Any) -> String {
+    /// Converts a scalar JSON value to display text. Returns `nil` for `null`, arrays and objects
+    /// so templates fall back instead of leaking `<null>` or Swift debug descriptions.
+    private func stringify(_ value: Any) -> String? {
         switch value {
+        case is NSNull:
+            return nil
         case let str as String:
             return str
         case let num as NSNumber:
-            if CFGetTypeID(num) == CFBooleanGetTypeID() {
+            if Self.isBoolean(num) {
                 return num.boolValue ? "true" : "false"
             }
+            guard num.doubleValue.isFinite else { return nil }
             return num.stringValue
+        case is [Any], is [String: Any]:
+            return nil
         default:
             return String(describing: value)
         }
+    }
+
+    private static func isBoolean(_ number: NSNumber) -> Bool {
+        CFGetTypeID(number) == CFBooleanGetTypeID()
     }
 
     private static func formatDate(_ date: Date, format: String) -> String {
