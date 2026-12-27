@@ -3,24 +3,29 @@ import Foundation
 /// Fetches JSON payloads and prefetches remote images for widgets
 /// (since `AsyncImage` does not execute inside WidgetKit extensions).
 public struct FichaDataFetcher: Sendable {
+    /// Upper bound on distinct images prefetched per widget (WidgetKit extensions have a small memory budget).
+    public static let maxPrefetchedImages = 12
+    /// Upper bound on custom request headers forwarded to a data source.
+    public static let maxHeaders = 10
+    private static let forbiddenHeaders: Set<String> = ["host", "content-length", "connection", "transfer-encoding"]
+
     public init() {}
 
     /// Fetches JSON for `dataSource`, falling back to `sampleJSON`, and merges interactive `state` values.
-    public func fetchData(for dataSource: WidgetDataSource?) async -> [String: Any] {
+    /// - Parameter allowNetwork: pass `false` (e.g. for widget-gallery previews) to use only `sampleJSON`.
+    public func fetchData(for dataSource: WidgetDataSource?, allowNetwork: Bool = true) async -> [String: Any] {
         var payload: [String: Any] = [:]
 
         if let dataSource {
-            if let urlString = dataSource.url?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !urlString.isEmpty,
-               let url = URL(string: urlString) {
-                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
-                for (key, value) in dataSource.headers ?? [:] {
-                    request.setValue(value, forHTTPHeaderField: key)
+            if allowNetwork, let url = dataSource.url.flatMap(FichaURLPolicy.remoteURL(from:)) {
+                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: FichaNetwork.requestTimeout)
+                for (key, value) in (dataSource.headers ?? [:]).prefix(Self.maxHeaders) {
+                    let name = key.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !name.isEmpty, !Self.forbiddenHeaders.contains(name.lowercased()) else { continue }
+                    request.setValue(value, forHTTPHeaderField: name)
                 }
-                if let (data, response) = try? await URLSession.shared.data(for: request),
-                   let http = response as? HTTPURLResponse,
-                   (200..<300).contains(http.statusCode),
-                   let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                if let result = await FichaNetwork.fetch(request, maxBytes: FichaNetwork.maxJSONBytes),
+                   let dict = try? JSONSerialization.jsonObject(with: result.data) as? [String: Any] {
                     payload = dict
                 }
             }
@@ -46,9 +51,15 @@ public struct FichaDataFetcher: Sendable {
     }
 
     /// Fetches both JSON data and any remote images referenced by `image` nodes in `document`.
-    public func fetchWidgetPayload(for document: WidgetDocument) async -> (data: [String: Any], images: [String: Data]) {
-        let data = await fetchData(for: document.dataSource)
-        let images = await prefetchImages(for: document, data: data)
+    public func fetchWidgetPayload(
+        for document: WidgetDocument,
+        allowNetwork: Bool = true
+    ) async -> (data: [String: Any], images: [String: Data]) {
+        let data = await fetchData(for: document.dataSource, allowNetwork: allowNetwork)
+        var images: [String: Data] = [:]
+        if allowNetwork {
+            images = await prefetchImages(for: document, data: data)
+        }
         return (data, images)
     }
 
@@ -61,20 +72,21 @@ public struct FichaDataFetcher: Sendable {
             collectImageURLs(from: layout, engine: engine, data: data, into: &urls)
         }
 
-        guard !urls.isEmpty else { return [:] }
+        // Deterministic order, bounded count, https-only, no private hosts.
+        let allowed = urls.sorted().compactMap { raw -> (String, URL)? in
+            FichaURLPolicy.remoteURL(from: raw).map { (raw, $0) }
+        }.prefix(Self.maxPrefetchedImages)
+        guard !allowed.isEmpty else { return [:] }
 
         return await withTaskGroup(of: (String, Data?).self, returning: [String: Data].self) { group in
-            for urlString in urls {
+            for (urlString, url) in allowed {
                 group.addTask {
-                    guard let url = URL(string: urlString) else { return (urlString, nil) }
-                    let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 8)
-                    guard let (data, response) = try? await URLSession.shared.data(for: request),
-                          let http = response as? HTTPURLResponse,
-                          (200..<300).contains(http.statusCode),
-                          !data.isEmpty else {
+                    let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: FichaNetwork.requestTimeout)
+                    guard let result = await FichaNetwork.fetch(request, maxBytes: FichaNetwork.maxImageBytes),
+                          !result.data.isEmpty else {
                         return (urlString, nil)
                     }
-                    return (urlString, data)
+                    return (urlString, result.data)
                 }
             }
 

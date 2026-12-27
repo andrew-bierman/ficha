@@ -7,14 +7,26 @@ import Observation
 @Observable
 public final class FichaStore {
     nonisolated public static let appGroupID = "group.com.biermancollective.ficha.shared"
-    private static let storageKey = "ficha.widget.documents.v1"
+    nonisolated static let storageKey = "ficha.widget.documents.v1"
+    nonisolated static let corruptBackupKey = "ficha.widget.documents.v1.corrupt"
+
+    /// `true` when the App Group container is reachable, i.e. the app and widget extension really share
+    /// storage. When `false` (missing entitlement, unsigned build) each process falls back to its own defaults
+    /// and widgets will not see documents saved in the app.
+    nonisolated public static var isAppGroupAvailable: Bool {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) != nil
+    }
 
     public private(set) var documents: [WidgetDocument] = []
 
     private let defaults: UserDefaults
     private let validator = FichaValidator()
 
-    public init(defaults: UserDefaults? = nil) {
+    /// - Parameters:
+    ///   - defaults: Backing store; defaults to the App Group suite, falling back to `.standard`.
+    ///   - seedPresets: Seed starter presets on first launch. Pass `false` from read-only callers such as the
+    ///     widget extension so it never writes to shared storage (and cannot race the app's first-launch seed).
+    public init(defaults: UserDefaults? = nil, seedPresets: Bool = true) {
         if let defaults {
             self.defaults = defaults
         } else if let groupDefaults = UserDefaults(suiteName: Self.appGroupID) {
@@ -23,7 +35,9 @@ public final class FichaStore {
             self.defaults = .standard
         }
         self.documents = loadDocuments()
-        seedPresetsIfNeeded()
+        if seedPresets {
+            seedPresetsIfNeeded()
+        }
     }
 
     /// Loads all saved widget documents from persistence.
@@ -34,21 +48,30 @@ public final class FichaStore {
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let decoded = try? decoder.decode([WidgetDocument].self, from: data) else {
+        guard let entries = try? decoder.decode([LossyDocument].self, from: data) else {
+            // Unreadable blob: keep a copy for recovery before anything can overwrite it.
+            if defaults.data(forKey: Self.corruptBackupKey) == nil {
+                defaults.set(data, forKey: Self.corruptBackupKey)
+            }
+            self.documents = []
             return []
         }
+        // One bad document must not discard every other saved widget.
+        let decoded = entries.compactMap(\.document)
         self.documents = decoded
         return decoded
     }
 
     /// Saves the provided list of widget documents to persistence.
-    public func saveDocuments(_ newDocuments: [WidgetDocument]) {
-        self.documents = newDocuments
+    /// Returns `false` if encoding failed (the previous persisted value is left untouched).
+    @discardableResult
+    public func saveDocuments(_ newDocuments: [WidgetDocument]) -> Bool {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        if let data = try? encoder.encode(newDocuments) {
-            defaults.set(data, forKey: Self.storageKey)
-        }
+        guard let data = try? encoder.encode(newDocuments) else { return false }
+        self.documents = newDocuments
+        defaults.set(data, forKey: Self.storageKey)
+        return true
     }
 
     /// Inserts or updates a widget document by `id`.
@@ -75,9 +98,11 @@ public final class FichaStore {
         documents.first(where: { $0.id == id })
     }
 
-    /// Seeds the 5 starter presets on first launch if no documents exist.
+    /// Seeds the starter presets on first launch only (when nothing has ever been persisted).
+    /// A user who deletes every widget, or whose stored data is unreadable, is never silently re-seeded
+    /// over their data; use `restorePresets()` to bring presets back explicitly.
     public func seedPresetsIfNeeded() {
-        guard documents.isEmpty else { return }
+        guard defaults.object(forKey: Self.storageKey) == nil else { return }
         saveDocuments(FichaPresets.all)
     }
 
@@ -107,6 +132,14 @@ public final class FichaStore {
             return document
         case .failure(let failure):
             throw failure.errors.first ?? FichaValidationError.invalidJSON("Unknown validation error")
+        }
+    }
+
+    /// Decodes one array element, yielding `nil` instead of throwing when it is malformed.
+    private struct LossyDocument: Decodable {
+        let document: WidgetDocument?
+        init(from decoder: Decoder) throws {
+            document = try? WidgetDocument(from: decoder)
         }
     }
 }

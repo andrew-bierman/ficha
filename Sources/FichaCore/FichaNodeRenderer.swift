@@ -48,7 +48,7 @@ public struct FichaDocumentView: View {
         if let rawURL = document.widgetURL?.trimmingCharacters(in: .whitespacesAndNewlines),
            !rawURL.isEmpty,
            let url = URL(string: rawURL),
-           url.scheme != nil {
+           FichaURLPolicy.isAllowedLinkURL(url) {
             content.widgetURL(url)
         } else {
             content
@@ -110,7 +110,7 @@ public struct FichaNodeRenderer: View {
         if let rawURL = node.url?.trimmingCharacters(in: .whitespacesAndNewlines),
            !rawURL.isEmpty,
            let destination = URL(string: rawURL),
-           destination.scheme != nil {
+           FichaURLPolicy.isAllowedLinkURL(destination) {
             Link(destination: destination) {
                 modified
             }
@@ -125,9 +125,9 @@ public struct FichaNodeRenderer: View {
         case .vstack:
             VStack(
                 alignment: node.alignment?.horizontalAlignment ?? .center,
-                spacing: node.spacing.map { CGFloat($0) }
+                spacing: node.spacing.map { CGFloat(min(max($0, 0), 200)) }
             ) {
-                ForEach(node.children ?? []) { child in
+                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
                     FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
                 }
             }
@@ -135,32 +135,32 @@ public struct FichaNodeRenderer: View {
         case .hstack:
             HStack(
                 alignment: node.alignment?.verticalAlignment ?? .center,
-                spacing: node.spacing.map { CGFloat($0) }
+                spacing: node.spacing.map { CGFloat(min(max($0, 0), 200)) }
             ) {
-                ForEach(node.children ?? []) { child in
+                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
                     FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
                 }
             }
 
         case .zstack:
             ZStack(alignment: node.alignment?.zAlignment ?? .center) {
-                ForEach(node.children ?? []) { child in
+                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
                     FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
                 }
             }
 
         case .grid:
-            let columnCount = max(1, node.columns ?? 2)
-            let spacing = CGFloat(node.spacing ?? 8)
+            let columnCount = min(max(1, node.columns ?? 2), FichaValidator.maxGridColumns)
+            let spacing = CGFloat(min(max(node.spacing ?? 8, 0), 200))
             let gridColumns = Array(repeating: GridItem(.flexible(), spacing: spacing), count: columnCount)
             LazyVGrid(columns: gridColumns, alignment: node.alignment?.horizontalAlignment ?? .center, spacing: spacing) {
-                ForEach(node.children ?? []) { child in
+                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
                     FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
                 }
             }
 
         case .spacer:
-            Spacer(minLength: node.spacing.map { CGFloat($0) })
+            Spacer(minLength: node.spacing.map { CGFloat(min(max($0, 0), 200)) })
 
         case .divider:
             Divider()
@@ -179,19 +179,26 @@ public struct FichaNodeRenderer: View {
 
         case .symbol:
             Image(systemName: node.systemName ?? "sparkles")
+                .accessibilityLabel(Text(engine.render(node.label ?? "", data: data, now: now)))
+                .accessibilityHidden((node.label ?? "").isEmpty)
 
         case .image:
             let resolvedURL = engine.render(node.imageURL ?? "", data: data, now: now)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let mode = (node.contentMode ?? .fit).swiftUIMode
-            if let imageData = images[resolvedURL], let platformImage = makePlatformImage(from: imageData) {
-                platformImage
-                    .resizable()
-                    .aspectRatio(contentMode: mode)
-            } else {
-                Image(systemName: node.systemName ?? "photo")
-                    .aspectRatio(contentMode: mode)
+            let imageLabel = engine.render(node.label ?? "", data: data, now: now)
+            Group {
+                if let imageData = images[resolvedURL], let platformImage = makePlatformImage(from: imageData) {
+                    platformImage
+                        .resizable()
+                        .aspectRatio(contentMode: mode)
+                } else {
+                    Image(systemName: node.systemName ?? "photo")
+                        .aspectRatio(contentMode: mode)
+                }
             }
+            .accessibilityLabel(Text(imageLabel))
+            .accessibilityHidden(imageLabel.isEmpty)
 
         case .gauge:
             let minVal = node.minValue ?? 0
@@ -222,6 +229,9 @@ public struct FichaNodeRenderer: View {
                 ProgressView(value: clamped - minVal, total: maxVal - minVal)
                     .tint(tint)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(labelText.isEmpty ? "Gauge" : labelText))
+            .accessibilityValue(Text("\(Int(round(((clamped - minVal) / (maxVal - minVal)) * 100))) percent"))
 
         case .badge:
             let rendered = engine.render(node.text ?? "", data: data, now: now)
@@ -267,8 +277,8 @@ public struct FichaNodeRenderer: View {
             let action = node.action ?? WidgetNodeAction(type: .refresh, stateKey: node.stateKey)
             Button(intent: FichaActionIntent(action: action, fallbackStateKey: node.stateKey)) {
                 if let children = node.children, !children.isEmpty {
-                    HStack(spacing: CGFloat(node.spacing ?? 6)) {
-                        ForEach(children) { child in
+                    HStack(spacing: CGFloat(min(max(node.spacing ?? 6, 0), 200))) {
+                        ForEach(Array(children.enumerated()), id: \.offset) { _, child in
                             FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
                         }
                     }
@@ -291,7 +301,7 @@ public struct FichaNodeRenderer: View {
             let defaultOn = (node.value ?? 0) != 0
             let isOn = FichaStateStore.shared.bool(forKey: key, defaultValue: defaultOn)
             let title = engine.render(node.label ?? node.text ?? "", data: data, now: now)
-            Toggle(isOn: isOn, intent: FichaToggleIntent(stateKey: key, webhookURL: node.action?.webhookURL)) {
+            Toggle(isOn: isOn, intent: FichaToggleIntent(stateKey: key, webhookURL: node.action?.webhookURL, defaultOn: defaultOn)) {
                 HStack(spacing: 4) {
                     if let systemName = node.systemName, !systemName.isEmpty {
                         Image(systemName: systemName)
@@ -373,19 +383,54 @@ public struct FichaChartView: View {
         }
     }
 
+    /// X positions are the (unique) point index so duplicate labels such as two "Mon" entries
+    /// neither merge into one bar nor stack; the human-readable label is shown on the axis instead.
+    private func xValue(_ point: DataPoint) -> String { "\(point.id)" }
+
+    private func axisLabel(for raw: String) -> String {
+        guard let index = Int(raw), labels.indices.contains(index) else { return raw }
+        return labels[index]
+    }
+
     public var body: some View {
+        Group {
+            if showAxes {
+                baseChart
+                    .chartXAxis {
+                        AxisMarks { value in
+                            AxisGridLine()
+                            AxisValueLabel {
+                                if let raw = value.as(String.self) {
+                                    Text(axisLabel(for: raw))
+                                }
+                            }
+                        }
+                    }
+                    .chartYAxis(.automatic)
+            } else {
+                baseChart
+                    .chartXAxis(.hidden)
+                    .chartYAxis(.hidden)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Chart"))
+        .accessibilityValue(Text(accessibilitySummary))
+    }
+
+    private var baseChart: some View {
         Chart(points) { point in
             switch chartType {
             case .bar:
                 BarMark(
-                    x: .value("Label", point.label),
+                    x: .value("Index", xValue(point)),
                     y: .value("Value", point.value)
                 )
                 .foregroundStyle(tint.gradient)
                 .cornerRadius(4)
             case .line:
                 LineMark(
-                    x: .value("Label", point.label),
+                    x: .value("Index", xValue(point)),
                     y: .value("Value", point.value)
                 )
                 .foregroundStyle(tint)
@@ -393,7 +438,7 @@ public struct FichaChartView: View {
                 .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
             case .area:
                 AreaMark(
-                    x: .value("Label", point.label),
+                    x: .value("Index", xValue(point)),
                     y: .value("Value", point.value)
                 )
                 .foregroundStyle(
@@ -406,15 +451,18 @@ public struct FichaChartView: View {
                 .interpolationMethod(.catmullRom)
 
                 LineMark(
-                    x: .value("Label", point.label),
+                    x: .value("Index", xValue(point)),
                     y: .value("Value", point.value)
                 )
                 .foregroundStyle(tint)
                 .interpolationMethod(.catmullRom)
             }
         }
-        .chartXAxis(showAxes ? .automatic : .hidden)
-        .chartYAxis(showAxes ? .automatic : .hidden)
+    }
+
+    private var accessibilitySummary: String {
+        guard !values.isEmpty else { return "No data" }
+        return points.map { "\($0.label) \($0.value.formatted())" }.joined(separator: ", ")
     }
 }
 
@@ -459,6 +507,16 @@ public struct FichaSparklineView: View {
                 }
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Trend"))
+        .accessibilityValue(Text(trendSummary))
+    }
+
+    private var trendSummary: String {
+        guard let first = values.first, let last = values.last, values.count >= 2 else { return "No trend data" }
+        if last > first { return "Rising from \(first.formatted()) to \(last.formatted())" }
+        if last < first { return "Falling from \(first.formatted()) to \(last.formatted())" }
+        return "Flat at \(first.formatted())"
     }
 
     private func normalizedPoints(in size: CGSize) -> [CGPoint] {
@@ -482,33 +540,39 @@ public struct FichaSparklineView: View {
 private struct FichaNodeModifierApplier: ViewModifier {
     let modifiers: WidgetNodeModifiers?
 
+    /// Clamps untrusted numeric input so a hostile or mistyped spec cannot produce negative/NaN geometry.
+    private static func clamp(_ value: Double?, _ range: ClosedRange<Double>) -> CGFloat? {
+        guard let value, value.isFinite else { return nil }
+        return CGFloat(min(max(value, range.lowerBound), range.upperBound))
+    }
+
     func body(content: Content) -> some View {
         if let modifiers {
             let styled = content
                 .font(resolvedFont(modifiers))
-                .foregroundStyle(resolvedForeground(modifiers))
-                .lineLimit(modifiers.lineLimit)
-                .padding(modifiers.padding.map { CGFloat($0) } ?? 0)
+                .ficha_foreground(modifiers.foregroundHex.flatMap { Color(hex: $0) })
+                .lineLimit(modifiers.lineLimit.flatMap { $0 > 0 ? min($0, 20) : nil })
+                .padding(Self.clamp(modifiers.padding, 0...200) ?? 0)
                 .frame(
-                    width: modifiers.frame?.width.map { CGFloat($0) },
-                    height: modifiers.frame?.height.map { CGFloat($0) }
+                    width: Self.clamp(modifiers.frame?.width, 0...2000),
+                    height: Self.clamp(modifiers.frame?.height, 0...2000)
                 )
                 .frame(
                     maxWidth: modifiers.frame?.resolvedMaxWidth,
                     maxHeight: modifiers.frame?.resolvedMaxHeight
                 )
                 .background(resolvedBackground(modifiers))
-                .clipShape(RoundedRectangle(cornerRadius: CGFloat(modifiers.cornerRadius ?? 0), style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Self.clamp(modifiers.cornerRadius, 0...200) ?? 0, style: .continuous))
                 .overlay {
                     if let border = modifiers.border, let borderColor = Color(hex: border.hex) {
                         RoundedRectangle(
-                            cornerRadius: CGFloat(border.cornerRadius ?? modifiers.cornerRadius ?? 8),
+                            cornerRadius: Self.clamp(border.cornerRadius ?? modifiers.cornerRadius, 0...200) ?? 8,
                             style: .continuous
                         )
-                        .stroke(borderColor, lineWidth: CGFloat(border.width ?? 1))
+                        .stroke(borderColor, lineWidth: Self.clamp(border.width, 0...50) ?? 1)
                     }
                 }
-                .opacity(modifiers.opacity ?? 1.0)
+                .opacity(Double(Self.clamp(modifiers.opacity, 0...1) ?? 1))
 
             #if canImport(WidgetKit)
             if modifiers.accentable == true {
@@ -530,7 +594,8 @@ private struct FichaNodeModifierApplier: ViewModifier {
 
         switch modifiers.font {
         case .size(let size):
-            return .system(size: CGFloat(size), weight: weight ?? .regular, design: design)
+            let safeSize = size.isFinite ? min(max(size, 1), 200) : 14
+            return .system(size: CGFloat(safeSize), weight: weight ?? .regular, design: design)
         case .style(let name):
             let textStyle: Font.TextStyle = switch name.lowercased() {
             case "largetitle": .largeTitle
@@ -558,17 +623,23 @@ private struct FichaNodeModifierApplier: ViewModifier {
         }
     }
 
-    private func resolvedForeground(_ modifiers: WidgetNodeModifiers) -> AnyShapeStyle {
-        if let hex = modifiers.foregroundHex, let color = Color(hex: hex) {
-            return AnyShapeStyle(color)
-        }
-        return AnyShapeStyle(.primary)
-    }
-
     @ViewBuilder
     private func resolvedBackground(_ modifiers: WidgetNodeModifiers) -> some View {
         if let hex = modifiers.background, let color = Color(hex: hex) {
             color
+        }
+    }
+}
+
+private extension View {
+    /// Applies `color` only when provided so nodes without an explicit color keep inheriting the
+    /// foreground style of their parent (e.g. a container's `foregroundHex`).
+    @ViewBuilder
+    func ficha_foreground(_ color: Color?) -> some View {
+        if let color {
+            self.foregroundStyle(color)
+        } else {
+            self
         }
     }
 }

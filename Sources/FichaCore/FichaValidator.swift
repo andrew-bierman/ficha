@@ -13,6 +13,10 @@ public enum FichaValidationError: Error, LocalizedError, Equatable, Sendable {
     case invalidURL(String)
     case invalidRelevance(String)
     case invalidGridColumns(Int)
+    case inputTooLarge(bytes: Int, limit: Int)
+    case insecureURL(String)
+    case invalidStateKey(String)
+    case valueOutOfRange(String)
 
     public var errorDescription: String? {
         switch self {
@@ -35,7 +39,15 @@ public enum FichaValidationError: Error, LocalizedError, Equatable, Sendable {
         case .invalidRelevance(let detail):
             return "Invalid Smart Stack relevance: \(detail)"
         case .invalidGridColumns(let columns):
-            return "Grid columns (\(columns)) must be at least 1."
+            return "Grid columns (\(columns)) must be between 1 and \(FichaValidator.maxGridColumns)."
+        case .inputTooLarge(let bytes, let limit):
+            return "Widget JSON is \(bytes) bytes; the maximum is \(limit) bytes."
+        case .insecureURL(let urlString):
+            return "URL '\(urlString)' must use https:// and a public host (no localhost or private network addresses)."
+        case .invalidStateKey(let key):
+            return "Invalid state key '\(key)'. Use 1-\(FichaStateStore.maxKeyLength) letters, digits, '_' or '-'."
+        case .valueOutOfRange(let detail):
+            return "Value out of range: \(detail)"
         }
     }
 }
@@ -57,6 +69,11 @@ public struct FichaValidationFailure: Error, LocalizedError, Equatable, Sendable
 public struct FichaValidator: Sendable {
     public static let maxDepth = 12
     public static let maxNodeCount = 120
+    /// Maximum accepted raw JSON size for `validateJSON` (bytes).
+    public static let maxInputBytes = 256 * 1024
+    public static let maxGridColumns = 12
+    public static let maxSampleJSONBytes = 64 * 1024
+    public static let maxSeriesValues = 500
 
     public init() {}
 
@@ -64,6 +81,10 @@ public struct FichaValidator: Sendable {
     public func validateJSON(_ jsonString: String) -> Result<WidgetDocument, FichaValidationFailure> {
         guard let data = jsonString.data(using: .utf8) else {
             return .failure(FichaValidationFailure([.invalidJSON("Unable to encode string as UTF-8.")]))
+        }
+
+        if data.count > Self.maxInputBytes {
+            return .failure(FichaValidationFailure([.inputTooLarge(bytes: data.count, limit: Self.maxInputBytes)]))
         }
 
         let decoder = JSONDecoder()
@@ -109,8 +130,20 @@ public struct FichaValidator: Sendable {
             validateStaticURL(widgetURL, errors: &errors)
         }
 
+        if let dataSource = document.dataSource {
+            if let urlString = dataSource.url {
+                validateRemoteURL(urlString, errors: &errors)
+            }
+            if let sample = dataSource.sampleJSON, sample.utf8.count > Self.maxSampleJSONBytes {
+                errors.append(.valueOutOfRange("dataSource.sampleJSON exceeds \(Self.maxSampleJSONBytes / 1024) KB"))
+            }
+            if (dataSource.headers?.count ?? 0) > FichaDataFetcher.maxHeaders {
+                errors.append(.valueOutOfRange("dataSource.headers allows at most \(FichaDataFetcher.maxHeaders) entries"))
+            }
+        }
+
         if let relevance = document.relevance {
-            if relevance.score < 0 {
+            if !relevance.score.isFinite || relevance.score < 0 {
                 errors.append(.invalidRelevance("score (\(relevance.score)) must be >= 0."))
             }
             if let duration = relevance.durationMinutes, duration < 0 {
@@ -165,7 +198,7 @@ public struct FichaValidator: Sendable {
         maxObservedDepth = max(maxObservedDepth, depth)
         totalNodes += 1
 
-        if node.type == .grid, let cols = node.columns, cols < 1 {
+        if node.type == .grid, let cols = node.columns, cols < 1 || cols > Self.maxGridColumns {
             errors.append(.invalidGridColumns(cols))
         }
 
@@ -174,12 +207,18 @@ public struct FichaValidator: Sendable {
         }
 
         if let imageURL = node.imageURL {
-            validateStaticURL(imageURL, errors: &errors)
+            validateRemoteURL(imageURL, errors: &errors)
         }
 
         if let webhookURL = node.action?.webhookURL {
-            validateStaticURL(webhookURL, errors: &errors)
+            validateRemoteURL(webhookURL, errors: &errors)
         }
+
+        for key in [node.stateKey, node.action?.stateKey].compactMap({ $0 }) where FichaStateStore.sanitizedKey(key) == nil {
+            errors.append(.invalidStateKey(key))
+        }
+
+        validateNumbers(of: node, errors: &errors)
 
         if let modifiers = node.modifiers {
             if let bg = modifiers.background, !Color.isValidHex(bg) {
@@ -191,8 +230,11 @@ public struct FichaValidator: Sendable {
             if let borderHex = modifiers.border?.hex, !Color.isValidHex(borderHex) {
                 errors.append(.invalidHexColor(borderHex))
             }
+            validateNumbers(of: modifiers, errors: &errors)
         }
 
+        // Stop descending once past the limit: the depth error is already certain and the walk stays bounded.
+        guard depth <= Self.maxDepth else { return }
         for child in node.children ?? [] {
             inspectNode(child, depth: depth + 1, maxObservedDepth: &maxObservedDepth, totalNodes: &totalNodes, errors: &errors)
         }
@@ -204,6 +246,71 @@ public struct FichaValidator: Sendable {
         guard let url = URL(string: trimmed), let scheme = url.scheme, !scheme.isEmpty else {
             errors.append(.invalidURL(raw))
             return
+        }
+        if !FichaURLPolicy.isAllowedLinkURL(url) {
+            errors.append(.invalidURL(raw))
+        }
+    }
+
+    /// URLs the runtime will *request* (data source, images, webhooks): https and public hosts only.
+    /// Templated URLs are validated again at request time because their final value is unknown here.
+    private func validateRemoteURL(_ raw: String, errors: inout [FichaValidationError]) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("{{") else { return }
+        guard let url = URL(string: trimmed), let scheme = url.scheme, !scheme.isEmpty else {
+            errors.append(.invalidURL(raw))
+            return
+        }
+        if !FichaURLPolicy.isAllowedRemoteURL(url) {
+            errors.append(.insecureURL(raw))
+        }
+    }
+
+    private func validateNumbers(of node: WidgetNode, errors: inout [FichaValidationError]) {
+        check(node.spacing, "spacing", 0...200, &errors)
+        check(node.cornerRadius, "cornerRadius", 0...200, &errors)
+        check(node.value, "value", nil, &errors)
+        check(node.minValue, "minValue", nil, &errors)
+        check(node.maxValue, "maxValue", nil, &errors)
+        if let lo = node.minValue, let hi = node.maxValue, lo.isFinite, hi.isFinite, hi <= lo {
+            errors.append(.valueOutOfRange("maxValue (\(hi)) must be greater than minValue (\(lo))"))
+        }
+        check(node.action?.delta, "action.delta", nil, &errors)
+        if let series = node.values {
+            if series.count > Self.maxSeriesValues {
+                errors.append(.valueOutOfRange("values has \(series.count) items; the maximum is \(Self.maxSeriesValues)"))
+            }
+            if series.contains(where: { !$0.isFinite }) {
+                errors.append(.valueOutOfRange("values must be finite numbers"))
+            }
+        }
+        if (node.labels?.count ?? 0) > Self.maxSeriesValues {
+            errors.append(.valueOutOfRange("labels allows at most \(Self.maxSeriesValues) items"))
+        }
+    }
+
+    private func validateNumbers(of modifiers: WidgetNodeModifiers, errors: inout [FichaValidationError]) {
+        check(modifiers.padding, "padding", 0...200, &errors)
+        check(modifiers.cornerRadius, "cornerRadius", 0...200, &errors)
+        check(modifiers.opacity, "opacity", 0...1, &errors)
+        check(modifiers.border?.width, "border.width", 0...50, &errors)
+        check(modifiers.border?.cornerRadius, "border.cornerRadius", 0...200, &errors)
+        check(modifiers.frame?.width, "frame.width", 0...2000, &errors)
+        check(modifiers.frame?.height, "frame.height", 0...2000, &errors)
+        if case .size(let size)? = modifiers.font {
+            check(size, "font size", 1...200, &errors)
+        }
+        if let lineLimit = modifiers.lineLimit, !(0...20).contains(lineLimit) {
+            errors.append(.valueOutOfRange("lineLimit (\(lineLimit)) must be between 0 and 20"))
+        }
+    }
+
+    private func check(_ value: Double?, _ name: String, _ range: ClosedRange<Double>?, _ errors: inout [FichaValidationError]) {
+        guard let value else { return }
+        if !value.isFinite {
+            errors.append(.valueOutOfRange("\(name) must be a finite number"))
+        } else if let range, !range.contains(value) {
+            errors.append(.valueOutOfRange("\(name) (\(value)) must be between \(range.lowerBound) and \(range.upperBound)"))
         }
     }
 

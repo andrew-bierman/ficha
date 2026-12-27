@@ -18,7 +18,13 @@ struct WidgetEditorView: View {
     @State private var showingSchemaHelp = false
 
     private let validator = FichaValidator()
-    private let refreshOptions = [5, 15, 30, 60, 120, 360, 720, 1440]
+    private let baseRefreshOptions = [5, 15, 30, 60, 120, 360, 720, 1440]
+
+    /// Always includes the document's current interval (e.g. 45 from imported JSON) so the Picker
+    /// never has a selection that matches no tag.
+    private var refreshOptions: [Int] {
+        Array(Set(baseRefreshOptions + [document.refreshMinutes])).sorted()
+    }
 
     init(store: FichaStore, document: WidgetDocument) {
         self.store = store
@@ -43,21 +49,12 @@ struct WidgetEditorView: View {
                         }
                     }
                 }
-                HStack {
-                    Spacer()
-                    let size = clampedPreviewSize(for: previewFamily)
-                    FichaDocumentView(
-                        document: document,
-                        family: previewFamily,
-                        data: previewData,
-                        images: previewImages
-                    )
-                    .frame(width: size.width, height: size.height)
-                    .background(previewFamily.isAccessory ? Color.black.opacity(0.85) : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: previewFamily.previewCornerRadius, style: .continuous))
-                    .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
-                    Spacer()
-                }
+                WidgetPreviewFrame(
+                    document: document,
+                    family: previewFamily,
+                    data: previewData,
+                    images: previewImages
+                )
                 .padding(.vertical, 8)
             }
 
@@ -84,6 +81,10 @@ struct WidgetEditorView: View {
 
                 ColorPicker("Accent Color", selection: $accentColor, supportsOpacity: false)
                     .onChange(of: accentColor) { _, newColor in
+                        // Ignore echoes of a color we just derived from the JSON (avoids rewriting the
+                        // user's text and lossy re-quantizing of #RGB / #RRGGBBAA values).
+                        let current = Color(hex: document.accentHex)?.toHexString()
+                        guard current != newColor.toHexString() else { return }
                         document.accentHex = newColor.toHexString()
                         syncDocumentToJSON()
                     }
@@ -93,6 +94,11 @@ struct WidgetEditorView: View {
                 TextEditor(text: $sampleJSONText)
                     .font(.system(.caption, design: .monospaced))
                     .frame(minHeight: 100)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .accessibilityLabel("Sample data JSON")
                     .onChange(of: sampleJSONText) { _, newText in
                         var source = document.dataSource ?? WidgetDataSource()
                         source.sampleJSON = newText
@@ -106,6 +112,11 @@ struct WidgetEditorView: View {
                 TextEditor(text: $jsonText)
                     .font(.system(.caption, design: .monospaced))
                     .frame(minHeight: 220)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .accessibilityLabel("Widget JSON spec")
                     .onChange(of: jsonText) { _, newJSON in
                         validateAndApplyJSON(newJSON)
                     }
@@ -131,12 +142,20 @@ struct WidgetEditorView: View {
                 }
             }
         }
+        .formStyle(.grouped)
+        // Keep line lengths readable on iPad / macOS / external displays instead of stretching the form edge to edge.
+        .frame(maxWidth: 820)
+        .frame(maxWidth: .infinity)
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        #endif
         .navigationTitle(document.name.isEmpty ? "Edit Widget" : document.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Save") {
                     saveChanges()
                 }
+                .keyboardShortcut("s", modifiers: .command)
                 .disabled(!validationErrors.isEmpty)
             }
             ToolbarItem(placement: .secondaryAction) {
@@ -164,8 +183,14 @@ struct WidgetEditorView: View {
                 }
                 .navigationTitle("Export JSON")
                 .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        ShareLink(item: jsonText, subject: Text(document.name)) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { showingExportSheet = false }
+                            .keyboardShortcut(.defaultAction)
                     }
                 }
             }
@@ -182,6 +207,11 @@ struct WidgetEditorView: View {
 
     private func syncDocumentToJSON() {
         validationErrors = validator.validate(document)
+        // If the text already describes exactly this document (e.g. we just decoded it from the text the user
+        // is typing), do not rewrite it: reformatting mid-edit moves the cursor and discards their layout.
+        if case .success(let current) = validator.validateJSON(jsonText), current == document {
+            return
+        }
         if let updated = try? store.exportJSON(document) {
             jsonText = updated
         }
@@ -193,6 +223,12 @@ struct WidgetEditorView: View {
             validationErrors = []
             document = decoded
             accentColor = Color(hex: decoded.accentHex) ?? accentColor
+            if let sample = decoded.dataSource?.sampleJSON, sample != sampleJSONText {
+                sampleJSONText = sample
+            }
+            if !previewFamilyIsValid(for: decoded) {
+                previewFamily = decoded.family
+            }
             refreshPreviewData()
         case .failure(let failure):
             validationErrors = failure.errors
@@ -221,12 +257,9 @@ struct WidgetEditorView: View {
         previewImages = await FichaDataFetcher().prefetchImages(for: document, data: previewData)
     }
 
-    private func clampedPreviewSize(for family: WidgetFamilyKind) -> CGSize {
-        let base = family.previewSize
-        let maxWidth: CGFloat = 320
-        guard base.width > maxWidth else { return base }
-        let scale = maxWidth / base.width
-        return CGSize(width: maxWidth, height: base.height * scale)
+    /// The preview family must be the document's family or one of its `familyLayouts` keys.
+    private func previewFamilyIsValid(for decoded: WidgetDocument) -> Bool {
+        previewFamily == decoded.family || decoded.familyLayouts?[previewFamily] != nil
     }
 
     private func saveChanges() {
