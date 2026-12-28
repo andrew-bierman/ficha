@@ -36,10 +36,18 @@ struct WidgetEditorView: View {
 
     init(store: FichaStore, document: WidgetDocument) {
         self.store = store
-        self._builder = State(initialValue: WidgetBuilderState(document: document))
+        let screenshotConfig = FichaScreenshotConfig.current
+        let initialBuilder = WidgetBuilderState(document: document)
+        if screenshotConfig.isEnabled, let selectedPath = screenshotConfig.selectedNodePath {
+            initialBuilder.setSelection(selectedPath)
+        }
+        self._builder = State(initialValue: initialBuilder)
         self._sampleJSONText = State(
             initialValue: document.dataSource?.sampleJSON ?? "{\n  \"title\": \"Hello\"\n}"
         )
+        if screenshotConfig.isEnabled, screenshotConfig.appearance == .light {
+            self._previewScheme = State(initialValue: .light)
+        }
     }
 
     // MARK: - Derived Bindings
@@ -125,6 +133,7 @@ struct WidgetEditorView: View {
                     family: family,
                     data: previewData,
                     images: previewImages,
+                    now: FichaScreenshotConfig.current.referenceDate,
                     selectedPath: selectedPath
                 )
             }
@@ -446,7 +455,9 @@ struct WidgetEditorView: View {
     // MARK: - Preview Data & Saving
 
     private func mergingStateValues(into base: [String: Any]) -> [String: Any] {
-        var merged = base
+        var merged = FichaScreenshotConfig.current.isEnabled
+            ? FichaScreenshotConfig.mergingSeededState(into: base)
+            : base
         let stateValues = FichaStateStore.shared.allValues()
         if !stateValues.isEmpty {
             var stateDict = (merged["state"] as? [String: Any]) ?? [:]
@@ -473,6 +484,7 @@ struct WidgetEditorView: View {
 
     private func refreshPreviewDataAndImages() async {
         refreshPreviewData()
+        guard !FichaScreenshotConfig.current.isEnabled else { return }
         previewImages = await FichaDataFetcher().prefetchImages(for: document, data: previewData)
     }
 

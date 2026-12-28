@@ -20,7 +20,8 @@ struct FichaApp: App {
 
 struct ContentView: View {
     @Bindable var store: FichaStore
-    @State private var selectedTab: AppTab = .gallery
+    private let screenshotConfig: FichaScreenshotConfig
+    @State private var selectedTab: AppTab
     /// Shared document selection between My Widgets, Gallery Customize, and the Customizer tab.
     @State private var activeWidgetID: UUID?
 
@@ -29,6 +30,21 @@ struct ContentView: View {
         case myWidgets
         case customizer
         case settings
+    }
+
+    init(store: FichaStore, screenshotConfig: FichaScreenshotConfig = .current) {
+        self.store = store
+        self.screenshotConfig = screenshotConfig
+        let initialTab: AppTab
+        switch screenshotConfig.initialTab {
+        case .gallery: initialTab = .gallery
+        case .widgets: initialTab = .myWidgets
+        case .builder: initialTab = .customizer
+        case nil: initialTab = .gallery
+        }
+        self._selectedTab = State(initialValue: initialTab)
+        let matched = screenshotConfig.matchingDocument(in: store.documents) ?? store.documents.first
+        self._activeWidgetID = State(initialValue: matched?.id)
     }
 
     var body: some View {
@@ -74,10 +90,20 @@ struct ContentView: View {
                 .tag(AppTab.settings)
         }
         .sidebarAdaptableTabViewStyle()
+        .preferredColorScheme(screenshotColorScheme)
         .onAppear {
             if activeWidgetID == nil {
-                activeWidgetID = store.documents.first?.id
+                activeWidgetID = screenshotConfig.matchingDocument(in: store.documents)?.id
+                    ?? store.documents.first?.id
             }
+        }
+    }
+
+    private var screenshotColorScheme: ColorScheme? {
+        switch screenshotConfig.appearance {
+        case .light: .light
+        case .dark: .dark
+        case nil: nil
         }
     }
 

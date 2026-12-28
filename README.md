@@ -12,6 +12,48 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-18181b" alt="License: GPL-3.0-or-later" /></a>
 </p>
 
+## Showcase
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-widgets-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-widgets-light.png" />
+    <img src="docs/screenshots/hero-widgets-dark.png" alt="Ficha Hero Widget Collage — Clocks, Weather Charts, Interactive Checklists, Progress Gauges, Watchlists & Lock Screen" width="100%" />
+  </picture>
+</p>
+
+<table>
+  <tr>
+    <th align="center">33-Preset Gallery (iPhone)</th>
+    <th align="center">Interactive Visual Builder (iPhone)</th>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/gallery-iphone-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/gallery-iphone-light.png" />
+        <img src="docs/screenshots/gallery-iphone-dark.png" alt="Ficha Preset Gallery on iPhone" width="320" />
+      </picture>
+    </td>
+    <td align="center" width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/builder-iphone-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/builder-iphone-light.png" />
+        <img src="docs/screenshots/builder-iphone-dark.png" alt="Ficha Interactive Visual Builder on iPhone" width="320" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <strong>iPhone Duo Split-View Studio</strong><br /><br />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/duo-studio-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/duo-studio-light.png" />
+    <img src="docs/screenshots/duo-studio-dark.png" alt="Ficha Split-View Studio on iPhone Duo" width="680" />
+  </picture>
+</p>
+
 ## Features
 
 - **All WidgetKit Families (`WidgetFamilyKind`)**:
@@ -30,7 +72,8 @@
   - `entriesPath` to generate multi-entry `Timeline` schedules from an array in your JSON payload
   - `relevance` (`score`, `durationMinutes`) for Smart Stack `TimelineEntryRelevance`
   - `widgetURL` and per-node `url` deep links
-- **9 Built-in Presets (`FichaPresets`)**: `Minimal Clock`, `API Metric Card`, `Countdown`, `Sparkline Monitor`, `Daily Focus`, `Interactive Habit Counter`, `Lock Screen Focus`, `Live Launch Countdown`, and `Weekly Metrics Chart`.
+- **33 Built-in Presets (`FichaPresets`) across 9 Categories**: Clocks & Time, Countdowns & Progress, Interactive Habits & Checklists, Quick Launchers & Smart Home, Developer & API Dashboards, Weather & Environment, Finance & Markets, Quotes/Notes/Photos, and Lock Screen & StandBy — searchable and filterable by category and widget family in `GalleryView`.
+- **Interactive Visual + JSON Studio (`WidgetEditorView`)**: Pinned live multi-family preview canvas (with Light/Dark + backdrop switcher and node selection highlight), collapsible layer tree, 17-node component palette, document & context-aware node inspectors (with curated SF Symbol picker and template token menu), undo/redo (`Cmd+Z` / `Cmd+Shift+Z`), and lossless 2-way JSON sync.
 - **Shared Renderer**: `FichaNodeRenderer` lives in `FichaCore`, so the in-app preview and `FichaWidget` extension render 100% identically.
 - **WidgetKit + AppIntents**: Pick any saved Ficha widget per Home Screen, Lock Screen, or Desktop widget instance using `SelectFichaWidgetIntent` (`AppIntentConfiguration`).
 
@@ -125,7 +168,8 @@
 - `Apps/FichaApp/` — Native SwiftUI multiplatform app (Gallery, My Widgets, Editor/Customizer, Settings)
 - `Apps/FichaWidget/` — WidgetKit extension with `AppIntentConfiguration`
 - `ci_scripts/` — Optional Xcode Cloud post-clone (XcodeGen) and pre-xcodebuild (iOS 27+ SDK) hooks
-- `docs/branding/` — App icon SVG and branding assets
+- `scripts/capture-screenshots.sh` — Reproducible slim-simulator screenshot & hero collage generator (`--ficha-screenshot-mode`)
+- `docs/branding/` & `docs/screenshots/` — App icon SVG and Light/Dark showcase captures
 
 ## Building & Testing
 

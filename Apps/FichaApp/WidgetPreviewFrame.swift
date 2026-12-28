@@ -13,6 +13,7 @@ struct WidgetPreviewFrame: View {
     var maxWidth: CGFloat = 330
     /// Optional color scheme override for the pinned builder preview (nil follows the environment).
     var colorScheme: ColorScheme? = nil
+    var now: Date = FichaScreenshotConfig.current.referenceDate
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -29,7 +30,10 @@ struct WidgetPreviewFrame: View {
     private func preview(fittingWidth width: CGFloat) -> some View {
         let base = family.previewSize
         let scale = min(1, width / base.width)
-        return FichaDocumentView(document: document, family: family, data: data, images: images)
+        let effectiveData = FichaScreenshotConfig.current.isEnabled
+            ? FichaScreenshotConfig.mergingSeededState(into: data)
+            : data
+        return FichaDocumentView(document: document, family: family, data: effectiveData, images: images, now: now)
             .modifier(OptionalPreviewColorScheme(colorScheme: colorScheme))
             .frame(width: base.width, height: base.height)
             .background(family.isAccessory ? Color.black.opacity(0.85) : Color.clear)
