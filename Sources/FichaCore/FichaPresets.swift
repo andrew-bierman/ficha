@@ -80,9 +80,9 @@ public struct PresetCatalogEntry: Identifiable, Sendable, Hashable {
 }
 
 public enum FichaPresets {
-    /// All 33 built-in presets with gallery metadata, grouped by category order.
+    /// All 50 built-in presets with gallery metadata, grouped by category order.
     public static let catalog: [PresetCatalogEntry] = [
-        // MARK: Clocks & Time (4)
+        // MARK: Clocks & Time (6)
         PresetCatalogEntry(
             document: minimalClock,
             category: .clocksTime,
@@ -107,8 +107,20 @@ public enum FichaPresets {
             subtitle: "Three-city world clock with day/night symbols",
             tags: ["world clock", "time zones", "cities", "medium"]
         ),
+        PresetCatalogEntry(
+            document: calendarAgendaToday,
+            category: .clocksTime,
+            subtitle: "Today's date column paired with upcoming agenda events in medium and large",
+            tags: ["calendar", "agenda", "schedule", "events", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: minimalistSwissClock,
+            category: .clocksTime,
+            subtitle: "High-contrast Swiss typographic clock in small and desktop extra large",
+            tags: ["clock", "swiss", "minimal", "extraLarge", "macos"]
+        ),
 
-        // MARK: Countdowns & Progress (4)
+        // MARK: Countdowns & Progress (6)
         PresetCatalogEntry(
             document: countdown,
             category: .countdownsProgress,
@@ -133,8 +145,20 @@ public enum FichaPresets {
             subtitle: "Destination hero image with big countdown digits and relative target",
             tags: ["countdown", "travel", "hero", "image"]
         ),
+        PresetCatalogEntry(
+            document: daylightLifeProgress,
+            category: .countdownsProgress,
+            subtitle: "Circular progress rings for day, month and year using date progress tokens",
+            tags: ["progress", "rings", "day", "month", "year", "circular"]
+        ),
+        PresetCatalogEntry(
+            document: multiEventCountdowns,
+            category: .countdownsProgress,
+            subtitle: "Three milestone countdown cards with days left and readiness bars",
+            tags: ["countdown", "milestones", "events", "large"]
+        ),
 
-        // MARK: Interactive Habits & Checklists (5)
+        // MARK: Interactive Habits & Checklists (8)
         PresetCatalogEntry(
             document: interactiveHabitCounter,
             category: .interactiveHabits,
@@ -165,8 +189,26 @@ public enum FichaPresets {
             subtitle: "Focus session timer with completed-session counter and refresh",
             tags: ["focus", "sessions", "timer", "counter", "refresh"]
         ),
+        PresetCatalogEntry(
+            document: activityRingsSteps,
+            category: .interactiveHabits,
+            subtitle: "Move, exercise and stand circular rings with interactive step counter",
+            tags: ["activity", "rings", "steps", "fitness", "circular"]
+        ),
+        PresetCatalogEntry(
+            document: sevenDayStreakTracker,
+            category: .interactiveHabits,
+            subtitle: "7-day habit consistency bar chart with live streak check-in button",
+            tags: ["habit", "streak", "chart", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: pomodoroFocusTimer,
+            category: .interactiveHabits,
+            subtitle: "Live Pomodoro timer with Focus, Short Break and Long Break mode buttons",
+            tags: ["pomodoro", "focus", "timer", "interactive", "medium"]
+        ),
 
-        // MARK: Quick Launchers & Smart Home (4)
+        // MARK: Quick Launchers & Smart Home (5)
         PresetCatalogEntry(
             document: appShortcutDock,
             category: .quickLaunchers,
@@ -191,8 +233,14 @@ public enum FichaPresets {
             subtitle: "Daily focus board with progress gauge and quick launch targets",
             tags: ["focus", "daily", "progress", "launcher"]
         ),
+        PresetCatalogEntry(
+            document: quickNotesLinksBar,
+            category: .quickLaunchers,
+            subtitle: "Four-column workspace launcher for Notes, Reminders, Calendar and Shortcuts",
+            tags: ["launcher", "workspace", "links", "shortcuts", "medium"]
+        ),
 
-        // MARK: Developer & API Dashboards (5)
+        // MARK: Developer & API Dashboards (7)
         PresetCatalogEntry(
             document: apiMetricCard,
             category: .developerDashboards,
@@ -223,8 +271,20 @@ public enum FichaPresets {
             subtitle: "Four-service status board with uptime sparkline and interactive refresh",
             tags: ["status", "deploy", "uptime", "developer", "refresh"]
         ),
+        PresetCatalogEntry(
+            document: systemStorageBattery,
+            category: .developerDashboards,
+            subtitle: "CPU, memory, battery and storage circular gauges with load sparkline",
+            tags: ["system", "battery", "storage", "cpu", "gauges"]
+        ),
+        PresetCatalogEntry(
+            document: macStudioControlCenter,
+            category: .developerDashboards,
+            subtitle: "Desktop extra-large control center with gauges, area chart and webhooks",
+            tags: ["macos", "extraLarge", "system", "chart", "control center"]
+        ),
 
-        // MARK: Weather & Environment (3)
+        // MARK: Weather & Environment (5)
         PresetCatalogEntry(
             document: liveWeatherCard,
             category: .weatherEnvironment,
@@ -243,8 +303,20 @@ public enum FichaPresets {
             subtitle: "Color-coded AQI status badge and Air Quality / UV Index gauge bars",
             tags: ["air quality", "aqi", "uv", "environment", "gauges"]
         ),
+        PresetCatalogEntry(
+            document: sunlightGoldenHour,
+            category: .weatherEnvironment,
+            subtitle: "Sunrise, sunset, daylight progress bar and golden hour window",
+            tags: ["sunlight", "sunrise", "sunset", "golden hour", "weather"]
+        ),
+        PresetCatalogEntry(
+            document: moonPhaseAstronomy,
+            category: .weatherEnvironment,
+            subtitle: "Lunar phase illumination ring, moonrise/moonset and full moon countdown",
+            tags: ["moon", "astronomy", "lunar", "illumination", "circular"]
+        ),
 
-        // MARK: Finance & Markets (3)
+        // MARK: Finance & Markets (4)
         PresetCatalogEntry(
             document: marketTickerSparkline,
             category: .financeMarkets,
@@ -263,8 +335,14 @@ public enum FichaPresets {
             subtitle: "Portfolio balance header, allocation bar chart and three-tile asset grid",
             tags: ["portfolio", "allocation", "chart", "finance"]
         ),
+        PresetCatalogEntry(
+            document: savingsGoalTracker,
+            category: .financeMarkets,
+            subtitle: "Savings target ring with monthly contribution area chart in medium",
+            tags: ["savings", "goal", "finance", "chart", "circular"]
+        ),
 
-        // MARK: Quotes, Notes & Photo Frames (3)
+        // MARK: Quotes, Notes & Photo Frames (5)
         PresetCatalogEntry(
             document: editorialQuoteCard,
             category: .quotesNotesPhotos,
@@ -283,8 +361,20 @@ public enum FichaPresets {
             subtitle: "Framed photo with prefetched image, caption pill and location",
             tags: ["photo", "frame", "caption", "image", "family layouts"]
         ),
+        PresetCatalogEntry(
+            document: dailyAffirmationGradient,
+            category: .quotesNotesPhotos,
+            subtitle: "Centered serif affirmation with rotating daily entries in small and medium",
+            tags: ["affirmation", "quote", "mindfulness", "rotation", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: polaroidPhotoMemory,
+            category: .quotesNotesPhotos,
+            subtitle: "Classic Polaroid photo frame with handwritten-style caption and date stamp",
+            tags: ["photo", "polaroid", "frame", "memories", "family layouts"]
+        ),
 
-        // MARK: Lock Screen & StandBy (2)
+        // MARK: Lock Screen & StandBy (4)
         PresetCatalogEntry(
             document: lockScreenFocus,
             category: .lockScreenStandBy,
@@ -296,10 +386,22 @@ public enum FichaPresets {
             category: .lockScreenStandBy,
             subtitle: "Lock Screen daily hydration goal and trip countdown with accentable gauges",
             tags: ["lock screen", "standby", "goal", "countdown", "accentable", "accessory"]
+        ),
+        PresetCatalogEntry(
+            document: lockScreenWeatherTemp,
+            category: .lockScreenStandBy,
+            subtitle: "Lock Screen temperature gauge, condition and UV summary across all accessory sizes",
+            tags: ["lock screen", "weather", "temperature", "accentable", "accessory"]
+        ),
+        PresetCatalogEntry(
+            document: lockScreenStreakRing,
+            category: .lockScreenStandBy,
+            subtitle: "Lock Screen habit streak ring and focus summary across all accessory sizes",
+            tags: ["lock screen", "streak", "habit", "accentable", "accessory"]
         )
     ]
 
-    /// Flat list of all 33 preset documents (preserves `FichaPresets.all` API and storage seeding).
+    /// Flat list of all 50 preset documents (preserves `FichaPresets.all` API and storage seeding).
     public static let all: [WidgetDocument] = catalog.map(\.document)
 
     public static func entries(for category: PresetCategory) -> [PresetCatalogEntry] {
@@ -351,6 +453,7 @@ public enum FichaPresets {
                         font: .size(38),
                         weight: .bold,
                         design: .rounded,
+                        lineLimit: 1,
                         monospacedDigit: true
                     )
                 ),
@@ -360,7 +463,8 @@ public enum FichaPresets {
                     modifiers: WidgetNodeModifiers(
                         foregroundHex: "#CBD5E1",
                         font: .size(14),
-                        weight: .medium
+                        weight: .medium,
+                        lineLimit: 1
                     )
                 )
             ],
@@ -910,7 +1014,7 @@ public enum FichaPresets {
                         WidgetNode(
                             type: .text,
                             text: "{{session}}",
-                            modifiers: WidgetNodeModifiers(font: .style("caption"), weight: .semibold, accentable: true)
+                            modifiers: WidgetNodeModifiers(font: .style("caption"), weight: .semibold, lineLimit: 1, accentable: true)
                         )
                     ]
                 ),
@@ -922,6 +1026,7 @@ public enum FichaPresets {
                         font: .size(22),
                         weight: .bold,
                         design: .rounded,
+                        lineLimit: 1,
                         accentable: true
                     )
                 )
@@ -949,7 +1054,7 @@ public enum FichaPresets {
                                 type: .liveDate,
                                 targetDate: "{{endsAt}}",
                                 dateStyle: .timer,
-                                modifiers: WidgetNodeModifiers(font: .size(10), weight: .bold, design: .rounded)
+                                modifiers: WidgetNodeModifiers(font: .size(10), weight: .bold, design: .rounded, lineLimit: 1)
                             )
                         ]
                     )
@@ -979,7 +1084,7 @@ public enum FichaPresets {
             sampleJSON: """
             {
               "mission": "v2.0 Ship",
-              "target": "2026-12-31T23:59:59Z"
+              "target": "2027-12-31T23:59:59Z"
             }
             """
         ),
@@ -1149,6 +1254,48 @@ public enum FichaPresets {
             ],
             modifiers: WidgetNodeModifiers(padding: 16)
         ),
+        familyLayouts: [
+            .extraLarge: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("{{title}}", size: 20, weight: .bold, color: "#FAFAFA"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("Live", systemName: "waveform.path.ecg", color: "#34D399", background: "#064E3B", size: 12, padding: 6, cornerRadius: 8)
+                        ],
+                        spacing: 8
+                    ),
+                    hstackNode(
+                        [
+                            chartNode(
+                                valuesKey: "counts",
+                                chartType: .bar,
+                                labelsKey: "days",
+                                showAxes: true,
+                                color: "#34D399",
+                                height: 260,
+                                frameMaxWidth: "infinity"
+                            ),
+                            vstackNode(
+                                [
+                                    allocationTile(label: "TOTAL", value: "{{total}}", color: "#71717A", background: "#18181B"),
+                                    allocationTile(label: "P95 LATENCY", value: "{{p95}}", color: "#34D399", background: "#18181B"),
+                                    allocationTile(label: "ERROR RATE", value: "{{errors}}", color: "#38BDF8", background: "#18181B")
+                                ],
+                                spacing: 10,
+                                alignment: .leading,
+                                frame: WidgetFrame(width: 190)
+                            )
+                        ],
+                        spacing: 16,
+                        alignment: .top
+                    )
+                ],
+                spacing: 14,
+                alignment: .leading,
+                padding: 20
+            )
+        ],
         relevance: WidgetRelevance(score: 85, durationMinutes: 60)
     )
 
@@ -1207,7 +1354,7 @@ public enum FichaPresets {
                             padding: 10,
                             background: "#1E293B",
                             cornerRadius: 14,
-                            frame: WidgetFrame(height: 84, maxWidth: "infinity")
+                            frame: WidgetFrame(height: 80, maxWidth: "infinity")
                         ),
                         zstackNode(
                             [
@@ -1215,7 +1362,7 @@ public enum FichaPresets {
                                     [
                                         textNode(
                                             "{{date.day}}",
-                                            size: 30,
+                                            size: 28,
                                             weight: .black,
                                             color: "#FDE68A",
                                             design: .serif,
@@ -1238,7 +1385,7 @@ public enum FichaPresets {
                             padding: 10,
                             background: "#1E293B",
                             cornerRadius: 14,
-                            frame: WidgetFrame(width: 108, height: 84)
+                            frame: WidgetFrame(width: 108, height: 80)
                         )
                     ],
                     spacing: 8
@@ -1258,9 +1405,9 @@ public enum FichaPresets {
                     spacing: 6
                 )
             ],
-            spacing: 10,
+            spacing: 8,
             alignment: .leading,
-            padding: 14
+            padding: 12
         )
     )
 
@@ -1456,9 +1603,9 @@ public enum FichaPresets {
                     spacing: 6
                 )
             ],
-            spacing: 9,
+            spacing: 6,
             alignment: .leading,
-            padding: 16
+            padding: 12
         )
     )
 
@@ -1488,16 +1635,16 @@ public enum FichaPresets {
                     systemName: "airplane",
                     label: "Trip hero image",
                     contentMode: .fill,
-                    height: 168,
+                    height: 170,
                     maxWidth: "infinity",
-                    cornerRadius: 18
+                    cornerRadius: 0
                 ),
                 shapeNode(
                     kind: .roundedRectangle,
                     color: "#020617",
-                    height: 168,
+                    height: 170,
                     maxWidth: "infinity",
-                    cornerRadius: 18,
+                    cornerRadius: 0,
                     opacity: 0.42
                 ),
                 vstackNode(
@@ -1533,7 +1680,7 @@ public enum FichaPresets {
                             [
                                 textNode(
                                     "{{countdown.2027-07-01}}",
-                                    size: 42,
+                                    size: 40,
                                     weight: .black,
                                     color: "#FFFFFF",
                                     design: .rounded,
@@ -1568,7 +1715,7 @@ public enum FichaPresets {
                 )
             ],
             alignment: .bottom,
-            padding: 4,
+            padding: 0,
             frame: WidgetFrame(maxWidth: "infinity", maxHeight: "infinity")
         )
     )
@@ -1607,20 +1754,21 @@ public enum FichaPresets {
                     ],
                     spacing: 6
                 ),
-                vstackNode(
+                gridNode(
                     [
-                        toggleNode(symbol: "circle", label: "{{task1}}", stateKey: "todo_1", defaultValue: true, color: "#F9A8D4", size: 13),
-                        toggleNode(symbol: "circle", label: "{{task2}}", stateKey: "todo_2", defaultValue: false, color: "#F9A8D4", size: 13),
-                        toggleNode(symbol: "circle", label: "{{task3}}", stateKey: "todo_3", defaultValue: false, color: "#F9A8D4", size: 13),
-                        toggleNode(symbol: "circle", label: "{{task4}}", stateKey: "todo_4", defaultValue: false, color: "#F9A8D4", size: 13)
+                        toggleNode(symbol: "circle", label: "{{task1}}", stateKey: "todo_1", defaultValue: true, color: "#F9A8D4", size: 12),
+                        toggleNode(symbol: "circle", label: "{{task2}}", stateKey: "todo_2", defaultValue: false, color: "#F9A8D4", size: 12),
+                        toggleNode(symbol: "circle", label: "{{task3}}", stateKey: "todo_3", defaultValue: false, color: "#F9A8D4", size: 12),
+                        toggleNode(symbol: "circle", label: "{{task4}}", stateKey: "todo_4", defaultValue: false, color: "#F9A8D4", size: 12)
                     ],
-                    spacing: 7,
+                    columns: 2,
+                    spacing: 8,
                     alignment: .leading
                 )
             ],
             spacing: 10,
             alignment: .leading,
-            padding: 14
+            padding: 12
         ),
         familyLayouts: [
             .large: vstackNode(
@@ -1722,9 +1870,9 @@ public enum FichaPresets {
                     alignment: .leading
                 )
             ],
-            spacing: 10,
+            spacing: 8,
             alignment: .leading,
-            padding: 14
+            padding: 12
         )
     )
 
@@ -1846,40 +1994,41 @@ public enum FichaPresets {
                     [
                         buttonNode(
                             symbol: "plus",
-                            label: "Session",
+                            label: "1",
                             action: WidgetNodeAction(type: .incrementState, stateKey: "sessions", delta: 1),
                             color: "#FFFFFF",
                             background: "#EA580C",
-                            padding: 7,
+                            padding: 6,
                             cornerRadius: 9,
                             size: 11
                         ),
                         WidgetNode(type: .spacer),
                         textNode(
                             "{{state.sessions | 0}} done",
-                            size: 12,
+                            size: 11,
                             weight: .bold,
                             color: "#FDBA74",
+                            lineLimit: 1,
                             monospacedDigit: true
                         ),
                         WidgetNode(type: .spacer),
                         buttonNode(
                             symbol: "arrow.clockwise",
-                            label: "Reset",
+                            label: "",
                             action: WidgetNodeAction(type: .refresh),
                             color: "#E7E5E4",
                             background: "#44403C",
-                            padding: 7,
+                            padding: 6,
                             cornerRadius: 9,
                             size: 11
                         )
                     ],
-                    spacing: 5
+                    spacing: 4
                 )
             ],
-            spacing: 7,
+            spacing: 6,
             alignment: .leading,
-            padding: 14
+            padding: 12
         )
     )
 
@@ -1926,7 +2075,7 @@ public enum FichaPresets {
                 [
                     hstackNode(
                         [
-                            symbolNode("square.grid.2x2.fill", size: 15, color: "#7DD3FC"),
+                            symbolNode("square.grid.2x2.fill", size: 14, color: "#7DD3FC"),
                             textNode("APP & SHORTCUT DOCK", size: 11, weight: .black, color: "#CBD5E1"),
                             WidgetNode(type: .spacer),
                             liveDateNode(style: .time, size: 12, weight: .bold, color: "#7DD3FC", monospacedDigit: true)
@@ -1935,23 +2084,23 @@ public enum FichaPresets {
                     ),
                     gridNode(
                         [
-                            actionTile(symbol: "bolt.fill", title: "Shortcuts", color: "#FDE68A", url: "shortcuts://"),
-                            actionTile(symbol: "calendar", title: "Calendar", color: "#F87171", url: "calshow://"),
-                            actionTile(symbol: "note.text", title: "Notes", color: "#FBBF24", url: "mobilenotes://"),
-                            actionTile(symbol: "gearshape.fill", title: "Settings", color: "#94A3B8", url: "x-apple.systempreferences:"),
-                            actionTile(symbol: "checklist", title: "Reminders", color: "#FDBA74", url: "x-apple.reminders:"),
-                            actionTile(symbol: "envelope.fill", title: "Mail", color: "#93C5FD", url: "mailto:hello@ficha.app"),
-                            actionTile(symbol: "music.note", title: "Music", color: "#F472B6", url: "music://"),
-                            actionTile(symbol: "map.fill", title: "Maps", color: "#86EFAC", url: "maps://")
+                            actionTile(symbol: "bolt.fill", title: "Shortcuts", color: "#FDE68A", url: "shortcuts://", compact: true),
+                            actionTile(symbol: "calendar", title: "Calendar", color: "#F87171", url: "calshow://", compact: true),
+                            actionTile(symbol: "note.text", title: "Notes", color: "#FBBF24", url: "mobilenotes://", compact: true),
+                            actionTile(symbol: "gearshape.fill", title: "Settings", color: "#94A3B8", url: "x-apple.systempreferences:", compact: true),
+                            actionTile(symbol: "checklist", title: "Reminders", color: "#FDBA74", url: "x-apple.reminders:", compact: true),
+                            actionTile(symbol: "envelope.fill", title: "Mail", color: "#93C5FD", url: "mailto:hello@ficha.app", compact: true),
+                            actionTile(symbol: "music.note", title: "Music", color: "#F472B6", url: "music://", compact: true),
+                            actionTile(symbol: "map.fill", title: "Maps", color: "#86EFAC", url: "maps://", compact: true)
                         ],
                         columns: 4,
-                        spacing: 7,
+                        spacing: 6,
                         alignment: .leading
                     )
                 ],
-                spacing: 10,
+                spacing: 8,
                 alignment: .leading,
-                padding: 14
+                padding: 12
             )
         ]
     )
@@ -1997,9 +2146,9 @@ public enum FichaPresets {
                     alignment: .leading
                 )
             ],
-            spacing: 10,
+            spacing: 8,
             alignment: .leading,
-            padding: 14
+            padding: 12
         )
     )
 
@@ -2031,7 +2180,7 @@ public enum FichaPresets {
                             action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/morning", method: "POST"),
                             symbolColor: "#FDE68A",
                             background: "#78350F",
-                            height: 52
+                            height: 46
                         ),
                         buttonTile(
                             symbol: "brain.head.profile",
@@ -2039,7 +2188,7 @@ public enum FichaPresets {
                             action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/focus", method: "POST"),
                             symbolColor: "#C4B5FD",
                             background: "#3730A3",
-                            height: 52
+                            height: 46
                         ),
                         buttonTile(
                             symbol: "film.fill",
@@ -2047,7 +2196,7 @@ public enum FichaPresets {
                             action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/movie", method: "POST"),
                             symbolColor: "#F9A8D4",
                             background: "#831843",
-                            height: 52
+                            height: 46
                         ),
                         buttonTile(
                             symbol: "moon.stars.fill",
@@ -2055,7 +2204,7 @@ public enum FichaPresets {
                             action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/goodnight", method: "POST"),
                             symbolColor: "#93C5FD",
                             background: "#1E3A8A",
-                            height: 52
+                            height: 46
                         )
                     ],
                     columns: 2,
@@ -2063,9 +2212,9 @@ public enum FichaPresets {
                     alignment: .leading
                 )
             ],
-            spacing: 10,
+            spacing: 8,
             alignment: .leading,
-            padding: 14
+            padding: 12
         )
     )
 
@@ -2247,44 +2396,35 @@ public enum FichaPresets {
                     [
                         symbolNode("cloud.sun.fill", size: 13, color: "#FDE68A"),
                         textNode("{{city}}", size: 12, weight: .bold, color: "#F8FAFC", lineLimit: 1),
-                        WidgetNode(type: .spacer),
-                        textNode("{{condition}}", size: 9, weight: .semibold, color: "#BAE6FD", lineLimit: 1)
+                        WidgetNode(type: .spacer)
                     ],
                     spacing: 5
                 ),
                 WidgetNode(type: .spacer),
                 textNode(
                     "{{temp}}",
-                    size: 38,
+                    size: 36,
                     weight: .black,
                     color: "#FFFFFF",
                     design: .rounded,
                     lineLimit: 1,
                     monospacedDigit: true
                 ),
+                textNode("{{condition}}", size: 11, weight: .semibold, color: "#BAE6FD", lineLimit: 1),
                 hstackNode(
                     [
                         textNode("H {{high}}", size: 11, weight: .bold, color: "#E0F2FE", monospacedDigit: true),
                         textNode("L {{low}}", size: 11, weight: .bold, color: "#BAE6FD", monospacedDigit: true),
                         WidgetNode(type: .spacer),
-                        textNode("Feels {{feels}}", size: 10, weight: .medium, color: "#BAE6FD")
-                    ],
-                    spacing: 8
-                ),
-                hstackNode(
-                    [
                         symbolNode("wind", size: 10, color: "#7DD3FC"),
-                        textNode("{{wind}}", size: 10, weight: .medium, color: "#E0F2FE"),
-                        WidgetNode(type: .spacer),
-                        symbolNode("humidity.fill", size: 10, color: "#7DD3FC"),
-                        textNode("{{humidity}}", size: 10, weight: .medium, color: "#E0F2FE")
+                        textNode("{{wind}}", size: 10, weight: .medium, color: "#E0F2FE", lineLimit: 1)
                     ],
-                    spacing: 4
+                    spacing: 6
                 )
             ],
-            spacing: 5,
+            spacing: 4,
             alignment: .leading,
-            padding: 14
+            padding: 13
         ),
         familyLayouts: [
             .medium: vstackNode(
@@ -2374,25 +2514,18 @@ public enum FichaPresets {
                     [
                         textNode(
                             "{{currentTemp}}",
-                            size: 34,
+                            size: 26,
                             weight: .black,
                             color: "#FFFFFF",
                             design: .rounded,
                             lineLimit: 1,
                             monospacedDigit: true
                         ),
-                        vstackNode(
-                            [
-                                textNode("H {{high}}", size: 11, weight: .bold, color: "#FDBA74", monospacedDigit: true),
-                                textNode("L {{low}}", size: 11, weight: .bold, color: "#BAE6FD", monospacedDigit: true)
-                            ],
-                            spacing: 1,
-                            alignment: .leading
-                        ),
+                        textNode("H {{high}} · L {{low}}", size: 11, weight: .bold, color: "#BAE6FD", lineLimit: 1, monospacedDigit: true),
                         WidgetNode(type: .spacer),
-                        textNode("Next 8 hours", size: 10, weight: .semibold, color: "#7DD3FC")
+                        textNode("Next 8h", size: 10, weight: .semibold, color: "#7DD3FC")
                     ],
-                    spacing: 10
+                    spacing: 8
                 ),
                 chartNode(
                     valuesKey: "temps",
@@ -2400,7 +2533,7 @@ public enum FichaPresets {
                     labelsKey: "hours",
                     showAxes: true,
                     color: "#38BDF8",
-                    height: 96,
+                    height: 58,
                     frameMaxWidth: "infinity"
                 ),
                 hstackNode(
@@ -2414,9 +2547,9 @@ public enum FichaPresets {
                     spacing: 4
                 )
             ],
-            spacing: 8,
+            spacing: 5,
             alignment: .leading,
-            padding: 14
+            padding: 12
         )
     )
 
@@ -2457,12 +2590,11 @@ public enum FichaPresets {
                     [
                         hstackNode(
                             [
-                                textNode("{{aqi}}", size: 26, weight: .black, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
+                                textNode("{{aqi}}", size: 20, weight: .black, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
                                 textNode("AQI", size: 10, weight: .bold, color: "#6EE7B7"),
-                                WidgetNode(type: .spacer),
-                                textNode("Air Quality", size: 10, weight: .semibold, color: "#A7F3D0")
+                                WidgetNode(type: .spacer)
                             ],
-                            spacing: 6
+                            spacing: 5
                         ),
                         gaugeNode(
                             label: "Air Quality",
@@ -2472,19 +2604,19 @@ public enum FichaPresets {
                             frame: WidgetFrame(maxWidth: "infinity")
                         )
                     ],
-                    spacing: 4,
+                    spacing: 2,
                     alignment: .leading
                 ),
                 vstackNode(
                     [
                         hstackNode(
                             [
-                                textNode("{{uv}}", size: 26, weight: .black, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
+                                textNode("{{uv}}", size: 20, weight: .black, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
                                 textNode("UV", size: 10, weight: .bold, color: "#FDE68A"),
                                 WidgetNode(type: .spacer),
-                                badgeNode("{{uvLabel}}", systemName: "sun.max.fill", color: "#451A03", background: "#FBBF24", size: 9, padding: 4, cornerRadius: 6)
+                                badgeNode("{{uvLabel}}", systemName: "sun.max.fill", color: "#451A03", background: "#FBBF24", size: 9, padding: 3, cornerRadius: 5)
                             ],
-                            spacing: 6
+                            spacing: 5
                         ),
                         gaugeNode(
                             label: "UV Index",
@@ -2494,22 +2626,22 @@ public enum FichaPresets {
                             frame: WidgetFrame(maxWidth: "infinity")
                         )
                     ],
-                    spacing: 4,
+                    spacing: 2,
                     alignment: .leading
                 ),
                 hstackNode(
                     [
                         symbolNode("leaf.fill", size: 9, color: "#34D399"),
-                        textNode("Air quality & UV outlook", size: 9, weight: .medium, color: "#A7F3D0"),
+                        textNode("Air & UV", size: 9, weight: .medium, color: "#A7F3D0"),
                         WidgetNode(type: .spacer),
                         textNode("{{date.short}}", size: 9, weight: .semibold, color: "#6EE7B7")
                     ],
                     spacing: 3
                 )
             ],
-            spacing: 8,
+            spacing: 5,
             alignment: .leading,
-            padding: 14
+            padding: 12
         )
     )
 
@@ -2591,14 +2723,14 @@ public enum FichaPresets {
                                 [
                                     textNode(
                                         "{{price}}",
-                                        size: 28,
+                                        size: 24,
                                         weight: .black,
                                         color: "#FFFFFF",
                                         design: .rounded,
                                         lineLimit: 1,
                                         monospacedDigit: true
                                     ),
-                                    textNode("{{change}}", size: 12, weight: .bold, color: "#34D399", monospacedDigit: true)
+                                    textNode("{{change}}", size: 11, weight: .bold, color: "#34D399", monospacedDigit: true)
                                 ],
                                 spacing: 0,
                                 alignment: .trailing
@@ -2606,7 +2738,7 @@ public enum FichaPresets {
                         ],
                         spacing: 8
                     ),
-                    sparklineNode(valuesKey: "trend", color: "#34D399", height: 72),
+                    sparklineNode(valuesKey: "trend", color: "#34D399", height: 48),
                     gridNode(
                         [
                             metricColumn(label: "DAY HIGH", value: "{{dayHigh}}", color: "#6EE7B7"),
@@ -2618,9 +2750,9 @@ public enum FichaPresets {
                         alignment: .leading
                     )
                 ],
-                spacing: 8,
+                spacing: 6,
                 alignment: .leading,
-                padding: 15
+                padding: 12
             )
         ]
     )
@@ -2674,9 +2806,9 @@ public enum FichaPresets {
                     alignment: .leading
                 )
             ],
-            spacing: 10,
+            spacing: 8,
             alignment: .leading,
-            padding: 14
+            padding: 12
         )
     )
 
@@ -2843,7 +2975,7 @@ public enum FichaPresets {
                 [
                     hstackNode(
                         [
-                            shapeNode(kind: .capsule, color: "#C084FC", width: 5, height: 104, cornerRadius: 2),
+                            shapeNode(kind: .capsule, color: "#C084FC", width: 5, height: 96, cornerRadius: 2),
                             vstackNode(
                                 [
                                     textNode(
@@ -2884,7 +3016,7 @@ public enum FichaPresets {
                 ],
                 spacing: 6,
                 alignment: .leading,
-                padding: 18
+                padding: 14
             )
         ],
         entriesPath: "entries"
@@ -3008,14 +3140,14 @@ public enum FichaPresets {
                     systemName: "photo.fill",
                     label: "Framed photo",
                     contentMode: .fill,
-                    height: 148,
+                    height: 154,
                     maxWidth: "infinity",
                     cornerRadius: 16
                 ),
                 shapeNode(
                     kind: .roundedRectangle,
                     color: "#020617",
-                    height: 148,
+                    height: 154,
                     maxWidth: "infinity",
                     cornerRadius: 16,
                     opacity: 0.26
@@ -3052,16 +3184,16 @@ public enum FichaPresets {
                         systemName: "photo.fill",
                         label: "Framed photo",
                         contentMode: .fill,
-                        height: 188,
+                        height: 150,
                         maxWidth: "infinity",
-                        cornerRadius: 18
+                        cornerRadius: 16
                     ),
                     shapeNode(
                         kind: .roundedRectangle,
                         color: "#020617",
-                        height: 188,
+                        height: 150,
                         maxWidth: "infinity",
-                        cornerRadius: 18,
+                        cornerRadius: 16,
                         opacity: 0.3
                     ),
                     vstackNode(
@@ -3166,7 +3298,1420 @@ public enum FichaPresets {
         relevance: WidgetRelevance(score: 92, durationMinutes: 120)
     )
 
+    // MARK: - Expanded Catalog (Ro Widgets, Widgetsmith & Widgy Inspired)
+
+    /// 34. Calendar & Agenda Today (Medium + Large)
+    public static let calendarAgendaToday = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111134")!,
+        name: "Calendar & Agenda Today",
+        family: .medium,
+        refreshMinutes: 30,
+        accentHex: "#F43F5E",
+        background: .gradient("#18181B", "#0F172A", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "event1Time": "09:30",
+              "event1Title": "Design Critique",
+              "event2Time": "11:00",
+              "event2Title": "iOS Sync",
+              "event3Time": "14:30",
+              "event3Title": "Ship Review",
+              "event4Time": "16:00",
+              "event4Title": "1:1 with Sam",
+              "event5Time": "18:30",
+              "event5Title": "Run Club"
+            }
+            """
+        ),
+        root: hstackNode(
+            [
+                vstackNode(
+                    [
+                        textNode("{{date.weekdayShort}}", size: 11, weight: .bold, color: "#FB7185"),
+                        textNode("{{date.day}}", size: 42, weight: .black, color: "#FAFAFA", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                        textNode("{{date.month}}", size: 11, weight: .semibold, color: "#A1A1AA", lineLimit: 1),
+                        WidgetNode(type: .spacer),
+                        badgeNode("3 events", systemName: "calendar", color: "#FFE4E6", background: "#881337", size: 9, padding: 4, cornerRadius: 6)
+                    ],
+                    spacing: 2,
+                    alignment: .leading,
+                    frame: WidgetFrame(width: 96)
+                ),
+                WidgetNode(type: .divider),
+                vstackNode(
+                    [
+                        agendaRow(time: "{{event1Time}}", title: "{{event1Title}}", color: "#FB7185"),
+                        agendaRow(time: "{{event2Time}}", title: "{{event2Title}}", color: "#38BDF8"),
+                        agendaRow(time: "{{event3Time}}", title: "{{event3Title}}", color: "#34D399")
+                    ],
+                    spacing: 8,
+                    alignment: .leading
+                )
+            ],
+            spacing: 12,
+            alignment: .center,
+            padding: 14
+        ),
+        familyLayouts: [
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            vstackNode(
+                                [
+                                    textNode("{{date.weekday}}", size: 12, weight: .bold, color: "#FB7185"),
+                                    textNode("{{date.month}} {{date.day}}", size: 26, weight: .black, color: "#FAFAFA", design: .rounded, lineLimit: 1)
+                                ],
+                                spacing: 1,
+                                alignment: .leading
+                            ),
+                            WidgetNode(type: .spacer),
+                            badgeNode("5 today", systemName: "calendar", color: "#FFE4E6", background: "#881337", size: 11, padding: 5, cornerRadius: 7)
+                        ],
+                        spacing: 8
+                    ),
+                    WidgetNode(type: .divider),
+                    vstackNode(
+                        [
+                            agendaRow(time: "{{event1Time}}", title: "{{event1Title}}", color: "#FB7185"),
+                            agendaRow(time: "{{event2Time}}", title: "{{event2Title}}", color: "#38BDF8"),
+                            agendaRow(time: "{{event3Time}}", title: "{{event3Title}}", color: "#34D399"),
+                            agendaRow(time: "{{event4Time}}", title: "{{event4Title}}", color: "#FBBF24"),
+                            agendaRow(time: "{{event5Time}}", title: "{{event5Title}}", color: "#A78BFA")
+                        ],
+                        spacing: 10,
+                        alignment: .leading
+                    ),
+                    WidgetNode(type: .spacer),
+                    hstackNode(
+                        [
+                            symbolNode("calendar.badge.clock", size: 11, color: "#FB7185"),
+                            textNode("Tap to open Calendar", size: 11, weight: .medium, color: "#A1A1AA")
+                        ],
+                        spacing: 5
+                    )
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 18
+            )
+        ],
+        widgetURL: "calshow://"
+    )
+
+    /// 35. Minimalist Swiss Clock (Small + ExtraLarge)
+    public static let minimalistSwissClock = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111135")!,
+        name: "Minimalist Swiss Clock",
+        family: .small,
+        refreshMinutes: 15,
+        accentHex: "#EF4444",
+        background: .solid("#F8FAFC"),
+        dataSource: nil,
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        shapeNode(kind: .circle, color: "#EF4444", width: 8, height: 8),
+                        textNode("{{date.weekdayShort}}", size: 11, weight: .bold, color: "#0F172A", lineLimit: 1),
+                        WidgetNode(type: .spacer),
+                        textNode("{{date.short}}", size: 11, weight: .semibold, color: "#64748B", lineLimit: 1)
+                    ],
+                    spacing: 6
+                ),
+                WidgetNode(type: .spacer),
+                textNode("{{date.time}}", size: 42, weight: .black, color: "#0F172A", lineLimit: 1, monospacedDigit: true),
+                WidgetNode(type: .spacer),
+                hstackNode(
+                    [
+                        textNode("{{date.year}}", size: 10, weight: .bold, color: "#94A3B8", monospacedDigit: true),
+                        WidgetNode(type: .spacer),
+                        textNode("LOCAL", size: 10, weight: .black, color: "#EF4444")
+                    ],
+                    spacing: 4
+                )
+            ],
+            spacing: 4,
+            alignment: .leading,
+            padding: 14
+        ),
+        familyLayouts: [
+            .extraLarge: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    shapeNode(kind: .circle, color: "#EF4444", width: 12, height: 12),
+                                    textNode("STUDIO CLOCK", size: 13, weight: .black, color: "#475569")
+                                ],
+                                spacing: 8
+                            ),
+                            WidgetNode(type: .spacer),
+                            textNode("{{date.time}}", size: 112, weight: .black, color: "#0F172A", lineLimit: 1, monospacedDigit: true),
+                            WidgetNode(type: .spacer),
+                            textNode("{{date.weekday}}, {{date.month}} {{date.day}}, {{date.year}}", size: 18, weight: .semibold, color: "#475569", lineLimit: 1)
+                        ],
+                        spacing: 8,
+                        alignment: .leading
+                    ),
+                    WidgetNode(type: .spacer),
+                    vstackNode(
+                        [
+                            textNode("DAY PROGRESS", size: 11, weight: .black, color: "#64748B"),
+                            gaugeNode(label: "Day", valueTemplate: "{{date.dayProgress}}", style: .circularCapacity, color: "#EF4444", frame: WidgetFrame(width: 72, height: 72)),
+                            WidgetNode(type: .spacer),
+                            gaugeNode(label: "Month", valueTemplate: "{{date.monthProgress}}", style: .linear, color: "#0F172A", frame: WidgetFrame(maxWidth: "infinity")),
+                            gaugeNode(label: "Year", valueTemplate: "{{date.yearProgress}}", style: .linear, color: "#EF4444", frame: WidgetFrame(maxWidth: "infinity"))
+                        ],
+                        spacing: 10,
+                        alignment: .leading,
+                        padding: 16,
+                        background: "#E2E8F0",
+                        cornerRadius: 16,
+                        frame: WidgetFrame(width: 210)
+                    )
+                ],
+                spacing: 20,
+                alignment: .center,
+                padding: 24
+            )
+        ]
+    )
+
+    /// 36. Daylight & Life Progress Rings (Small + Medium)
+    public static let daylightLifeProgress = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111136")!,
+        name: "Daylight & Life Progress Rings",
+        family: .small,
+        refreshMinutes: 30,
+        accentHex: "#38BDF8",
+        background: .gradient("#0F172A", "#1E1B4B", direction: .topLeadingToBottomTrailing),
+        dataSource: nil,
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("circle.dotted.and.circle", size: 13, color: "#38BDF8"),
+                        textNode("TIME RINGS", size: 10, weight: .black, color: "#CBD5E1"),
+                        WidgetNode(type: .spacer),
+                        textNode("{{date.year}}", size: 10, weight: .bold, color: "#94A3B8", monospacedDigit: true)
+                    ],
+                    spacing: 5
+                ),
+                WidgetNode(type: .spacer),
+                hstackNode(
+                    [
+                        vstackNode(
+                            [
+                                gaugeNode(label: "Day", valueTemplate: "{{date.dayProgress}}", style: .circularCapacity, color: "#38BDF8", frame: WidgetFrame(width: 48, height: 48)),
+                                textNode("DAY", size: 9, weight: .bold, color: "#7DD3FC")
+                            ],
+                            spacing: 4,
+                            alignment: .center
+                        ),
+                        WidgetNode(type: .spacer),
+                        vstackNode(
+                            [
+                                gaugeNode(label: "Year", valueTemplate: "{{date.yearProgress}}", style: .circularCapacity, color: "#A78BFA", frame: WidgetFrame(width: 48, height: 48)),
+                                textNode("YEAR", size: 9, weight: .bold, color: "#C4B5FD")
+                            ],
+                            spacing: 4,
+                            alignment: .center
+                        )
+                    ],
+                    spacing: 8
+                ),
+                WidgetNode(type: .spacer),
+                gaugeNode(label: "{{date.month}}", valueTemplate: "{{date.monthProgress}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity"))
+            ],
+            spacing: 6,
+            alignment: .leading,
+            padding: 13
+        ),
+        familyLayouts: [
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("circle.dotted.and.circle", size: 14, color: "#38BDF8"),
+                            textNode("DAYLIGHT & YEAR RINGS", size: 11, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{date.short}}", color: "#E0F2FE", background: "#075985", size: 10, padding: 4, cornerRadius: 6)
+                        ],
+                        spacing: 6
+                    ),
+                    WidgetNode(type: .spacer),
+                    gridNode(
+                        [
+                            vstackNode(
+                                [
+                                    gaugeNode(label: "Day", valueTemplate: "{{date.dayProgress}}", style: .circularCapacity, color: "#38BDF8", frame: WidgetFrame(width: 56, height: 56)),
+                                    textNode("Today", size: 11, weight: .bold, color: "#E0F2FE")
+                                ],
+                                spacing: 5,
+                                alignment: .center,
+                                frame: WidgetFrame(maxWidth: "infinity")
+                            ),
+                            vstackNode(
+                                [
+                                    gaugeNode(label: "Month", valueTemplate: "{{date.monthProgress}}", style: .circularCapacity, color: "#34D399", frame: WidgetFrame(width: 56, height: 56)),
+                                    textNode("{{date.month}}", size: 11, weight: .bold, color: "#D1FAE5", lineLimit: 1)
+                                ],
+                                spacing: 5,
+                                alignment: .center,
+                                frame: WidgetFrame(maxWidth: "infinity")
+                            ),
+                            vstackNode(
+                                [
+                                    gaugeNode(label: "Year", valueTemplate: "{{date.yearProgress}}", style: .circularCapacity, color: "#A78BFA", frame: WidgetFrame(width: 56, height: 56)),
+                                    textNode("{{date.year}}", size: 11, weight: .bold, color: "#EDE9FE")
+                                ],
+                                spacing: 5,
+                                alignment: .center,
+                                frame: WidgetFrame(maxWidth: "infinity")
+                            )
+                        ],
+                        columns: 3,
+                        spacing: 10,
+                        alignment: .center
+                    ),
+                    WidgetNode(type: .spacer)
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 14
+            )
+        ]
+    )
+
+    /// 37. Multi-Event Countdown Board (Large)
+    public static let multiEventCountdowns = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111137")!,
+        name: "Multi-Event Countdown Board",
+        family: .large,
+        refreshMinutes: 60,
+        accentHex: "#F59E0B",
+        background: .gradient("#18181B", "#1E1B4B", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "event1": "Spring Half Marathon",
+              "date1": "May 18",
+              "prog1": 0.68,
+              "event2": "Kyoto Trip",
+              "date2": "Jul 1",
+              "prog2": 0.54,
+              "event3": "Ficha 2.0 Release",
+              "date3": "Dec 31",
+              "prog3": 0.82
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("flag.checkered", size: 15, color: "#FBBF24"),
+                        textNode("MILESTONES", size: 12, weight: .black, color: "#FDE68A"),
+                        WidgetNode(type: .spacer),
+                        textNode("{{date.short}}", size: 11, weight: .semibold, color: "#94A3B8")
+                    ],
+                    spacing: 6
+                ),
+                countdownMilestoneRow(
+                    title: "{{event1}}",
+                    days: "{{countdown.2027-05-18}}",
+                    subtitle: "{{date1}}",
+                    progressTemplate: "{{prog1}}",
+                    color: "#34D399"
+                ),
+                countdownMilestoneRow(
+                    title: "{{event2}}",
+                    days: "{{countdown.2027-07-01}}",
+                    subtitle: "{{date2}}",
+                    progressTemplate: "{{prog2}}",
+                    color: "#38BDF8"
+                ),
+                countdownMilestoneRow(
+                    title: "{{event3}}",
+                    days: "{{countdown.2027-12-31}}",
+                    subtitle: "{{date3}}",
+                    progressTemplate: "{{prog3}}",
+                    color: "#F59E0B"
+                )
+            ],
+            spacing: 10,
+            alignment: .leading,
+            padding: 16
+        )
+    )
+
+    /// 38. Activity Rings & Steps (Small + Medium)
+    public static let activityRingsSteps = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111138")!,
+        name: "Activity Rings & Steps",
+        family: .small,
+        refreshMinutes: 15,
+        accentHex: "#F43F5E",
+        background: .solid("#09090B"),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "move": 0.78,
+              "exercise": 0.85,
+              "stand": 0.92,
+              "goalSteps": 10
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("figure.walk", size: 13, color: "#34D399"),
+                        textNode("ACTIVITY", size: 10, weight: .black, color: "#A1A1AA"),
+                        WidgetNode(type: .spacer),
+                        textNode("{{state.steps_k | 7}}k", size: 13, weight: .bold, color: "#FAFAFA", lineLimit: 1, monospacedDigit: true)
+                    ],
+                    spacing: 5
+                ),
+                WidgetNode(type: .spacer),
+                hstackNode(
+                    [
+                        gaugeNode(label: "Move", valueTemplate: "{{move}}", style: .circularCapacity, color: "#F43F5E", frame: WidgetFrame(width: 42, height: 42)),
+                        gaugeNode(label: "Ex", valueTemplate: "{{exercise}}", style: .circularCapacity, color: "#84CC16", frame: WidgetFrame(width: 42, height: 42)),
+                        gaugeNode(label: "Std", valueTemplate: "{{stand}}", style: .circularCapacity, color: "#22D3EE", frame: WidgetFrame(width: 42, height: 42))
+                    ],
+                    spacing: 6
+                ),
+                WidgetNode(type: .spacer),
+                buttonNode(
+                    symbol: "plus",
+                    label: "1k Steps",
+                    action: WidgetNodeAction(type: .incrementState, stateKey: "steps_k", delta: 1),
+                    color: "#FFFFFF",
+                    background: "#27272A",
+                    padding: 6,
+                    cornerRadius: 8,
+                    size: 11
+                )
+            ],
+            spacing: 6,
+            alignment: .leading,
+            padding: 13
+        ),
+        familyLayouts: [
+            .medium: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("figure.walk", size: 14, color: "#34D399"),
+                                    textNode("DAILY ACTIVITY", size: 11, weight: .black, color: "#A1A1AA")
+                                ],
+                                spacing: 5
+                            ),
+                            WidgetNode(type: .spacer),
+                            textNode("{{state.steps_k | 7}},420", size: 32, weight: .black, color: "#FAFAFA", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                            textNode("Goal {{goalSteps}},000 steps", size: 11, weight: .medium, color: "#A1A1AA", lineLimit: 1),
+                            buttonNode(
+                                symbol: "plus",
+                                label: "Log 1k Steps",
+                                action: WidgetNodeAction(type: .incrementState, stateKey: "steps_k", delta: 1),
+                                color: "#09090B",
+                                background: "#84CC16",
+                                padding: 7,
+                                cornerRadius: 9,
+                                size: 11
+                            )
+                        ],
+                        spacing: 6,
+                        alignment: .leading
+                    ),
+                    WidgetNode(type: .spacer),
+                    gridNode(
+                        [
+                            vstackNode(
+                                [
+                                    gaugeNode(label: "Move", valueTemplate: "{{move}}", style: .circularCapacity, color: "#F43F5E", frame: WidgetFrame(width: 48, height: 48)),
+                                    textNode("MOVE", size: 9, weight: .bold, color: "#FDA4AF")
+                                ],
+                                spacing: 3,
+                                alignment: .center
+                            ),
+                            vstackNode(
+                                [
+                                    gaugeNode(label: "Ex", valueTemplate: "{{exercise}}", style: .circularCapacity, color: "#84CC16", frame: WidgetFrame(width: 48, height: 48)),
+                                    textNode("EXER", size: 9, weight: .bold, color: "#BEF264")
+                                ],
+                                spacing: 3,
+                                alignment: .center
+                            ),
+                            vstackNode(
+                                [
+                                    gaugeNode(label: "Std", valueTemplate: "{{stand}}", style: .circularCapacity, color: "#22D3EE", frame: WidgetFrame(width: 48, height: 48)),
+                                    textNode("STAND", size: 9, weight: .bold, color: "#67E8F9")
+                                ],
+                                spacing: 3,
+                                alignment: .center
+                            )
+                        ],
+                        columns: 3,
+                        spacing: 8,
+                        alignment: .center
+                    )
+                ],
+                spacing: 12,
+                alignment: .center,
+                padding: 14
+            )
+        ]
+    )
+
+    /// 39. 7-Day Habit Streak Tracker (Medium + Large)
+    public static let sevenDayStreakTracker = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111139")!,
+        name: "7-Day Habit Streak Tracker",
+        family: .medium,
+        refreshMinutes: 30,
+        accentHex: "#F97316",
+        background: .gradient("#1C1917", "#292524", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "habit": "Read 20 Pages",
+              "days": ["M", "T", "W", "T", "F", "S", "S"],
+              "minutes": [22, 25, 18, 30, 24, 35, 28]
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("flame.fill", size: 15, color: "#FB923C"),
+                        textNode("{{habit}}", size: 14, weight: .bold, color: "#FAFAF9", lineLimit: 1),
+                        WidgetNode(type: .spacer),
+                        badgeNode("{{state.read_streak | 12}}d streak", color: "#431407", background: "#FDBA74", size: 10, padding: 4, cornerRadius: 6)
+                    ],
+                    spacing: 6
+                ),
+                chartNode(
+                    valuesKey: "minutes",
+                    chartType: .bar,
+                    labelsKey: "days",
+                    showAxes: true,
+                    color: "#FB923C",
+                    height: 68,
+                    frameMaxWidth: "infinity"
+                ),
+                hstackNode(
+                    [
+                        textNode("Minutes read this week", size: 10, weight: .medium, color: "#A8A29E"),
+                        WidgetNode(type: .spacer),
+                        buttonNode(
+                            symbol: "checkmark",
+                            label: "Check In",
+                            action: WidgetNodeAction(type: .incrementState, stateKey: "read_streak", delta: 1),
+                            color: "#FFFFFF",
+                            background: "#EA580C",
+                            padding: 5,
+                            cornerRadius: 8,
+                            size: 11
+                        )
+                    ],
+                    spacing: 6
+                )
+            ],
+            spacing: 7,
+            alignment: .leading,
+            padding: 12
+        ),
+        familyLayouts: [
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("flame.fill", size: 18, color: "#FB923C"),
+                            vstackNode(
+                                [
+                                    textNode("{{habit}}", size: 18, weight: .bold, color: "#FAFAF9"),
+                                    textNode("7-day consistency", size: 11, weight: .medium, color: "#A8A29E")
+                                ],
+                                spacing: 1,
+                                alignment: .leading
+                            ),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{state.read_streak | 12}}d streak", color: "#431407", background: "#FDBA74", size: 12, padding: 6, cornerRadius: 8)
+                        ],
+                        spacing: 8
+                    ),
+                    chartNode(
+                        valuesKey: "minutes",
+                        chartType: .bar,
+                        labelsKey: "days",
+                        showAxes: true,
+                        color: "#FB923C",
+                        height: 175,
+                        frameMaxWidth: "infinity"
+                    ),
+                    WidgetNode(type: .spacer),
+                    hstackNode(
+                        [
+                            textNode("Tap to extend your daily streak", size: 12, weight: .medium, color: "#D6D3D1"),
+                            WidgetNode(type: .spacer),
+                            buttonNode(
+                                symbol: "checkmark.circle.fill",
+                                label: "Complete Today",
+                                action: WidgetNodeAction(type: .incrementState, stateKey: "read_streak", delta: 1),
+                                color: "#FFFFFF",
+                                background: "#EA580C",
+                                padding: 9,
+                                cornerRadius: 10,
+                                size: 12
+                            )
+                        ],
+                        spacing: 8
+                    )
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 18
+            )
+        ]
+    )
+
+    /// 40. Pomodoro Focus Timer (Medium)
+    public static let pomodoroFocusTimer = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111140")!,
+        name: "Pomodoro Focus Timer",
+        family: .medium,
+        refreshMinutes: 15,
+        accentHex: "#F43F5E",
+        background: .gradient("#1E1B4B", "#31102F", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "target": "2027-12-31T23:59:59Z"
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("timer", size: 14, color: "#FB7185"),
+                        textNode("POMODORO", size: 11, weight: .black, color: "#FECDD3"),
+                        WidgetNode(type: .spacer),
+                        badgeNode("{{state.pomo_mode | Focus 25m}}", color: "#FFE4E6", background: "#9F1239", size: 10, padding: 4, cornerRadius: 6)
+                    ],
+                    spacing: 6
+                ),
+                hstackNode(
+                    [
+                        liveDateNode(target: "{{target}}", style: .timer, size: 32, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                        WidgetNode(type: .spacer),
+                        textNode("{{state.pomo_rounds | 3}} rounds", size: 13, weight: .bold, color: "#FDA4AF", lineLimit: 1, monospacedDigit: true)
+                    ],
+                    spacing: 8
+                ),
+                hstackNode(
+                    [
+                        buttonNode(symbol: "flame.fill", label: "Focus", action: WidgetNodeAction(type: .setState, stateKey: "pomo_mode", value: "Focus 25m"), color: "#FFFFFF", background: "#E11D48", padding: 6, cornerRadius: 8, size: 11),
+                        buttonNode(symbol: "cup.and.saucer.fill", label: "Break", action: WidgetNodeAction(type: .setState, stateKey: "pomo_mode", value: "Break 5m"), color: "#E2E8F0", background: "#334155", padding: 6, cornerRadius: 8, size: 11),
+                        WidgetNode(type: .spacer),
+                        buttonNode(symbol: "plus", label: "Round", action: WidgetNodeAction(type: .incrementState, stateKey: "pomo_rounds", delta: 1), color: "#FFE4E6", background: "#881337", padding: 6, cornerRadius: 8, size: 11),
+                        buttonNode(symbol: "bell.slash.fill", label: "", action: WidgetNodeAction(type: .toggleState, stateKey: "pomo_dnd"), color: "#E2E8F0", background: "#334155", padding: 6, cornerRadius: 8, size: 11)
+                    ],
+                    spacing: 6
+                )
+            ],
+            spacing: 10,
+            alignment: .leading,
+            padding: 13
+        )
+    )
+
+    /// 41. Workspace Quick Actions Bar (Medium)
+    public static let quickNotesLinksBar = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111141")!,
+        name: "Workspace Quick Actions",
+        family: .medium,
+        refreshMinutes: 60,
+        accentHex: "#38BDF8",
+        background: .gradient("#0F172A", "#1E293B", direction: .leadingToTrailing),
+        dataSource: nil,
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("bolt.horizontal.fill", size: 14, color: "#38BDF8"),
+                        textNode("WORKSPACE ACTIONS", size: 11, weight: .black, color: "#CBD5E1"),
+                        WidgetNode(type: .spacer),
+                        textNode("{{date.weekdayShort}} · {{date.time}}", size: 11, weight: .semibold, color: "#7DD3FC", monospacedDigit: true)
+                    ],
+                    spacing: 6
+                ),
+                WidgetNode(type: .spacer),
+                gridNode(
+                    [
+                        actionTile(symbol: "note.text", title: "New Note", color: "#FBBF24", url: "mobilenotes://"),
+                        actionTile(symbol: "checklist", title: "Tasks", color: "#FB7185", url: "x-apple.reminders:"),
+                        actionTile(symbol: "calendar", title: "Calendar", color: "#38BDF8", url: "calshow://"),
+                        actionTile(symbol: "sparkles", title: "Ficha", color: "#A78BFA", url: "ficha://gallery")
+                    ],
+                    columns: 4,
+                    spacing: 8,
+                    alignment: .center
+                ),
+                WidgetNode(type: .spacer)
+            ],
+            spacing: 8,
+            alignment: .leading,
+            padding: 14
+        )
+    )
+
+    /// 42. System, Battery & Storage Gauges (Small + Medium)
+    public static let systemStorageBattery = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111142")!,
+        name: "System, Battery & Storage",
+        family: .small,
+        refreshMinutes: 15,
+        accentHex: "#22D3EE",
+        background: .solid("#09090B"),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "host": "MacBook Pro",
+              "cpu": 0.34,
+              "memory": 0.68,
+              "battery": 0.86,
+              "storage": 0.61,
+              "loadTrend": [24, 28, 35, 31, 42, 38, 34]
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("cpu", size: 12, color: "#22D3EE"),
+                        textNode("{{host}}", size: 11, weight: .bold, color: "#FAFAFA", lineLimit: 1),
+                        WidgetNode(type: .spacer)
+                    ],
+                    spacing: 5
+                ),
+                WidgetNode(type: .spacer),
+                hstackNode(
+                    [
+                        vstackNode(
+                            [
+                                gaugeNode(label: "CPU", valueTemplate: "{{cpu}}", style: .circularCapacity, color: "#22D3EE", frame: WidgetFrame(width: 44, height: 44)),
+                                textNode("CPU", size: 9, weight: .bold, color: "#67E8F9")
+                            ],
+                            spacing: 3,
+                            alignment: .center
+                        ),
+                        WidgetNode(type: .spacer),
+                        vstackNode(
+                            [
+                                gaugeNode(label: "RAM", valueTemplate: "{{memory}}", style: .circularCapacity, color: "#A78BFA", frame: WidgetFrame(width: 44, height: 44)),
+                                textNode("RAM", size: 9, weight: .bold, color: "#C4B5FD")
+                            ],
+                            spacing: 3,
+                            alignment: .center
+                        )
+                    ],
+                    spacing: 8
+                ),
+                WidgetNode(type: .spacer),
+                gaugeNode(label: "Storage", valueTemplate: "{{storage}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity"))
+            ],
+            spacing: 5,
+            alignment: .leading,
+            padding: 13
+        ),
+        familyLayouts: [
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("desktopcomputer", size: 14, color: "#22D3EE"),
+                            textNode("{{host}}", size: 13, weight: .bold, color: "#FAFAFA", lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            badgeNode("Healthy", color: "#052E16", background: "#34D399", size: 10, padding: 4, cornerRadius: 6)
+                        ],
+                        spacing: 6
+                    ),
+                    gridNode(
+                        [
+                            vstackNode([gaugeNode(label: "CPU", valueTemplate: "{{cpu}}", style: .circularCapacity, color: "#22D3EE", frame: WidgetFrame(width: 48, height: 48)), textNode("CPU", size: 9, weight: .bold, color: "#A1A1AA")], spacing: 3, alignment: .center, frame: WidgetFrame(maxWidth: "infinity")),
+                            vstackNode([gaugeNode(label: "RAM", valueTemplate: "{{memory}}", style: .circularCapacity, color: "#A78BFA", frame: WidgetFrame(width: 48, height: 48)), textNode("MEM", size: 9, weight: .bold, color: "#A1A1AA")], spacing: 3, alignment: .center, frame: WidgetFrame(maxWidth: "infinity")),
+                            vstackNode([gaugeNode(label: "BAT", valueTemplate: "{{battery}}", style: .circularCapacity, color: "#34D399", frame: WidgetFrame(width: 48, height: 48)), textNode("BAT", size: 9, weight: .bold, color: "#A1A1AA")], spacing: 3, alignment: .center, frame: WidgetFrame(maxWidth: "infinity")),
+                            vstackNode([gaugeNode(label: "SSD", valueTemplate: "{{storage}}", style: .circularCapacity, color: "#FBBF24", frame: WidgetFrame(width: 48, height: 48)), textNode("DISK", size: 9, weight: .bold, color: "#A1A1AA")], spacing: 3, alignment: .center, frame: WidgetFrame(maxWidth: "infinity"))
+                        ],
+                        columns: 4,
+                        spacing: 8,
+                        alignment: .center
+                    ),
+                    sparklineNode(valuesKey: "loadTrend", color: "#22D3EE", height: 34)
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 13
+            )
+        ]
+    )
+
+    /// 43. macOS / iPadOS Control Center (ExtraLarge + Large)
+    public static let macStudioControlCenter = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111143")!,
+        name: "Studio Control Center",
+        family: .extraLarge,
+        refreshMinutes: 15,
+        accentHex: "#38BDF8",
+        background: .gradient("#09090B", "#0F172A", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "cluster": "studio-mac-01",
+              "cpu": 0.28,
+              "ram": 0.56,
+              "disk": 0.44,
+              "hours": ["08", "10", "12", "14", "16", "18", "20"],
+              "netMbps": [120, 240, 195, 310, 280, 340, 265]
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("server.rack", size: 16, color: "#38BDF8"),
+                        textNode("{{cluster}}", size: 16, weight: .bold, color: "#F8FAFC", design: .monospaced),
+                        WidgetNode(type: .spacer),
+                        badgeNode("Online", systemName: "checkmark.circle.fill", color: "#052E16", background: "#34D399", size: 11, padding: 5, cornerRadius: 7),
+                        buttonNode(symbol: "arrow.clockwise", label: "Sync", action: WidgetNodeAction(type: .refresh), color: "#E0F2FE", background: "#0369A1", padding: 6, cornerRadius: 8, size: 11)
+                    ],
+                    spacing: 8
+                ),
+                hstackNode(
+                    [
+                        vstackNode(
+                            [
+                                textNode("RESOURCES", size: 10, weight: .black, color: "#94A3B8"),
+                                gaugeNode(label: "CPU Load", valueTemplate: "{{cpu}}", style: .linear, color: "#38BDF8", frame: WidgetFrame(maxWidth: "infinity")),
+                                gaugeNode(label: "Memory", valueTemplate: "{{ram}}", style: .linear, color: "#A78BFA", frame: WidgetFrame(maxWidth: "infinity")),
+                                gaugeNode(label: "NVMe Disk", valueTemplate: "{{disk}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity")),
+                                WidgetNode(type: .spacer)
+                            ],
+                            spacing: 12,
+                            alignment: .leading,
+                            padding: 14,
+                            background: "#FFFFFF08",
+                            cornerRadius: 14,
+                            frame: WidgetFrame(width: 210)
+                        ),
+                        vstackNode(
+                            [
+                                textNode("NETWORK THROUGHPUT (MBPS)", size: 10, weight: .black, color: "#94A3B8"),
+                                chartNode(valuesKey: "netMbps", chartType: .area, labelsKey: "hours", showAxes: true, color: "#38BDF8", height: 220, frameMaxWidth: "infinity")
+                            ],
+                            spacing: 10,
+                            alignment: .leading,
+                            padding: 14,
+                            background: "#FFFFFF08",
+                            cornerRadius: 14,
+                            frame: WidgetFrame(maxWidth: "infinity")
+                        ),
+                        vstackNode(
+                            [
+                                textNode("ACTIONS", size: 10, weight: .black, color: "#94A3B8"),
+                                buttonTile(symbol: "hammer.fill", title: "Build", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/build", method: "POST"), symbolColor: "#FDE68A", background: "#78350F", height: 76),
+                                buttonTile(symbol: "paperplane.fill", title: "Deploy", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/deploy", method: "POST"), symbolColor: "#6EE7B7", background: "#064E3B", height: 76)
+                            ],
+                            spacing: 10,
+                            alignment: .leading,
+                            frame: WidgetFrame(width: 130)
+                        )
+                    ],
+                    spacing: 14,
+                    alignment: .top
+                )
+            ],
+            spacing: 14,
+            alignment: .leading,
+            padding: 18
+        ),
+        familyLayouts: [
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("server.rack", size: 15, color: "#38BDF8"),
+                            textNode("{{cluster}}", size: 15, weight: .bold, color: "#F8FAFC", design: .monospaced),
+                            WidgetNode(type: .spacer),
+                            badgeNode("Online", color: "#052E16", background: "#34D399", size: 10, padding: 4, cornerRadius: 6)
+                        ],
+                        spacing: 6
+                    ),
+                    chartNode(valuesKey: "netMbps", chartType: .line, labelsKey: "hours", showAxes: true, color: "#38BDF8", height: 140, frameMaxWidth: "infinity"),
+                    gaugeNode(label: "CPU", valueTemplate: "{{cpu}}", style: .linear, color: "#38BDF8", frame: WidgetFrame(maxWidth: "infinity")),
+                    gaugeNode(label: "Memory", valueTemplate: "{{ram}}", style: .linear, color: "#A78BFA", frame: WidgetFrame(maxWidth: "infinity")),
+                    gaugeNode(label: "Disk", valueTemplate: "{{disk}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity"))
+                ],
+                spacing: 10,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
+    )
+
+    /// 44. Sunrise, Sunset & Golden Hour (Small + Medium)
+    public static let sunlightGoldenHour = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111144")!,
+        name: "Sunlight & Golden Hour",
+        family: .small,
+        refreshMinutes: 30,
+        accentHex: "#F59E0B",
+        background: .gradient("#431407", "#1E1B4B", direction: .topToBottom),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "sunrise": "07:22",
+              "sunset": "16:58",
+              "goldenHour": "16:14",
+              "daylightLeft": "2h 18m",
+              "solarProgress": 0.74
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("sun.horizon.fill", size: 14, color: "#FBBF24"),
+                        textNode("SUNLIGHT", size: 10, weight: .black, color: "#FDE68A"),
+                        WidgetNode(type: .spacer)
+                    ],
+                    spacing: 5
+                ),
+                WidgetNode(type: .spacer),
+                textNode("{{sunset}}", size: 32, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                textNode("Golden hr {{goldenHour}}", size: 11, weight: .semibold, color: "#FDBA74", lineLimit: 1),
+                gaugeNode(label: "Daylight", valueTemplate: "{{solarProgress}}", style: .linear, color: "#F59E0B", frame: WidgetFrame(maxWidth: "infinity"))
+            ],
+            spacing: 5,
+            alignment: .leading,
+            padding: 13
+        ),
+        familyLayouts: [
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("sun.horizon.fill", size: 16, color: "#FBBF24"),
+                            textNode("SOLAR & GOLDEN HOUR", size: 11, weight: .black, color: "#FDE68A"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{daylightLeft}} left", systemName: "sun.max.fill", color: "#451A03", background: "#FBBF24", size: 10, padding: 4, cornerRadius: 6)
+                        ],
+                        spacing: 6
+                    ),
+                    gridNode(
+                        [
+                            metricColumn(label: "SUNRISE", value: "{{sunrise}}", color: "#FDE68A"),
+                            metricColumn(label: "GOLDEN HOUR", value: "{{goldenHour}}", color: "#FDBA74"),
+                            metricColumn(label: "SUNSET", value: "{{sunset}}", color: "#FB923C")
+                        ],
+                        columns: 3,
+                        spacing: 8,
+                        alignment: .leading,
+                        padding: 10,
+                        background: "#FFFFFF10",
+                        cornerRadius: 12
+                    ),
+                    gaugeNode(label: "Solar Arc", valueTemplate: "{{solarProgress}}", style: .linear, color: "#F59E0B", frame: WidgetFrame(maxWidth: "infinity"))
+                ],
+                spacing: 10,
+                alignment: .leading,
+                padding: 14
+            )
+        ]
+    )
+
+    /// 45. Moon Phase & Illumination (Small + Medium)
+    public static let moonPhaseAstronomy = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111145")!,
+        name: "Moon Phase & Illumination",
+        family: .small,
+        refreshMinutes: 60,
+        accentHex: "#C4B5FD",
+        background: .gradient("#020617", "#1E1B4B", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "phase": "Waxing Gibbous",
+              "illumination": 0.84,
+              "moonrise": "15:40",
+              "moonset": "05:12",
+              "nextFull": "4d"
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("moon.stars.fill", size: 13, color: "#DDD6FE"),
+                        textNode("LUNAR", size: 10, weight: .black, color: "#C4B5FD"),
+                        WidgetNode(type: .spacer),
+                        textNode("Full {{nextFull}}", size: 10, weight: .semibold, color: "#94A3B8")
+                    ],
+                    spacing: 5
+                ),
+                WidgetNode(type: .spacer),
+                hstackNode(
+                    [
+                        gaugeNode(label: "Lit", valueTemplate: "{{illumination}}", style: .circularCapacity, color: "#C4B5FD", frame: WidgetFrame(width: 48, height: 48)),
+                        WidgetNode(type: .spacer)
+                    ],
+                    spacing: 6
+                ),
+                textNode("{{phase}}", size: 13, weight: .bold, color: "#F8FAFC", lineLimit: 1),
+                textNode("Rise {{moonrise}} · Set {{moonset}}", size: 10, weight: .medium, color: "#A5B4FC", lineLimit: 1, monospacedDigit: true)
+            ],
+            spacing: 5,
+            alignment: .leading,
+            padding: 13
+        ),
+        familyLayouts: [
+            .medium: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("moon.stars.fill", size: 15, color: "#DDD6FE"),
+                                    textNode("MOON PHASE", size: 11, weight: .black, color: "#C4B5FD")
+                                ],
+                                spacing: 6
+                            ),
+                            WidgetNode(type: .spacer),
+                            textNode("{{phase}}", size: 22, weight: .black, color: "#FFFFFF", lineLimit: 1),
+                            hstackNode(
+                                [
+                                    metricColumn(label: "MOONRISE", value: "{{moonrise}}", color: "#A5B4FC"),
+                                    metricColumn(label: "MOONSET", value: "{{moonset}}", color: "#A5B4FC"),
+                                    metricColumn(label: "FULL MOON", value: "{{nextFull}}", color: "#DDD6FE")
+                                ],
+                                spacing: 14
+                            )
+                        ],
+                        spacing: 8,
+                        alignment: .leading
+                    ),
+                    WidgetNode(type: .spacer),
+                    gaugeNode(label: "Illumination", valueTemplate: "{{illumination}}", style: .circularCapacity, color: "#C4B5FD", frame: WidgetFrame(width: 72, height: 72))
+                ],
+                spacing: 12,
+                alignment: .center,
+                padding: 15
+            )
+        ]
+    )
+
+    /// 46. Savings Goal & Runway (Small + Medium)
+    public static let savingsGoalTracker = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111146")!,
+        name: "Savings Goal & Runway",
+        family: .small,
+        refreshMinutes: 60,
+        accentHex: "#10B981",
+        background: .gradient("#064E3B", "#0F172A", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "goalName": "Emergency Fund",
+              "saved": "$18,400",
+              "target": "$25,000",
+              "progress": 0.74,
+              "months": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+              "balances": [11200, 12800, 14100, 15500, 17000, 18400]
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("banknote.fill", size: 12, color: "#6EE7B7"),
+                        textNode("{{goalName}}", size: 11, weight: .bold, color: "#ECFDF5", lineLimit: 1),
+                        WidgetNode(type: .spacer)
+                    ],
+                    spacing: 5
+                ),
+                WidgetNode(type: .spacer),
+                textNode("{{saved}}", size: 26, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                textNode("of {{target}}", size: 11, weight: .semibold, color: "#A7F3D0", lineLimit: 1),
+                gaugeNode(label: "Goal", valueTemplate: "{{progress}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity"))
+            ],
+            spacing: 5,
+            alignment: .leading,
+            padding: 13
+        ),
+        familyLayouts: [
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("banknote.fill", size: 14, color: "#6EE7B7"),
+                            textNode("{{goalName}}", size: 14, weight: .bold, color: "#ECFDF5", lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            textNode("{{saved}} / {{target}}", size: 13, weight: .bold, color: "#34D399", lineLimit: 1, monospacedDigit: true)
+                        ],
+                        spacing: 6
+                    ),
+                    chartNode(valuesKey: "balances", chartType: .area, labelsKey: "months", showAxes: true, color: "#34D399", height: 74, frameMaxWidth: "infinity"),
+                    gaugeNode(label: "Progress", valueTemplate: "{{progress}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity"))
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 13
+            )
+        ]
+    )
+
+    /// 47. Daily Affirmation Gradient (Small + Medium)
+    public static let dailyAffirmationGradient = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111147")!,
+        name: "Daily Affirmation",
+        family: .small,
+        refreshMinutes: 60,
+        accentHex: "#F472B6",
+        background: .gradient("#4C1D95", "#831843", direction: .topLeadingToBottomTrailing),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "affirmation": "Focus on what matters today.",
+              "theme": "Clarity",
+              "entries": [
+                {
+                  "date": "2026-12-28T08:00:00Z",
+                  "affirmation": "Focus on what matters today.",
+                  "theme": "Clarity"
+                },
+                {
+                  "date": "2026-12-29T08:00:00Z",
+                  "affirmation": "Small steps compound into mastery.",
+                  "theme": "Momentum"
+                }
+              ]
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                hstackNode(
+                    [
+                        symbolNode("sparkles", size: 12, color: "#F9A8D4"),
+                        badgeNode("{{theme}}", color: "#FDF2F8", background: "#FFFFFF20", size: 9, padding: 4, cornerRadius: 6),
+                        WidgetNode(type: .spacer)
+                    ],
+                    spacing: 5
+                ),
+                WidgetNode(type: .spacer),
+                textNode("{{affirmation}}", size: 17, weight: .semibold, color: "#FFFFFF", design: .serif, lineLimit: 4),
+                WidgetNode(type: .spacer),
+                textNode("{{date.weekdayShort}} · {{date.short}}", size: 10, weight: .medium, color: "#FBCFE8", lineLimit: 1)
+            ],
+            spacing: 6,
+            alignment: .leading,
+            padding: 14
+        ),
+        familyLayouts: [
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("sparkles", size: 14, color: "#F9A8D4"),
+                            textNode("DAILY AFFIRMATION", size: 10, weight: .black, color: "#FBCFE8"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{theme}}", color: "#FDF2F8", background: "#FFFFFF20", size: 10, padding: 4, cornerRadius: 6)
+                        ],
+                        spacing: 6
+                    ),
+                    WidgetNode(type: .spacer),
+                    textNode("{{affirmation}}", size: 24, weight: .semibold, color: "#FFFFFF", design: .serif, lineLimit: 3),
+                    WidgetNode(type: .spacer),
+                    textNode("{{date.weekday}}, {{date.short}}", size: 11, weight: .medium, color: "#FBCFE8", lineLimit: 1)
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 16
+            )
+        ],
+        entriesPath: "entries"
+    )
+
+    /// 48. Polaroid Photo Frame (Small + Medium + Large)
+    public static let polaroidPhotoMemory = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111148")!,
+        name: "Polaroid Photo Frame",
+        family: .small,
+        refreshMinutes: 60,
+        accentHex: "#B45309",
+        background: .solid("#FAF9F6"),
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "photoURL": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80",
+              "caption": "Yosemite Valley",
+              "taken": "Autumn 2026"
+            }
+            """
+        ),
+        root: vstackNode(
+            [
+                imageNode(url: "{{photoURL}}", systemName: "photo.fill", label: "Polaroid photo", contentMode: .fill, height: 112, maxWidth: "infinity", cornerRadius: 6),
+                hstackNode(
+                    [
+                        textNode("{{caption}}", size: 12, weight: .bold, color: "#1C1917", design: .serif, lineLimit: 1),
+                        WidgetNode(type: .spacer),
+                        textNode("{{taken}}", size: 9, weight: .medium, color: "#78716C", lineLimit: 1)
+                    ],
+                    spacing: 4
+                )
+            ],
+            spacing: 8,
+            alignment: .leading,
+            padding: 10
+        ),
+        familyLayouts: [
+            .medium: vstackNode(
+                [
+                    imageNode(url: "{{photoURL}}", systemName: "photo.fill", label: "Polaroid photo", contentMode: .fill, height: 118, maxWidth: "infinity", cornerRadius: 8),
+                    hstackNode(
+                        [
+                            textNode("{{caption}}", size: 14, weight: .bold, color: "#1C1917", design: .serif, lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            textNode("{{taken}}", size: 11, weight: .medium, color: "#78716C", lineLimit: 1)
+                        ],
+                        spacing: 6
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 10
+            ),
+            .large: vstackNode(
+                [
+                    imageNode(url: "{{photoURL}}", systemName: "photo.fill", label: "Polaroid photo", contentMode: .fill, height: 292, maxWidth: "infinity", cornerRadius: 10),
+                    hstackNode(
+                        [
+                            textNode("{{caption}}", size: 18, weight: .bold, color: "#1C1917", design: .serif, lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            textNode("{{taken}}", size: 12, weight: .medium, color: "#78716C", lineLimit: 1)
+                        ],
+                        spacing: 8
+                    )
+                ],
+                spacing: 10,
+                alignment: .leading,
+                padding: 14
+            )
+        ]
+    )
+
+    /// 49. Lock Screen Weather & UV (Accessory Circular + Rectangular + Inline)
+    public static let lockScreenWeatherTemp = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111149")!,
+        name: "Lock Screen Weather & UV",
+        family: .accessoryCircular,
+        refreshMinutes: 30,
+        accentHex: "#38BDF8",
+        background: .system,
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "temp": "64°",
+              "condition": "Partly Cloudy",
+              "high": "68°",
+              "low": "54°",
+              "uvProgress": 0.6
+            }
+            """
+        ),
+        root: gaugeNode(
+            label: "{{temp}}",
+            valueTemplate: "{{uvProgress}}",
+            minValue: 0,
+            maxValue: 1,
+            style: .circular,
+            color: "#38BDF8",
+            frame: WidgetFrame(maxWidth: "infinity", maxHeight: "infinity"),
+            accentable: true
+        ),
+        familyLayouts: [
+            .accessoryRectangular: hstackNode(
+                [
+                    gaugeNode(
+                        label: "UV",
+                        valueTemplate: "{{uvProgress}}",
+                        minValue: 0,
+                        maxValue: 1,
+                        style: .circular,
+                        color: "#38BDF8",
+                        frame: WidgetFrame(width: 44, height: 44),
+                        accentable: true
+                    ),
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("cloud.sun.fill", size: 12, accentable: true),
+                                    textNode("{{temp}} · {{condition}}", size: 12, weight: .bold, lineLimit: 1, accentable: true)
+                                ],
+                                spacing: 4
+                            ),
+                            textNode("H {{high}} · L {{low}}", size: 11, weight: .medium, lineLimit: 1, monospacedDigit: true, accentable: true)
+                        ],
+                        spacing: 2,
+                        alignment: .leading
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                accentable: true
+            ),
+            .accessoryInline: hstackNode(
+                [
+                    symbolNode("cloud.sun.fill", size: 11, accentable: true),
+                    textNode("{{temp}} {{condition}}", size: 12, weight: .semibold, lineLimit: 1, accentable: true)
+                ],
+                spacing: 4
+            )
+        ]
+    )
+
+    /// 50. Lock Screen Streak Ring (Accessory Circular + Rectangular + Inline)
+    public static let lockScreenStreakRing = WidgetDocument(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111150")!,
+        name: "Lock Screen Streak Ring",
+        family: .accessoryCircular,
+        refreshMinutes: 30,
+        accentHex: "#FB923C",
+        background: .system,
+        dataSource: WidgetDataSource(
+            sampleJSON: """
+            {
+              "goal": 30,
+              "habit": "Reading"
+            }
+            """
+        ),
+        root: gaugeNode(
+            label: "Streak",
+            valueTemplate: "{{state.read_streak | 12}}",
+            minValue: 0,
+            maxValue: 30,
+            style: .circularCapacity,
+            color: "#FB923C",
+            frame: WidgetFrame(maxWidth: "infinity", maxHeight: "infinity"),
+            accentable: true
+        ),
+        familyLayouts: [
+            .accessoryRectangular: hstackNode(
+                [
+                    gaugeNode(
+                        label: "Days",
+                        valueTemplate: "{{state.read_streak | 12}}",
+                        minValue: 0,
+                        maxValue: 30,
+                        style: .circularCapacity,
+                        color: "#FB923C",
+                        frame: WidgetFrame(width: 44, height: 44),
+                        accentable: true
+                    ),
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("flame.fill", size: 11, accentable: true),
+                                    textNode("{{habit}}", size: 12, weight: .bold, lineLimit: 1, accentable: true)
+                                ],
+                                spacing: 4
+                            ),
+                            textNode("{{state.read_streak | 12}} / {{goal}} days", size: 11, weight: .medium, lineLimit: 1, monospacedDigit: true, accentable: true)
+                        ],
+                        spacing: 2,
+                        alignment: .leading
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                accentable: true
+            ),
+            .accessoryInline: hstackNode(
+                [
+                    symbolNode("flame.fill", size: 11, accentable: true),
+                    textNode("{{state.read_streak | 12}}d {{habit}}", size: 12, weight: .semibold, lineLimit: 1, monospacedDigit: true, accentable: true)
+                ],
+                spacing: 4
+            )
+        ]
+    )
+
     // MARK: - Shared Helpers
+
+    private static func agendaRow(time: String, title: String, color: String) -> WidgetNode {
+        hstackNode(
+            [
+                shapeNode(kind: .capsule, color: color, width: 3, height: 18, cornerRadius: 2),
+                textNode(time, size: 11, weight: .bold, color: "#94A3B8", lineLimit: 1, monospacedDigit: true),
+                textNode(title, size: 12, weight: .semibold, color: "#F8FAFC", lineLimit: 1),
+                WidgetNode(type: .spacer)
+            ],
+            spacing: 7
+        )
+    }
+
+    private static func countdownMilestoneRow(
+        title: String,
+        days: String,
+        subtitle: String,
+        progressTemplate: String,
+        color: String
+    ) -> WidgetNode {
+        vstackNode(
+            [
+                hstackNode(
+                    [
+                        vstackNode(
+                            [
+                                textNode(title, size: 14, weight: .bold, color: "#F8FAFC", lineLimit: 1),
+                                textNode(subtitle, size: 11, weight: .medium, color: "#94A3B8", lineLimit: 1)
+                            ],
+                            spacing: 1,
+                            alignment: .leading
+                        ),
+                        WidgetNode(type: .spacer),
+                        textNode("\(days)d", size: 24, weight: .black, color: color, design: .rounded, lineLimit: 1, monospacedDigit: true)
+                    ],
+                    spacing: 8
+                ),
+                gaugeNode(label: "Progress", valueTemplate: progressTemplate, style: .linear, color: color, frame: WidgetFrame(maxWidth: "infinity"))
+            ],
+            spacing: 6,
+            alignment: .leading,
+            padding: 12,
+            background: "#FFFFFF0A",
+            cornerRadius: 12
+        )
+    }
 
     private static func noteLine(_ value: String, checked: Bool) -> WidgetNode {
         hstackNode(
@@ -3190,15 +4735,15 @@ public enum FichaPresets {
         )
     }
 
-    private static func actionTile(symbol: String, title: String, color: String, url: String) -> WidgetNode {
+    private static func actionTile(symbol: String, title: String, color: String, url: String, compact: Bool = false) -> WidgetNode {
         vstackNode(
             [
-                symbolNode(symbol, size: 18, weight: .semibold, color: color),
-                textNode(title, size: 12, weight: .semibold, color: "#F8FAFC")
+                symbolNode(symbol, size: compact ? 15 : 18, weight: .semibold, color: color),
+                textNode(title, size: compact ? 11 : 12, weight: .semibold, color: "#F8FAFC", lineLimit: 1)
             ],
-            spacing: 5,
+            spacing: compact ? 3 : 5,
             alignment: .center,
-            padding: 10,
+            padding: compact ? 7 : 10,
             background: "#1E293B",
             cornerRadius: 12,
             frame: WidgetFrame(maxWidth: "infinity"),
@@ -3247,16 +4792,16 @@ public enum FichaPresets {
                             ],
                             spacing: 4
                         ),
-                        textNode(countTemplate, size: 24, weight: .bold, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
-                        textNode(title, size: 11, weight: .semibold, color: symbolColor)
+                        textNode(countTemplate, size: 18, weight: .bold, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                        textNode(title, size: 11, weight: .semibold, color: symbolColor, lineLimit: 1)
                     ],
-                    spacing: 2,
+                    spacing: 1,
                     alignment: .leading
                 )
             ],
             action: WidgetNodeAction(type: .incrementState, stateKey: stateKey, delta: 1),
             modifiers: makeModifiers(
-                padding: 9,
+                padding: 7,
                 background: background,
                 cornerRadius: 12,
                 frame: WidgetFrame(maxWidth: "infinity")
@@ -3277,7 +4822,7 @@ public enum FichaPresets {
             action: WidgetNodeAction(type: .setState, stateKey: "mood", value: label),
             color: color,
             background: background,
-            padding: 8,
+            padding: size <= 10 ? 6 : 8,
             cornerRadius: 10,
             size: size
         )
@@ -3329,25 +4874,32 @@ public enum FichaPresets {
     }
 
     private static func contactCard(name: String, phone: String, email: String, symbol: String, color: String) -> WidgetNode {
-        vstackNode(
+        hstackNode(
             [
                 symbolNode(symbol, size: 18, weight: .semibold, color: color),
-                textNode(name, size: 12, weight: .bold, color: "#F8FAFC", lineLimit: 1),
-                hstackNode(
+                vstackNode(
                     [
-                        linkSymbolNode("phone.fill", url: "tel://\(phone)", color: "#34D399"),
-                        linkSymbolNode("message.fill", url: "sms://\(phone)", color: "#38BDF8"),
-                        linkSymbolNode("video.fill", url: "facetime://\(email)", color: "#A78BFA"),
-                        linkSymbolNode("envelope.fill", url: "mailto:\(email)", color: "#FBBF24")
+                        textNode(name, size: 12, weight: .bold, color: "#F8FAFC", lineLimit: 1),
+                        hstackNode(
+                            [
+                                linkSymbolNode("phone.fill", url: "tel://\(phone)", color: "#34D399"),
+                                linkSymbolNode("message.fill", url: "sms://\(phone)", color: "#38BDF8"),
+                                linkSymbolNode("video.fill", url: "facetime://\(email)", color: "#A78BFA"),
+                                linkSymbolNode("envelope.fill", url: "mailto:\(email)", color: "#FBBF24")
+                            ],
+                            spacing: 8
+                        )
                     ],
-                    spacing: 7
-                )
+                    spacing: 4,
+                    alignment: .leading
+                ),
+                WidgetNode(type: .spacer)
             ],
-            spacing: 4,
+            spacing: 8,
             alignment: .center,
-            padding: 10,
+            padding: 8,
             background: "#1E293B",
-            cornerRadius: 14,
+            cornerRadius: 12,
             frame: WidgetFrame(maxWidth: "infinity")
         )
     }
@@ -3377,17 +4929,17 @@ public enum FichaPresets {
             [
                 hstackNode(
                     [
-                        textNode(asset, size: 12, weight: .bold, color: "#F8FAFC"),
+                        textNode(asset, size: 11, weight: .bold, color: "#F8FAFC", lineLimit: 1),
                         WidgetNode(type: .spacer),
-                        textNode(change, size: 10, weight: .bold, color: color, monospacedDigit: true)
+                        textNode(change, size: 10, weight: .bold, color: color, lineLimit: 1, monospacedDigit: true)
                     ],
                     spacing: 4
                 ),
-                textNode(price, size: 20, weight: .bold, color: "#F8FAFC", design: .rounded, monospacedDigit: true)
+                textNode(price, size: 16, weight: .bold, color: "#F8FAFC", design: .rounded, lineLimit: 1, monospacedDigit: true)
             ],
-            spacing: 4,
+            spacing: 2,
             alignment: .leading,
-            padding: 10,
+            padding: 8,
             background: "#1E293B",
             cornerRadius: 12,
             frame: WidgetFrame(maxWidth: "infinity")
@@ -3738,6 +5290,7 @@ public enum FichaPresets {
                 cornerRadius: cornerRadius,
                 font: .size(size),
                 weight: .semibold,
+                lineLimit: 1,
                 accentable: accentable
             )
         )
