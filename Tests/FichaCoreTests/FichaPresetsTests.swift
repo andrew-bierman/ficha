@@ -2,7 +2,7 @@ import XCTest
 @testable import FichaCore
 
 final class FichaPresetsTests: XCTestCase {
-    private let expectedPresetCount = 33
+    private let expectedPresetCount = 50
 
     func testAllPresetsValidateAndRoundTripJSON() throws {
         XCTAssertEqual(FichaPresets.all.count, expectedPresetCount)
@@ -68,15 +68,15 @@ final class FichaPresetsTests: XCTestCase {
     func testEveryCategoryIsPopulatedWithExpectedDistribution() {
         XCTAssertEqual(PresetCategory.allCases.count, 9)
         let expected: [PresetCategory: Int] = [
-            .clocksTime: 4,
-            .countdownsProgress: 4,
-            .interactiveHabits: 5,
-            .quickLaunchers: 4,
-            .developerDashboards: 5,
-            .weatherEnvironment: 3,
-            .financeMarkets: 3,
-            .quotesNotesPhotos: 3,
-            .lockScreenStandBy: 2
+            .clocksTime: 6,
+            .countdownsProgress: 6,
+            .interactiveHabits: 8,
+            .quickLaunchers: 5,
+            .developerDashboards: 7,
+            .weatherEnvironment: 5,
+            .financeMarkets: 4,
+            .quotesNotesPhotos: 5,
+            .lockScreenStandBy: 4
         ]
 
         for category in PresetCategory.allCases {
@@ -295,6 +295,116 @@ final class FichaPresetsTests: XCTestCase {
 
         XCTAssertEqual(FichaPresets.editorialQuoteCard.entriesPath, "entries")
         XCTAssertTrue(FichaPresets.entries(for: .quotesNotesPhotos).allSatisfy { $0.document.familyLayouts?[.medium] != nil })
+    }
+
+    func testEveryCatalogLayoutFitsTargetFamilySizingBounds() {
+        for entry in FichaPresets.catalog {
+            let doc = entry.document
+            var targets: [(WidgetFamilyKind, WidgetNode)] = [(doc.family, doc.root)]
+            for (family, layout) in doc.familyLayouts ?? [:] {
+                targets.append((family, layout))
+            }
+
+            for (family, root) in targets {
+                let bounds = family.previewSize
+                let rootPadding = root.modifiers?.padding ?? 0
+
+                if family.isAccessory {
+                    XCTAssertLessThanOrEqual(
+                        rootPadding,
+                        4,
+                        "\(doc.name) [\(family.rawValue)] should not apply large root padding (\(rootPadding)) in Lock Screen family"
+                    )
+                } else {
+                    let hasInnerPadding = root.type == .zstack && (root.children ?? []).contains { ($0.modifiers?.padding ?? 0) >= 8 }
+                    XCTAssertTrue(
+                        rootPadding >= 8 || hasInnerPadding,
+                        "\(doc.name) [\(family.rawValue)] should provide >= 8pt edge padding (got \(rootPadding))"
+                    )
+                }
+
+                let maxFontAllowed: Double = switch family {
+                case .accessoryInline: 16
+                case .accessoryCircular: 24
+                case .accessoryRectangular: 26
+                case .small: 64
+                case .medium: 56
+                case .large: 72
+                case .extraLarge: 128
+                }
+
+                func inspectSizing(_ node: WidgetNode, parentPadding: Double) {
+                    if let frame = node.modifiers?.frame {
+                        let nodePad = node.modifiers?.padding ?? 0
+                        if let width = frame.width {
+                            XCTAssertLessThanOrEqual(
+                                width + parentPadding * 2,
+                                bounds.width + 0.5,
+                                "\(doc.name) [\(family.rawValue)] node width \(width) + padding \(parentPadding * 2) exceeds \(bounds.width)"
+                            )
+                        }
+                        if let height = frame.height {
+                            XCTAssertLessThanOrEqual(
+                                height + parentPadding * 2,
+                                bounds.height + 0.5,
+                                "\(doc.name) [\(family.rawValue)] node height \(height) + padding \(parentPadding * 2) exceeds \(bounds.height)"
+                            )
+                        }
+                        _ = nodePad
+                    }
+
+                    if case .size(let fontSize)? = node.modifiers?.font {
+                        XCTAssertLessThanOrEqual(
+                            fontSize,
+                            maxFontAllowed,
+                            "\(doc.name) [\(family.rawValue)] font size \(fontSize) exceeds \(maxFontAllowed)"
+                        )
+                    }
+
+                    if family == .small, node.type == .grid, let cols = node.columns {
+                        XCTAssertLessThanOrEqual(
+                            cols,
+                            2,
+                            "\(doc.name) [small] grid has \(cols) columns which is too cramped for 170pt width"
+                        )
+                    }
+
+                    let childPad = parentPadding + (node.modifiers?.padding ?? 0)
+                    for child in node.children ?? [] {
+                        inspectSizing(child, parentPadding: childPad)
+                    }
+                }
+
+                inspectSizing(root, parentPadding: 0)
+            }
+        }
+    }
+
+    func testCatalogCoversAllWidgetFamiliesAndSchemaPrimitives() {
+        var families = Set<WidgetFamilyKind>()
+        var nodeTypes = Set<WidgetNodeType>()
+        var chartTypes = Set<WidgetChartType>()
+        var shapeKinds = Set<WidgetShapeKind>()
+        var actionKinds = Set<WidgetActionKind>()
+
+        for preset in FichaPresets.all {
+            families.insert(preset.family)
+            for family in (preset.familyLayouts ?? [:]).keys {
+                families.insert(family)
+            }
+            for node in allNodes(in: preset) {
+                nodeTypes.insert(node.type)
+                if let chartType = node.chartType { chartTypes.insert(chartType) }
+                if let shapeKind = node.shapeKind { shapeKinds.insert(shapeKind) }
+                if let actionKind = node.action?.type { actionKinds.insert(actionKind) }
+            }
+        }
+
+        XCTAssertEqual(families, Set(WidgetFamilyKind.allCases), "Catalog should cover every WidgetFamilyKind including extraLarge and accessory families")
+        XCTAssertEqual(nodeTypes, Set(WidgetNodeType.allCases), "Catalog should exercise every WidgetNodeType")
+        XCTAssertEqual(chartTypes, Set(WidgetChartType.allCases), "Catalog should exercise every WidgetChartType")
+        XCTAssertEqual(shapeKinds, Set(WidgetShapeKind.allCases), "Catalog should exercise every WidgetShapeKind")
+        XCTAssertEqual(actionKinds, Set(WidgetActionKind.allCases), "Catalog should exercise every WidgetActionKind")
     }
 
     private func allNodes(in preset: WidgetDocument) -> [WidgetNode] {
