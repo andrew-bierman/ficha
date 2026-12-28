@@ -43,8 +43,10 @@ struct BuilderJSONEditor: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
 
-                    Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                    Button {
                         copyJSON()
+                    } label: {
+                        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)

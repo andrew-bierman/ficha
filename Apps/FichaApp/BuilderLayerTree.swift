@@ -16,7 +16,7 @@ struct BuilderLayerRow: Identifiable {
     var isRoot: Bool { path.isEmpty }
 }
 
-private extension WidgetNodeType {
+extension WidgetNodeType {
     var layerDisplayName: String {
         switch self {
         case .vstack: "VStack"
