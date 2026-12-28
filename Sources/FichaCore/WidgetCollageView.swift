@@ -13,26 +13,26 @@ public struct FichaHeroCollageItem: Identifiable, Sendable {
     }
 }
 
-/// Curated 11-widget showcase spanning clocks, charts, interactive checklists, progress rings,
-/// finance, weather, developer dashboards, and Lock Screen accessory families.
+/// Curated 11-widget showcase spanning clocks, sparklines, interactive habit tallies, launchers,
+/// finance, developer dashboards, editorial typography, and Lock Screen accessory families.
 public enum FichaHeroCollageCatalog {
     public static let rowOne: [FichaHeroCollageItem] = [
         FichaHeroCollageItem(id: "split-flap", document: FichaPresets.retroSplitFlapClock, family: .medium),
-        FichaHeroCollageItem(id: "hourly-temp", document: FichaPresets.hourlyTemperatureCurve, family: .medium),
+        FichaHeroCollageItem(id: "sparkline-monitor", document: FichaPresets.sparklineMonitor, family: .medium),
         FichaHeroCollageItem(id: "github-pulse", document: FichaPresets.githubRepoPulse, family: .medium)
     ]
 
     public static let rowTwo: [FichaHeroCollageItem] = [
-        FichaHeroCollageItem(id: "checklist", document: FichaPresets.interactiveDailyChecklist, family: .medium),
-        FichaHeroCollageItem(id: "year-progress", document: FichaPresets.yearQuarterMonthProgress, family: .medium),
+        FichaHeroCollageItem(id: "habit-tally", document: FichaPresets.habitTallyGrid, family: .medium),
+        FichaHeroCollageItem(id: "world-clock", document: FichaPresets.worldClockTrio, family: .medium),
         FichaHeroCollageItem(id: "watchlist", document: FichaPresets.fourAssetWatchlistGrid, family: .medium)
     ]
 
     public static let smallRow: [FichaHeroCollageItem] = [
         FichaHeroCollageItem(id: "serif-date", document: FichaPresets.editorialSerifDate, family: .small),
-        FichaHeroCollageItem(id: "aqi-uv", document: FichaPresets.aqiUVMonitor, family: .small),
+        FichaHeroCollageItem(id: "shortcut-dock", document: FichaPresets.appShortcutDock, family: .small),
         FichaHeroCollageItem(id: "ticker", document: FichaPresets.marketTickerSparkline, family: .small),
-        FichaHeroCollageItem(id: "mood", document: FichaPresets.moodEnergyCheckIn, family: .small)
+        FichaHeroCollageItem(id: "sticky-note", document: FichaPresets.pinnedStickyNote, family: .small)
     ]
 
     public static let lockScreenItems: [FichaHeroCollageItem] = [

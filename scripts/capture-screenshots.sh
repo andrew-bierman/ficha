@@ -87,13 +87,18 @@ capture_shot() {
   local appearance="$2"
   local out_file="$3"
   local max_width="$4"
-  shift 4
+  local display_flag="$5"
+  shift 5
 
   xcrun simctl ui "$udid" appearance "$appearance"
   xcrun simctl terminate "$udid" "$BUNDLE_ID" 2>/dev/null || true
   xcrun simctl launch "$udid" "$BUNDLE_ID" --ficha-screenshot-mode --ficha-appearance "$appearance" "$@" >/dev/null
   sleep 3
-  xcrun simctl io "$udid" screenshot --type=png "$out_file" >/dev/null
+  if [ -n "$display_flag" ]; then
+    xcrun simctl io "$udid" screenshot --type=png "$display_flag" "$out_file" >/dev/null
+  else
+    xcrun simctl io "$udid" screenshot --type=png "$out_file" >/dev/null
+  fi
   xcrun simctl terminate "$udid" "$BUNDLE_ID" 2>/dev/null || true
 
   if command -v sips >/dev/null 2>&1; then
@@ -110,6 +115,14 @@ cd "$REPO_ROOT"
 
 echo "=== 1. Render deterministic Hero Widget Collage via SwiftUI ImageRenderer ==="
 FICHA_RENDER_COLLAGE_DIR="$OUT_DIR" nice -n 10 swift test --filter WidgetCollageSnapshotTests
+if command -v sips >/dev/null 2>&1; then
+  for collage in "$OUT_DIR/hero-widgets-dark.png" "$OUT_DIR/hero-widgets-light.png"; do
+    width="$(sips -g pixelWidth "$collage" 2>/dev/null | awk '/pixelWidth:/ {print $2}')"
+    if [ -n "$width" ] && [ "$width" -gt 1800 ]; then
+      sips --resampleWidth 1800 "$collage" >/dev/null
+    fi
+  done
+fi
 
 echo "=== 2. Generate Xcode project & build FichaApp once ==="
 xcodegen generate
@@ -131,10 +144,10 @@ echo "=== 3. Capture iPhone Gallery & Visual Builder screenshots (Light + Dark) 
 boot_slim_sim "$IPHONE_UDID" "iPhone"
 xcrun simctl install "$IPHONE_UDID" "$APP_PATH"
 
-capture_shot "$IPHONE_UDID" dark  "$OUT_DIR/gallery-iphone-dark.png"  880 --ficha-tab gallery
-capture_shot "$IPHONE_UDID" light "$OUT_DIR/gallery-iphone-light.png" 880 --ficha-tab gallery
-capture_shot "$IPHONE_UDID" dark  "$OUT_DIR/builder-iphone-dark.png"  880 --ficha-tab builder --ficha-preset hourly-temperature-curve --ficha-select-node 0
-capture_shot "$IPHONE_UDID" light "$OUT_DIR/builder-iphone-light.png" 880 --ficha-tab builder --ficha-preset hourly-temperature-curve --ficha-select-node 0
+capture_shot "$IPHONE_UDID" dark  "$OUT_DIR/gallery-iphone-dark.png"  880 "" --ficha-tab gallery
+capture_shot "$IPHONE_UDID" light "$OUT_DIR/gallery-iphone-light.png" 880 "" --ficha-tab gallery
+capture_shot "$IPHONE_UDID" dark  "$OUT_DIR/builder-iphone-dark.png"  880 "" --ficha-tab builder --ficha-preset github-repo-pulse --ficha-select-node 0
+capture_shot "$IPHONE_UDID" light "$OUT_DIR/builder-iphone-light.png" 880 "" --ficha-tab builder --ficha-preset github-repo-pulse --ficha-select-node 0
 
 xcrun simctl shutdown "$IPHONE_UDID" 2>/dev/null || true
 
@@ -142,8 +155,9 @@ echo "=== 4. Capture iPhone Duo Split-View Studio screenshots (Light + Dark) ===
 boot_slim_sim "$DUO_UDID" "iPhone Duo"
 xcrun simctl install "$DUO_UDID" "$APP_PATH"
 
-capture_shot "$DUO_UDID" dark  "$OUT_DIR/duo-studio-dark.png"  1100 --ficha-tab widgets --ficha-preset github-repo-pulse --ficha-select-node 0
-capture_shot "$DUO_UDID" light "$OUT_DIR/duo-studio-light.png" 1100 --ficha-tab widgets --ficha-preset github-repo-pulse --ficha-select-node 0
+DUO_DISPLAY="${DUO_DISPLAY:---display=1}"
+capture_shot "$DUO_UDID" dark  "$OUT_DIR/duo-studio-dark.png"  1080 "$DUO_DISPLAY" --ficha-tab widgets --ficha-preset github-repo-pulse --ficha-select-node 0
+capture_shot "$DUO_UDID" light "$OUT_DIR/duo-studio-light.png" 1080 "$DUO_DISPLAY" --ficha-tab widgets --ficha-preset github-repo-pulse --ficha-select-node 0
 
 xcrun simctl shutdown "$DUO_UDID" 2>/dev/null || true
 

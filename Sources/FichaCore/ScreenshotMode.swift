@@ -16,11 +16,11 @@ public struct FichaScreenshotConfig: Equatable, Sendable {
         case dark
     }
 
-    /// Fixed Apple-style 09:41 reference timestamp (`2026-12-28T09:41:00Z`) for crisp, reproducible clocks & countdowns.
+    /// Fixed Apple-style 09:41 local reference timestamp (`2026-12-28 09:41`) for crisp, reproducible clocks & countdowns.
     public static let fixedReferenceDate: Date = {
         var components = DateComponents()
         components.calendar = Calendar(identifier: .gregorian)
-        components.timeZone = TimeZone(secondsFromGMT: 0)
+        components.timeZone = TimeZone.current
         components.year = 2026
         components.month = 12
         components.day = 28
