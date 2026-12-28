@@ -87,6 +87,7 @@ public struct WidgetBackground: Codable, Sendable, Hashable {
         case solid
         case gradient
         case system
+        case liquidGlass
     }
 
     public var type: Kind
@@ -122,6 +123,7 @@ public struct WidgetBackground: Codable, Sendable, Hashable {
     }
 
     public static let system = WidgetBackground(type: .system, hex: nil)
+    public static let liquidGlass = WidgetBackground(type: .liquidGlass, hex: nil)
 }
 
 /// Remote JSON data source and optional offline sample JSON for live previews.
@@ -418,10 +420,16 @@ public struct WidgetBorder: Codable, Sendable, Hashable {
     }
 }
 
+/// Surface material applied to a `WidgetNode` container.
+public enum WidgetNodeSurface: String, Codable, CaseIterable, Sendable, Hashable {
+    case liquidGlass
+}
+
 /// Native SwiftUI & WidgetKit modifiers applicable to any `WidgetNode`.
 public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
     public var padding: Double?
     public var background: String?
+    public var surface: WidgetNodeSurface?
     public var foregroundHex: String?
     public var cornerRadius: Double?
     public var frame: WidgetFrame?
@@ -437,6 +445,7 @@ public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
     public init(
         padding: Double? = nil,
         background: String? = nil,
+        surface: WidgetNodeSurface? = nil,
         foregroundHex: String? = nil,
         cornerRadius: Double? = nil,
         frame: WidgetFrame? = nil,
@@ -451,6 +460,7 @@ public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
     ) {
         self.padding = padding
         self.background = background
+        self.surface = surface
         self.foregroundHex = foregroundHex
         self.cornerRadius = cornerRadius
         self.frame = frame

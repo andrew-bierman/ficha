@@ -19,6 +19,9 @@ public struct FichaDocumentView: View {
     public let now: Date
     /// Child-index path of the node highlighted by the builder (root is `[]`); `nil` disables highlighting.
     public let selectedPath: [Int]?
+    /// Whether to render the document background inside the view's `ZStack`.
+    /// `FichaWidget` passes `false` and supplies `FichaDocumentBackgroundView` via `.containerBackground(for: .widget)`.
+    public let showsBackground: Bool
 
     public init(
         document: WidgetDocument,
@@ -26,7 +29,8 @@ public struct FichaDocumentView: View {
         data: [String: Any] = [:],
         images: [String: Data] = [:],
         now: Date = Date(),
-        selectedPath: [Int]? = nil
+        selectedPath: [Int]? = nil,
+        showsBackground: Bool = true
     ) {
         self.document = document
         self.family = family ?? document.family
@@ -34,12 +38,15 @@ public struct FichaDocumentView: View {
         self.images = images
         self.now = now
         self.selectedPath = selectedPath
+        self.showsBackground = showsBackground
     }
 
     public var body: some View {
         let rootNode = document.resolvedRoot(for: family)
         let content = ZStack {
-            backgroundView
+            if showsBackground {
+                FichaDocumentBackgroundView(document: document, family: family)
+            }
             FichaNodeRenderer(
                 node: rootNode,
                 accentHex: document.accentHex,
@@ -59,9 +66,19 @@ public struct FichaDocumentView: View {
             content
         }
     }
+}
 
-    @ViewBuilder
-    private var backgroundView: some View {
+/// Renders a `WidgetDocument`'s background for both in-app previews and WidgetKit `.containerBackground(for: .widget)`.
+public struct FichaDocumentBackgroundView: View {
+    public let document: WidgetDocument
+    public let family: WidgetFamilyKind
+
+    public init(document: WidgetDocument, family: WidgetFamilyKind) {
+        self.document = document
+        self.family = family
+    }
+
+    public var body: some View {
         if family.isAccessory {
             Color.clear
         } else {
@@ -79,6 +96,16 @@ public struct FichaDocumentView: View {
                 )
             case .system:
                 Color.clear
+            case .liquidGlass:
+                if #available(iOS 26.0, macOS 26.0, *) {
+                    Color.clear
+                        .glassEffect(
+                            .regular,
+                            in: RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous)
+                        )
+                } else {
+                    Rectangle().fill(.ultraThinMaterial)
+                }
             }
         }
     }
@@ -122,7 +149,12 @@ public struct FichaNodeRenderer: View {
 
     public var body: some View {
         let modified = coreView
-            .modifier(FichaNodeModifierApplier(modifiers: node.modifiers))
+            .modifier(
+                FichaNodeModifierApplier(
+                    modifiers: node.modifiers,
+                    defaultAccentable: Self.isHeroAccentableNode(node)
+                )
+            )
 
         Group {
             if let rawURL = node.url?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -403,6 +435,20 @@ public struct FichaNodeRenderer: View {
         }
     }
 
+    private static func isHeroAccentableNode(_ node: WidgetNode) -> Bool {
+        switch node.type {
+        case .gauge, .sparkline, .chart, .symbol, .badge, .liveDate:
+            return true
+        case .text:
+            if case .size(let size)? = node.modifiers?.font {
+                return size >= 24
+            }
+            return false
+        default:
+            return false
+        }
+    }
+
     private func resolvedSeries() -> [Double] {
         if let key = node.valuesKey,
            let dynamic = engine.resolveDoubleArray(keyPath: key, data: data),
@@ -628,6 +674,19 @@ public struct FichaSparklineView: View {
 
 private struct FichaNodeModifierApplier: ViewModifier {
     let modifiers: WidgetNodeModifiers?
+    let defaultAccentable: Bool
+
+    #if canImport(WidgetKit)
+    @Environment(\.widgetRenderingMode) private var widgetRenderingMode
+    #endif
+
+    private var isAccentedRenderingMode: Bool {
+        #if canImport(WidgetKit)
+        widgetRenderingMode != .fullColor
+        #else
+        false
+        #endif
+    }
 
     /// Clamps untrusted numeric input so a hostile or mistyped spec cannot produce negative/NaN geometry.
     private static func clamp(_ value: Double?, _ range: ClosedRange<Double>) -> CGFloat? {
@@ -637,6 +696,7 @@ private struct FichaNodeModifierApplier: ViewModifier {
 
     func body(content: Content) -> some View {
         if let modifiers {
+            let cornerRadius = Self.clamp(modifiers.cornerRadius, 0...200) ?? 0
             let styled = content
                 .font(resolvedFont(modifiers))
                 .ficha_monospacedDigit(modifiers.monospacedDigit)
@@ -652,7 +712,8 @@ private struct FichaNodeModifierApplier: ViewModifier {
                     maxHeight: modifiers.frame?.resolvedMaxHeight
                 )
                 .background(resolvedBackground(modifiers))
-                .clipShape(RoundedRectangle(cornerRadius: Self.clamp(modifiers.cornerRadius, 0...200) ?? 0, style: .continuous))
+                .modifier(FichaNodeSurfaceModifier(surface: modifiers.surface, cornerRadius: cornerRadius))
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
                 .overlay {
                     if let border = modifiers.border, let borderColor = Color(hex: border.hex) {
                         RoundedRectangle(
@@ -665,7 +726,7 @@ private struct FichaNodeModifierApplier: ViewModifier {
                 .opacity(Double(Self.clamp(modifiers.opacity, 0...1) ?? 1))
 
             #if canImport(WidgetKit)
-            if modifiers.accentable == true {
+            if modifiers.accentable ?? defaultAccentable {
                 styled.widgetAccentable()
             } else {
                 styled
@@ -674,7 +735,15 @@ private struct FichaNodeModifierApplier: ViewModifier {
             styled
             #endif
         } else {
+            #if canImport(WidgetKit)
+            if defaultAccentable {
+                content.widgetAccentable()
+            } else {
+                content
+            }
+            #else
             content
+            #endif
         }
     }
 
@@ -715,8 +784,28 @@ private struct FichaNodeModifierApplier: ViewModifier {
 
     @ViewBuilder
     private func resolvedBackground(_ modifiers: WidgetNodeModifiers) -> some View {
-        if let hex = modifiers.background, let color = Color(hex: hex) {
-            color
+        if modifiers.surface == nil, let hex = modifiers.background, let color = Color(hex: hex) {
+            isAccentedRenderingMode ? color.opacity(0.18) : color
+        }
+    }
+}
+
+private struct FichaNodeSurfaceModifier: ViewModifier {
+    let surface: WidgetNodeSurface?
+    let cornerRadius: CGFloat
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        switch surface {
+        case .liquidGlass:
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            if #available(iOS 26.0, macOS 26.0, *) {
+                content.glassEffect(.regular, in: shape)
+            } else {
+                content.background(.ultraThinMaterial, in: shape)
+            }
+        case nil:
+            content
         }
     }
 }

@@ -130,6 +130,10 @@ struct DocumentInspectorView: View {
                 Text("Uses the system widget background.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            case .liquidGlass:
+                Text("Uses native Liquid Glass on iOS 26 and macOS 26, with a frosted material fallback on earlier systems.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -284,7 +288,7 @@ struct DocumentInspectorView: View {
                     if background.startHex == nil { background.startHex = background.hex ?? "#0F172A" }
                     if background.endHex == nil { background.endHex = "#1E293B" }
                     if background.direction == nil { background.direction = .topLeadingToBottomTrailing }
-                case .system:
+                case .system, .liquidGlass:
                     break
                 }
                 document.background = background
@@ -465,6 +469,7 @@ struct DocumentInspectorView: View {
         case .solid: "Solid"
         case .gradient: "Gradient"
         case .system: "System"
+        case .liquidGlass: "Liquid Glass"
         }
     }
 

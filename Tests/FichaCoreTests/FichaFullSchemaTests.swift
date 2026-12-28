@@ -290,4 +290,72 @@ final class FichaFullSchemaTests: XCTestCase {
         XCTAssertEqual(all["count"] as? Int, 5)
         XCTAssertEqual(all["mode"] as? String, "ready")
     }
+
+    func testLiquidGlassBackgroundAndNodeSurfaceRoundTripAndValidation() throws {
+        let json = """
+        {
+          "name": "Liquid Glass Card",
+          "family": "small",
+          "background": { "type": "liquidGlass" },
+          "root": {
+            "type": "vstack",
+            "modifiers": {
+              "padding": 14,
+              "cornerRadius": 16,
+              "surface": "liquidGlass"
+            },
+            "children": [
+              {
+                "type": "symbol",
+                "systemName": "sparkles",
+                "modifiers": { "accentable": true }
+              },
+              {
+                "type": "text",
+                "text": "Glass",
+                "modifiers": { "font": 28, "weight": "bold" }
+              }
+            ]
+          }
+        }
+        """
+
+        let result = validator.validateJSON(json)
+        switch result {
+        case .success(let doc):
+            XCTAssertEqual(doc.background, .liquidGlass)
+            XCTAssertEqual(doc.background.type, .liquidGlass)
+            XCTAssertEqual(doc.root.modifiers?.surface, .liquidGlass)
+
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let reencoded = try encoder.encode(doc)
+            let reencodedJSON = String(decoding: reencoded, as: UTF8.self)
+            XCTAssertTrue(reencodedJSON.contains("\"liquidGlass\""))
+        case .failure(let failure):
+            XCTFail("Expected Liquid Glass JSON to validate, got: \(failure.errors)")
+        }
+    }
+
+    func testFichaDocumentViewSupportsExternalContainerBackground() {
+        let doc = WidgetDocument(
+            name: "Container BG",
+            family: .medium,
+            background: .liquidGlass,
+            root: WidgetNode(
+                type: .text,
+                text: "Hello",
+                modifiers: WidgetNodeModifiers(surface: .liquidGlass, cornerRadius: 12)
+            )
+        )
+
+        let preview = FichaDocumentView(document: doc, family: .medium)
+        XCTAssertTrue(preview.showsBackground)
+
+        let widget = FichaDocumentView(document: doc, family: .medium, showsBackground: false)
+        XCTAssertFalse(widget.showsBackground)
+
+        let background = FichaDocumentBackgroundView(document: doc, family: .medium)
+        XCTAssertEqual(background.document.background.type, .liquidGlass)
+    }
 }
