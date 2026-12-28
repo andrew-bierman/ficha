@@ -207,6 +207,12 @@ public struct FichaTemplateEngine: Sendable {
             return Self.formatDate(now, format: "yyyy")
         case "date.iso":
             return Self.formatDate(now, format: "yyyy-MM-dd")
+        case "date.dayProgress":
+            return Self.formatProgress(dayProgress(for: now))
+        case "date.monthProgress":
+            return Self.formatProgress(monthProgress(for: now))
+        case "date.yearProgress":
+            return Self.formatProgress(yearProgress(for: now))
         default:
             if keyPath.hasPrefix("countdown.") {
                 let targetString = String(keyPath.dropFirst("countdown.".count))
@@ -214,6 +220,54 @@ public struct FichaTemplateEngine: Sendable {
             }
             return nil
         }
+    }
+
+    /// Local-time Gregorian calendar matching `DateFormatter`'s default time zone for the other date tokens.
+    private func progressCalendar() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        return calendar
+    }
+
+    private func fractionOfDay(for now: Date, calendar: Calendar) -> Double {
+        let components = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: now)
+        let seconds = Double((components.hour ?? 0) * 3600 + (components.minute ?? 0) * 60 + (components.second ?? 0))
+        let nanos = Double(components.nanosecond ?? 0) / 1_000_000_000
+        return min(max((seconds + nanos) / 86_400, 0), 1)
+    }
+
+    private func dayProgress(for now: Date) -> Double {
+        fractionOfDay(for: now, calendar: progressCalendar())
+    }
+
+    private func monthProgress(for now: Date) -> Double {
+        let calendar = progressCalendar()
+        let day = calendar.component(.day, from: now)
+        let daysInMonth = calendar.range(of: .day, in: .month, for: now)?.count ?? 31
+        let elapsed = (Double(day - 1) + fractionOfDay(for: now, calendar: calendar)) / Double(daysInMonth)
+        return min(max(elapsed, 0), 1)
+    }
+
+    private func yearProgress(for now: Date) -> Double {
+        let calendar = progressCalendar()
+        let dayOfYear = calendar.ordinality(of: .day, in: .year, for: now) ?? 1
+        let daysInYear = calendar.range(of: .day, in: .year, for: now)?.count ?? 365
+        let elapsed = (Double(dayOfYear - 1) + fractionOfDay(for: now, calendar: calendar)) / Double(daysInYear)
+        return min(max(elapsed, 0), 1)
+    }
+
+    /// Formats a 0...1 progress as a compact locale-independent decimal (e.g. `0.5`, `0.4063`, `1`).
+    private static func formatProgress(_ value: Double) -> String {
+        guard value.isFinite else { return "0" }
+        let clamped = min(max(value, 0), 1)
+        var text = String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), clamped)
+        while text.hasSuffix("0") {
+            text.removeLast()
+        }
+        if text.hasSuffix(".") {
+            text.removeLast()
+        }
+        return text.isEmpty ? "0" : text
     }
 
     private func resolveCountdownDays(to isoDate: String, from now: Date) -> String? {

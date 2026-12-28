@@ -21,6 +21,7 @@ struct FichaApp: App {
 struct ContentView: View {
     @Bindable var store: FichaStore
     @State private var selectedTab: AppTab = .gallery
+    @State private var editorDocumentID: UUID?
 
     enum AppTab: Hashable {
         case gallery
@@ -31,9 +32,16 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            GalleryView(store: store) {
-                selectedTab = .myWidgets
-            }
+            GalleryView(
+                store: store,
+                onAdded: {
+                    selectedTab = .myWidgets
+                },
+                onCustomize: { document in
+                    editorDocumentID = document.id
+                    selectedTab = .customizer
+                }
+            )
             .tabItem {
                 Label("Gallery", systemImage: "square.grid.2x2.fill")
             }
@@ -45,11 +53,11 @@ struct ContentView: View {
                 }
                 .tag(AppTab.myWidgets)
 
-            if let first = store.documents.first {
+            if let customizerDocument {
                 NavigationStack {
-                    // `.id` rebuilds the editor when the first document changes; its draft state is seeded once in `init`.
-                    WidgetEditorView(store: store, document: first)
-                        .id(first.id)
+                    // `.id` rebuilds the editor when the selected document changes; its draft state is seeded once in `init`.
+                    WidgetEditorView(store: store, document: customizerDocument)
+                        .id(customizerDocument.id)
                 }
                 .tabItem {
                     Label("Customizer", systemImage: "slider.horizontal.3")
@@ -64,6 +72,14 @@ struct ContentView: View {
                 .tag(AppTab.settings)
         }
         .sidebarAdaptableTabViewStyle()
+    }
+
+    /// The document chosen from Gallery's Customize action, falling back to the first saved widget.
+    private var customizerDocument: WidgetDocument? {
+        if let editorDocumentID, let selected = store.document(id: editorDocumentID) {
+            return selected
+        }
+        return store.documents.first
     }
 }
 

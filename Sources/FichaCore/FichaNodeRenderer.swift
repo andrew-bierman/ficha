@@ -213,25 +213,44 @@ public struct FichaNodeRenderer: View {
             let clamped = min(max(resolvedValue, minVal), maxVal)
             let tint = Color(hex: node.modifiers?.foregroundHex ?? accentHex) ?? .accentColor
             let labelText = engine.render(node.label ?? "", data: data, now: now)
+            let percent = Int(round(((clamped - minVal) / (maxVal - minVal)) * 100))
+            let gaugeStyle = node.gaugeStyle ?? .linear
 
-            VStack(alignment: .leading, spacing: 4) {
-                if !labelText.isEmpty {
-                    HStack {
-                        Text(labelText)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(Int(round(((clamped - minVal) / (maxVal - minVal)) * 100)))%")
-                            .font(.caption2.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(tint)
+            switch gaugeStyle {
+            case .linear:
+                // Preserve the classic linear ProgressView gauge as the default rendering.
+                VStack(alignment: .leading, spacing: 4) {
+                    if !labelText.isEmpty {
+                        HStack {
+                            Text(labelText)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(percent)%")
+                                .font(.caption2.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(tint)
+                        }
                     }
+                    ProgressView(value: clamped - minVal, total: maxVal - minVal)
+                        .tint(tint)
                 }
-                ProgressView(value: clamped - minVal, total: maxVal - minVal)
-                    .tint(tint)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(labelText.isEmpty ? "Gauge" : labelText))
+                .accessibilityValue(Text("\(percent) percent"))
+
+            case .circular, .circularCapacity:
+                FichaCircularGaugeView(
+                    style: gaugeStyle,
+                    value: clamped,
+                    bounds: minVal...maxVal,
+                    label: labelText.isEmpty ? "Gauge" : labelText,
+                    percent: percent,
+                    tint: tint
+                )
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(labelText.isEmpty ? "Gauge" : labelText))
+                .accessibilityValue(Text("\(percent) percent"))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(labelText.isEmpty ? "Gauge" : labelText))
-            .accessibilityValue(Text("\(Int(round(((clamped - minVal) / (maxVal - minVal)) * 100))) percent"))
 
         case .badge:
             let rendered = engine.render(node.text ?? "", data: data, now: now)
@@ -550,6 +569,7 @@ private struct FichaNodeModifierApplier: ViewModifier {
         if let modifiers {
             let styled = content
                 .font(resolvedFont(modifiers))
+                .ficha_monospacedDigit(modifiers.monospacedDigit)
                 .ficha_foreground(modifiers.foregroundHex.flatMap { Color(hex: $0) })
                 .lineLimit(modifiers.lineLimit.flatMap { $0 > 0 ? min($0, 20) : nil })
                 .padding(Self.clamp(modifiers.padding, 0...200) ?? 0)
@@ -631,6 +651,36 @@ private struct FichaNodeModifierApplier: ViewModifier {
     }
 }
 
+/// Native SwiftUI circular gauge rendering for the `circular` and `circularCapacity` styles.
+private struct FichaCircularGaugeView: View {
+    let style: WidgetGaugeStyle
+    let value: Double
+    let bounds: ClosedRange<Double>
+    let label: String
+    let percent: Int
+    let tint: Color
+
+    var body: some View {
+        if style == .circularCapacity {
+            gauge
+                .gaugeStyle(.accessoryCircularCapacity)
+                .tint(tint)
+        } else {
+            gauge
+                .gaugeStyle(.accessoryCircular)
+                .tint(tint)
+        }
+    }
+
+    private var gauge: some View {
+        Gauge(value: value, in: bounds) {
+            Text(label)
+        } currentValueLabel: {
+            Text("\(percent)%")
+        }
+    }
+}
+
 private extension View {
     /// Applies `color` only when provided so nodes without an explicit color keep inheriting the
     /// foreground style of their parent (e.g. a container's `foregroundHex`).
@@ -638,6 +688,16 @@ private extension View {
     func ficha_foreground(_ color: Color?) -> some View {
         if let color {
             self.foregroundStyle(color)
+        } else {
+            self
+        }
+    }
+
+    /// Applies monospaced digits only when explicitly enabled so default typography is unchanged.
+    @ViewBuilder
+    func ficha_monospacedDigit(_ enabled: Bool?) -> some View {
+        if enabled == true {
+            self.monospacedDigit()
         } else {
             self
         }
