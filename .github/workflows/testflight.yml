@@ -115,10 +115,32 @@ jobs:
       scheme: FichaApp
       export_options_plist: Apps/FichaApp/ExportOptions-AppStore.plist
       team_id: 666HGMV2LU
-      runner: macos-26
-      pre_archive_cmd: >-
-        sed -i '' 's/CURRENT_PROJECT_VERSION: "[0-9]*"/CURRENT_PROJECT_VERSION: "${{ needs.resolve-build-number.outputs.build_number }}"/' project.yml &&
-        (command -v xcodegen >/dev/null 2>&1 || brew install xcodegen) &&
+      runner: xcode-27
+      pre_archive_cmd: |
+        set -euo pipefail
+        XCODE_APP="$(find /Applications -maxdepth 1 \( -type d -o -type l \) -name 'Xcode_27*.app' | sort -V | tail -n 1)"
+        if [ -z "$XCODE_APP" ] && [ -d /Applications/Xcode.app/Contents/Developer ]; then
+          XCODE_APP="/Applications/Xcode.app"
+        fi
+        if [ -z "$XCODE_APP" ] || [ ! -d "$XCODE_APP/Contents/Developer" ]; then
+          echo "::error::No Xcode 27+ installation found in /Applications"
+          ls -la /Applications || true
+          exit 1
+        fi
+        export DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
+        echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+        sw_vers
+        xcodebuild -version
+        swift --version
+        SDK_VER="$(xcrun --sdk iphoneos --show-sdk-version)"
+        echo "iPhoneOS SDK: $SDK_VER"
+        SDK_MAJOR="${SDK_VER%%.*}"
+        if ! [[ "$SDK_MAJOR" =~ ^[0-9]+$ ]] || [ "$SDK_MAJOR" -lt 27 ]; then
+          echo "::error::iPhoneOS SDK $SDK_VER is < 27; refusing to archive/upload without iOS 27+ Duo SDK support"
+          exit 1
+        fi
+        sed -i '' 's/CURRENT_PROJECT_VERSION: "[0-9]*"/CURRENT_PROJECT_VERSION: "${{ needs.resolve-build-number.outputs.build_number }}"/' project.yml
+        command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
         xcodegen generate
     secrets: inherit
 
@@ -132,9 +154,31 @@ jobs:
       scheme: FichaApp
       export_options_plist: Apps/FichaApp/ExportOptions-AppStore.plist
       team_id: 666HGMV2LU
-      runner: macos-26
-      pre_archive_cmd: >-
-        sed -i '' 's/CURRENT_PROJECT_VERSION: "[0-9]*"/CURRENT_PROJECT_VERSION: "${{ needs.resolve-build-number.outputs.build_number }}"/' project.yml &&
-        (command -v xcodegen >/dev/null 2>&1 || brew install xcodegen) &&
+      runner: xcode-27
+      pre_archive_cmd: |
+        set -euo pipefail
+        XCODE_APP="$(find /Applications -maxdepth 1 \( -type d -o -type l \) -name 'Xcode_27*.app' | sort -V | tail -n 1)"
+        if [ -z "$XCODE_APP" ] && [ -d /Applications/Xcode.app/Contents/Developer ]; then
+          XCODE_APP="/Applications/Xcode.app"
+        fi
+        if [ -z "$XCODE_APP" ] || [ ! -d "$XCODE_APP/Contents/Developer" ]; then
+          echo "::error::No Xcode 27+ installation found in /Applications"
+          ls -la /Applications || true
+          exit 1
+        fi
+        export DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
+        echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+        sw_vers
+        xcodebuild -version
+        swift --version
+        SDK_VER="$(xcrun --sdk iphoneos --show-sdk-version)"
+        echo "iPhoneOS SDK: $SDK_VER"
+        SDK_MAJOR="${SDK_VER%%.*}"
+        if ! [[ "$SDK_MAJOR" =~ ^[0-9]+$ ]] || [ "$SDK_MAJOR" -lt 27 ]; then
+          echo "::error::iPhoneOS SDK $SDK_VER is < 27; refusing to archive/upload without iOS 27+ Duo SDK support"
+          exit 1
+        fi
+        sed -i '' 's/CURRENT_PROJECT_VERSION: "[0-9]*"/CURRENT_PROJECT_VERSION: "${{ needs.resolve-build-number.outputs.build_number }}"/' project.yml
+        command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
         xcodegen generate
     secrets: inherit
