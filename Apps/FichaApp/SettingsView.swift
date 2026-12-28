@@ -51,7 +51,7 @@ struct SettingsView: View {
                 }
 
                 Section("About Ficha") {
-                    LabeledContent("License", value: "MIT (100% Free & Open Source)")
+                    LabeledContent("License", value: "GPL-3.0-or-later (Free & Open Source)")
                     LabeledContent("Renderer", value: "Native SwiftUI + WidgetKit")
                 }
             }
