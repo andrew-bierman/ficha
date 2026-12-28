@@ -441,8 +441,8 @@ final class WidgetBuilderStateTests: XCTestCase {
         XCTAssertEqual(children[0].text, children[1].text)
 
         state.undo()
-        XCTAssertFalse(state.duplicate(at: []))
-        XCTAssertFalse(state.duplicate(at: [9]))
+        XCTAssertNil(state.duplicate(at: []))
+        XCTAssertNil(state.duplicate(at: [9]))
         XCTAssertTrue(state.duplicate(at: [1]) != nil)
 
         // Duplicating a subtree regenerates ids recursively.
@@ -684,7 +684,7 @@ final class WidgetBuilderStateTests: XCTestCase {
         XCTAssertTrue(state.canRedo)
 
         // A new mutation clears the redo stack.
-        XCTAssertTrue(state.wrap(at: [0], in: .zstack))
+        XCTAssertEqual(state.wrap(at: [0], in: .zstack), [0])
         XCTAssertFalse(state.canRedo)
         XCTAssertTrue(state.canUndo)
 
