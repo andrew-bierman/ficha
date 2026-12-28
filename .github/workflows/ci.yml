@@ -5,10 +5,49 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  qa-lint:
     if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apple_changed: ${{ steps.changes.outputs.apple_changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect Apple build-affecting changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "apple_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base_sha="${{ github.event.pull_request.base.sha }}"
+          git fetch --no-tags --depth=1 origin "$base_sha"
+          if git diff --name-only "$base_sha" HEAD | grep -Eq '^(Apps/|Sources/|Tests/|Package\.swift$|Package\.resolved$|project\.yml$|\.github/workflows/ci\.yml$)'; then
+            echo "apple_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "apple_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate shell scripts, ASC metadata, AppIcon catalog, and project.yml
+        run: |
+          for s in scripts/*.sh ci_scripts/*.sh; do bash -n "$s"; done
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
+          python3 scripts/validate-release-config.py
+
+  verify:
+    needs: qa-lint
+    if: github.event.repository.private == false && needs.qa-lint.outputs.apple_changed == 'true'
     runs-on: macos-26
+    timeout-minutes: 25
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
@@ -19,7 +58,7 @@ jobs:
 
       - name: Generate Xcode project and build macOS + iOS Simulator
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
           xcodebuild -project Ficha.xcodeproj -scheme FichaApp -destination 'platform=macOS' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO -jobs 3 CODE_SIGNING_ALLOWED=NO build
           xcodebuild -project Ficha.xcodeproj -scheme FichaApp -destination 'generic/platform=iOS Simulator' -jobs 3 CODE_SIGNING_ALLOWED=NO build
