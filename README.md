@@ -1,6 +1,16 @@
-# Ficha
+<p align="center">
+  <img src="docs/branding/ficha-icon.svg" alt="Ficha" width="96" height="96" />
+</p>
 
-A 100% free, open-source, 100% native SwiftUI + WidgetKit app for iOS, iPadOS, and macOS that renders customizable Home Screen, Lock Screen, and Desktop widgets from declarative JSON specs.
+<h1 align="center">Ficha</h1>
+
+<p align="center">
+  A 100% native SwiftUI + WidgetKit app for iOS, iPadOS, and macOS that renders customizable Home Screen, Lock Screen, and Desktop widgets from declarative JSON specs.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-18181b" alt="License: GPL-3.0-or-later" /></a>
+</p>
 
 ## Features
 
@@ -114,6 +124,7 @@ A 100% free, open-source, 100% native SwiftUI + WidgetKit app for iOS, iPadOS, a
 - `project.yml` — XcodeGen project specification
 - `Apps/FichaApp/` — Native SwiftUI multiplatform app (Gallery, My Widgets, Editor/Customizer, Settings)
 - `Apps/FichaWidget/` — WidgetKit extension with `AppIntentConfiguration`
+- `ci_scripts/` — Optional Xcode Cloud post-clone (XcodeGen) and pre-xcodebuild (iOS 27+ SDK) hooks
 - `docs/branding/` — App icon SVG and branding assets
 
 ## Building & Testing
@@ -130,10 +141,11 @@ xcodebuild -project Ficha.xcodeproj -scheme FichaApp -destination 'platform=macO
 xcodebuild -project Ficha.xcodeproj -scheme FichaApp -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-## Contributing
+## Contributing & Security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and pull request guidelines.
+- Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+- To report a security issue privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT License](LICENSE) — 100% free and open source.
+[GPL-3.0-or-later](LICENSE). Derivative works and forks must stay free and open source under the same license.
