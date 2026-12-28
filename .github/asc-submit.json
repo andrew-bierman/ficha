@@ -2,6 +2,23 @@
 	"bundle_id": "com.biermancollective.ficha.app",
 	"version": "project.yml",
 	"primary_category": "PRODUCTIVITY",
+	"secondary_category": "UTILITIES",
+	"free_pricing": true,
+	"age_rating": {
+		"preset": "4+"
+	},
+	"review": {
+		"demo_account_required": false
+	},
+	"metadata": {
+		"subtitle": "Declarative JSON Widgets",
+		"promotional_text": "Design custom Home Screen, Lock Screen, and Desktop widgets with a live visual studio and 33 built-in presets.",
+		"keywords": "widget,widgets,WidgetKit,JSON,dashboard,lock screen,home screen,custom,SwiftUI,studio",
+		"description": "Ficha is a native SwiftUI and WidgetKit app for iPhone, iPad, and Mac that renders customizable Home Screen, Lock Screen, and Desktop widgets from declarative JSON specs.\n\n- All WidgetKit families: small, medium, large, extraLarge, and Lock Screen accessories.\n- 33 built-in presets across 9 categories: clocks, countdowns, habits, developer dashboards, weather, finance, and more.\n- Interactive Visual + JSON Studio with live multi-family preview, layer tree, component palette, and 2-way JSON sync.\n- Interactive WidgetKit buttons and toggles backed by AppIntents.\n- Template engine with JSON path interpolation, date/countdown tokens, and multi-entry timelines.",
+		"copyright": "© 2026 Bierman Collective LLC",
+		"privacy_url": "https://biermancollective.com/privacy-policy",
+		"support_url": "https://github.com/andrew-bierman/ficha/issues"
+	},
 	"platforms": {
 		"ios": {},
 		"macos": {}
