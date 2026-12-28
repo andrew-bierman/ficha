@@ -1,16 +1,22 @@
 import SwiftUI
+import Observation
 import FichaCore
 import WidgetKit
 
 struct MyWidgetsView: View {
     @Bindable var store: FichaStore
-
+    /// Selection is tracked by id (not by document value) so it survives edits, and is bound to the
+    /// app-level `activeWidgetID` so Gallery Customize and the Customizer tab stay in sync.
+    @Binding var selectedID: UUID?
     @State private var showingImportSheet = false
     @State private var importJSONText = ""
     @State private var importError: String?
-    /// Selection is tracked by id (not by document value) so it survives edits, which change the document's hash.
-    @State private var selectedID: UUID?
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
+
+    init(store: FichaStore, selectedID: Binding<UUID?>) {
+        self._store = Bindable(wrappedValue: store)
+        self._selectedID = selectedID
+    }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -179,11 +185,11 @@ struct MyWidgetsView: View {
     @ToolbarContentBuilder
     private var importSheetFallbackToolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { showingImportSheet = false }
+            Button("Cancel", systemImage: "xmark") { showingImportSheet = false }
                 .keyboardShortcut(.cancelAction)
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("Import", action: importJSON)
+            Button("Import", systemImage: "square.and.arrow.down", action: importJSON)
                 .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.defaultAction)
         }

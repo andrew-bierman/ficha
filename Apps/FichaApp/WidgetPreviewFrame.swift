@@ -11,6 +11,8 @@ struct WidgetPreviewFrame: View {
     var data: [String: Any] = [:]
     var images: [String: Data] = [:]
     var maxWidth: CGFloat = 330
+    /// Optional color scheme override for the pinned builder preview (nil follows the environment).
+    var colorScheme: ColorScheme? = nil
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -28,11 +30,26 @@ struct WidgetPreviewFrame: View {
         let base = family.previewSize
         let scale = min(1, width / base.width)
         return FichaDocumentView(document: document, family: family, data: data, images: images)
+            .modifier(OptionalPreviewColorScheme(colorScheme: colorScheme))
             .frame(width: base.width, height: base.height)
             .background(family.isAccessory ? Color.black.opacity(0.85) : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous))
             .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
             .scaleEffect(scale)
             .frame(width: base.width * scale, height: base.height * scale)
+    }
+}
+
+/// Applies an explicit color scheme only when the preview header requests Light or Dark mode.
+private struct OptionalPreviewColorScheme: ViewModifier {
+    let colorScheme: ColorScheme?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let colorScheme {
+            content.environment(\.colorScheme, colorScheme)
+        } else {
+            content
+        }
     }
 }

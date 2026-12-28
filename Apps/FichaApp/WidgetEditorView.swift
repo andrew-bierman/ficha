@@ -2,162 +2,169 @@ import SwiftUI
 import FichaCore
 import WidgetKit
 
+private enum StudioMode: String, CaseIterable, Identifiable {
+    case visual
+    case json
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .visual: "Visual"
+        case .json: "JSON"
+        }
+    }
+}
+
+@MainActor
 struct WidgetEditorView: View {
     @Bindable var store: FichaStore
 
-    @State private var document: WidgetDocument
-    @State private var accentColor: Color
-    @State private var jsonText: String
+    @State private var builder: WidgetBuilderState
     @State private var sampleJSONText: String
-    @State private var validationErrors: [FichaValidationError] = []
     @State private var previewData: [String: Any] = [:]
     @State private var previewImages: [String: Data] = [:]
-    @State private var previewFamily: WidgetFamilyKind
+    @State private var studioMode: StudioMode = .visual
+    @State private var previewScheme: BuilderPreviewColorScheme = .dark
+    @State private var previewBackdrop: BuilderPreviewBackdrop = .wallpaper
     @State private var statusMessage: String?
     @State private var showingExportSheet = false
     @State private var showingSchemaHelp = false
-
-    private let validator = FichaValidator()
-    private let baseRefreshOptions = [5, 15, 30, 60, 120, 360, 720, 1440]
-
-    /// Always includes the document's current interval (e.g. 45 from imported JSON) so the Picker
-    /// never has a selection that matches no tag.
-    private var refreshOptions: [Int] {
-        Array(Set(baseRefreshOptions + [document.refreshMinutes])).sorted()
-    }
+    @State private var showingDocumentInspector = false
+    @State private var showingNodeInspector = false
+    @State private var showingAddComponentSheet = false
 
     init(store: FichaStore, document: WidgetDocument) {
         self.store = store
-        self._document = State(initialValue: document)
-        self._previewFamily = State(initialValue: document.family)
-        self._accentColor = State(initialValue: Color(hex: document.accentHex) ?? .accentColor)
-        let encoded = (try? store.exportJSON(document)) ?? "{}"
-        self._jsonText = State(initialValue: encoded)
-        self._sampleJSONText = State(initialValue: document.dataSource?.sampleJSON ?? "{\n  \"title\": \"Hello\"\n}")
+        self._builder = State(initialValue: WidgetBuilderState(document: document))
+        self._sampleJSONText = State(
+            initialValue: document.dataSource?.sampleJSON ?? "{\n  \"title\": \"Hello\"\n}"
+        )
     }
 
+    // MARK: - Derived Bindings
+
+    private var document: WidgetDocument {
+        builder.document
+    }
+
+    private var activeRoot: WidgetNode {
+        builder.activeRoot
+    }
+
+    private var selectedNode: WidgetNode? {
+        guard let selectedPath = builder.selectedPath else { return nil }
+        return builder.node(at: selectedPath)
+    }
+
+    private var previewFamilyBinding: Binding<WidgetFamilyKind> {
+        Binding(
+            get: { builder.activeFamily },
+            set: { family in builder.setActiveFamily(family) }
+        )
+    }
+
+    private var selectionBinding: Binding<[Int]?> {
+        Binding(
+            get: { builder.selectedPath },
+            set: { path in builder.setSelection(path) }
+        )
+    }
+
+    private var jsonTextBinding: Binding<String> {
+        Binding(
+            get: { builder.jsonText },
+            set: { newText in _ = builder.setJSONText(newText) }
+        )
+    }
+
+    private var documentBinding: Binding<WidgetDocument> {
+        Binding(
+            get: { builder.document },
+            set: { newDocument in
+                let previousFamily = builder.document.family
+                guard newDocument != builder.document else { return }
+                _ = builder.setDocument(newDocument)
+                if newDocument.family != previousFamily {
+                    builder.setActiveFamily(newDocument.family)
+                }
+            }
+        )
+    }
+
+    private func nodeBinding(at path: [Int], fallback: WidgetNode) -> Binding<WidgetNode> {
+        Binding(
+            get: { builder.node(at: path) ?? fallback },
+            set: { newNode in
+                _ = builder.setNode(newNode, at: path)
+            }
+        )
+    }
+
+    // MARK: - Body
+
     var body: some View {
-        Form {
-            Section("Live Preview") {
-                if let layouts = document.familyLayouts, !layouts.isEmpty {
-                    Picker("Preview Family", selection: $previewFamily) {
-                        Text(document.family.displayName).tag(document.family)
-                        ForEach(Array(layouts.keys).sorted(by: { $0.rawValue < $1.rawValue })) { key in
-                            if key != document.family {
-                                Text(key.displayName).tag(key)
-                            }
-                        }
-                    }
+        let previewDocument = builder.document
+        let selectedPath = builder.selectedPath
+        VStack(spacing: 0) {
+            BuilderPreviewCanvas(
+                document: previewDocument,
+                previewFamily: previewFamilyBinding,
+                colorScheme: $previewScheme,
+                backdrop: $previewBackdrop,
+                onAddOverride: { family in
+                    guard family != builder.document.family else { return }
+                    _ = builder.addOverride(for: family)
+                },
+                onRemoveOverride: { family in
+                    _ = builder.removeOverride(for: family)
                 }
-                WidgetPreviewFrame(
-                    document: document,
-                    family: previewFamily,
+            ) { family in
+                FichaDocumentView(
+                    document: previewDocument,
+                    family: family,
                     data: previewData,
-                    images: previewImages
+                    images: previewImages,
+                    selectedPath: selectedPath
                 )
-                .padding(.vertical, 8)
             }
 
-            Section("Theme & Schedule") {
-                TextField("Widget Name", text: $document.name)
-                    .onChange(of: document.name) { _, _ in syncDocumentToJSON() }
-
-                Picker("Widget Family", selection: $document.family) {
-                    ForEach(WidgetFamilyKind.allCases) { family in
-                        Text(family.displayName).tag(family)
-                    }
-                }
-                .onChange(of: document.family) { _, newFamily in
-                    previewFamily = newFamily
-                    syncDocumentToJSON()
-                }
-
-                Picker("Refresh Interval", selection: $document.refreshMinutes) {
-                    ForEach(refreshOptions, id: \.self) { mins in
-                        Text(mins >= 60 ? "\(mins / 60)h" : "\(mins)m").tag(mins)
-                    }
-                }
-                .onChange(of: document.refreshMinutes) { _, _ in syncDocumentToJSON() }
-
-                ColorPicker("Accent Color", selection: $accentColor, supportsOpacity: false)
-                    .onChange(of: accentColor) { _, newColor in
-                        // Ignore echoes of a color we just derived from the JSON (avoids rewriting the
-                        // user's text and lossy re-quantizing of #RGB / #RRGGBBAA values).
-                        let current = Color(hex: document.accentHex)?.toHexString()
-                        guard current != newColor.toHexString() else { return }
-                        document.accentHex = newColor.toHexString()
-                        syncDocumentToJSON()
-                    }
-            }
-
-            Section("Sample Data Tester") {
-                TextEditor(text: $sampleJSONText)
-                    .font(.system(.caption, design: .monospaced))
-                    .frame(minHeight: 100)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .accessibilityLabel("Sample data JSON")
-                    .onChange(of: sampleJSONText) { _, newText in
-                        var source = document.dataSource ?? WidgetDataSource()
-                        source.sampleJSON = newText
-                        document.dataSource = source
-                        refreshPreviewData()
-                        syncDocumentToJSON()
-                    }
-            }
-
-            Section("Declarative JSON Spec") {
-                TextEditor(text: $jsonText)
-                    .font(.system(.caption, design: .monospaced))
-                    .frame(minHeight: 220)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .accessibilityLabel("Widget JSON spec")
-                    .onChange(of: jsonText) { _, newJSON in
-                        validateAndApplyJSON(newJSON)
-                    }
-
-                if !validationErrors.isEmpty {
-                    ForEach(Array(validationErrors.enumerated()), id: \.offset) { _, error in
-                        Label(error.localizedDescription, systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
-                } else {
-                    Label("Valid Ficha JSON spec", systemImage: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
+            Picker("Editor Mode", selection: $studioMode) {
+                ForEach(StudioMode.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
                 }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .accessibilityLabel(Text("Editor mode"))
 
-            if let statusMessage {
-                Section {
-                    Text(statusMessage)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            editorForm
         }
-        .formStyle(.grouped)
-        // Keep line lengths readable on iPad / macOS / external displays instead of stretching the form edge to edge.
-        .frame(maxWidth: 820)
+        .frame(maxWidth: 900)
         .frame(maxWidth: .infinity)
-        #if os(iOS)
-        .scrollDismissesKeyboard(.interactively)
-        #endif
         .navigationTitle(document.name.isEmpty ? "Edit Widget" : document.name)
         .duoPrefersToolbarItemsCompression()
         .toolbar {
             #if os(iOS) && compiler(>=6.4)
             if #available(iOS 27.0, *) {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Button("Undo", systemImage: "arrow.uturn.backward") {
+                        builder.undo()
+                    }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(!builder.canUndo)
+                    Button("Redo", systemImage: "arrow.uturn.forward") {
+                        builder.redo()
+                    }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                    .disabled(!builder.canRedo)
+                }
                 ToolbarItem(placement: .topBarPinnedTrailing) {
                     Button("Save", systemImage: "checkmark", action: saveChanges)
                         .keyboardShortcut("s", modifiers: .command)
-                        .disabled(!validationErrors.isEmpty)
+                        .disabled(!builder.jsonErrors.isEmpty)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Export JSON", systemImage: "square.and.arrow.up") {
@@ -165,6 +172,9 @@ struct WidgetEditorView: View {
                     }
                 }
                 ToolbarOverflowMenu {
+                    Button("Document Inspector", systemImage: "slider.horizontal.3") {
+                        showingDocumentInspector = true
+                    }
                     Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
                         showingSchemaHelp = true
                     }
@@ -177,59 +187,213 @@ struct WidgetEditorView: View {
             #endif
         }
         .sheet(isPresented: $showingExportSheet) {
-            NavigationStack {
-                ScrollView {
-                    Text(jsonText)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                }
-                .navigationTitle("Export JSON")
-                .toolbar {
-                    #if os(iOS) && compiler(>=6.4)
-                    if #available(iOS 27.0, *) {
-                        ToolbarItem(placement: .topBarLeading) {
-                            exportShareLink
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done", systemImage: "checkmark") { showingExportSheet = false }
-                                .keyboardShortcut(.defaultAction)
-                        }
-                    } else {
-                        exportSheetFallbackToolbar
-                    }
-                    #else
-                    exportSheetFallbackToolbar
-                    #endif
-                }
-            }
-            .formPresentationSizing()
+            exportSheet
         }
         .sheet(isPresented: $showingSchemaHelp) {
             SchemaHelpSheet()
                 .formPresentationSizing()
+        }
+        .sheet(isPresented: $showingDocumentInspector) {
+            DocumentInspectorView(
+                document: documentBinding,
+                onChange: {
+                    syncSampleJSONTextFromDocument()
+                },
+                onSampleJSONChange: { newText in
+                    sampleJSONText = newText
+                    refreshPreviewData()
+                },
+                onFetchResult: { fetched in
+                    applyFetchedPreviewData(fetched)
+                }
+            )
+            .formPresentationSizing()
+        }
+        .sheet(isPresented: $showingNodeInspector) {
+            nodeInspectorSheet
+        }
+        .sheet(isPresented: $showingAddComponentSheet) {
+            ComponentPaletteSheet { node in
+                _ = builder.addComponent(node)
+            }
+            .formPresentationSizing()
         }
         .task {
             await refreshPreviewDataAndImages()
         }
     }
 
+    // MARK: - Editor Content
+
+    @ViewBuilder
+    private var editorForm: some View {
+        Form {
+            if studioMode == .visual {
+                BuilderLayerTree(
+                    root: activeRoot,
+                    selectedPath: selectionBinding,
+                    onMoveUp: { path in _ = builder.moveUp(at: path) },
+                    onMoveDown: { path in _ = builder.moveDown(at: path) },
+                    onDuplicate: { path in _ = builder.duplicate(at: path) },
+                    onWrap: { path, type in _ = builder.wrap(at: path, in: type) },
+                    onDelete: { path in _ = builder.delete(at: path) },
+                    onAddComponent: { showingAddComponentSheet = true }
+                )
+
+                if let selectedNode {
+                    Section("Selected Node") {
+                        HStack(spacing: 8) {
+                            Image(systemName: selectedNode.type.layerSystemImage)
+                                .foregroundStyle(.tint)
+                                .frame(width: 22)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(selectedNode.type.layerDisplayName)
+                                    .font(.body.weight(.medium))
+                                let summary = BuilderLayerTree.previewText(for: selectedNode)
+                                if !summary.isEmpty {
+                                    Text(summary)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                        }
+                        Button("Edit Selected Node", systemImage: "slider.horizontal.3") {
+                            showingNodeInspector = true
+                        }
+                    }
+                }
+
+                Section("Document") {
+                    Button("Document Inspector", systemImage: "slider.horizontal.3") {
+                        showingDocumentInspector = true
+                    }
+                }
+            } else {
+                BuilderJSONEditor(
+                    jsonText: jsonTextBinding,
+                    validationErrors: builder.jsonErrors,
+                    sampleJSONText: $sampleJSONText,
+                    documentName: document.name,
+                    onJSONChange: handleJSONChange,
+                    onSampleJSONChange: applySampleJSON,
+                    onFormat: { builder.formatJSON() }
+                )
+            }
+
+            if let statusMessage {
+                Section {
+                    Text(statusMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(maxWidth: .infinity)
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        #endif
+    }
+
+    @ViewBuilder
+    private var nodeInspectorSheet: some View {
+        if let path = builder.selectedPath, let node = builder.node(at: path) {
+            NodeInspectorView(
+                node: nodeBinding(at: path, fallback: node),
+                accentHex: builder.document.accentHex,
+                sampleJSON: sampleJSONText,
+                onChange: {}
+            )
+            .formPresentationSizing()
+        } else {
+            NavigationStack {
+                ContentUnavailableView(
+                    "No Layer Selected",
+                    systemImage: "square.stack.3d.up",
+                    description: Text("Select a layer in Visual mode to edit its properties.")
+                )
+                .navigationTitle("Node Inspector")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", systemImage: "checkmark") { showingNodeInspector = false }
+                            .keyboardShortcut(.defaultAction)
+                    }
+                }
+                .duoDisableVerticalToolbar()
+            }
+            .formPresentationSizing()
+        }
+    }
+
+    private var exportSheet: some View {
+        NavigationStack {
+            ScrollView {
+                Text(builder.jsonText)
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+            .navigationTitle("Export JSON")
+            .toolbar {
+                #if os(iOS) && compiler(>=6.4)
+                if #available(iOS 27.0, *) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        exportShareLink
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", systemImage: "checkmark") { showingExportSheet = false }
+                            .keyboardShortcut(.defaultAction)
+                    }
+                } else {
+                    exportSheetFallbackToolbar
+                }
+                #else
+                exportSheetFallbackToolbar
+                #endif
+            }
+        }
+        .formPresentationSizing()
+    }
+
     @ToolbarContentBuilder
     private var editorFallbackToolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
-            Button("Save", action: saveChanges)
+            Button("Save", systemImage: "checkmark", action: saveChanges)
                 .keyboardShortcut("s", modifiers: .command)
-                .disabled(!validationErrors.isEmpty)
+                .disabled(!builder.jsonErrors.isEmpty)
         }
         ToolbarItem(placement: .secondaryAction) {
-            Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
-                showingSchemaHelp = true
+            Button("Undo", systemImage: "arrow.uturn.backward") {
+                builder.undo()
             }
+            .keyboardShortcut("z", modifiers: .command)
+            .disabled(!builder.canUndo)
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("Redo", systemImage: "arrow.uturn.forward") {
+                builder.redo()
+            }
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .disabled(!builder.canRedo)
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("Export JSON", systemImage: "square.and.arrow.up") {
                 showingExportSheet = true
+            }
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("Document Inspector", systemImage: "slider.horizontal.3") {
+                showingDocumentInspector = true
+            }
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
+                showingSchemaHelp = true
             }
         }
     }
@@ -246,45 +410,52 @@ struct WidgetEditorView: View {
         }
         #endif
         ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { showingExportSheet = false }
+            Button("Done", systemImage: "checkmark") { showingExportSheet = false }
                 .keyboardShortcut(.defaultAction)
         }
     }
 
     private var exportShareLink: some View {
-        ShareLink(item: jsonText, subject: Text(document.name)) {
+        ShareLink(item: builder.jsonText, subject: Text(builder.document.name)) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
     }
 
-    private func syncDocumentToJSON() {
-        validationErrors = validator.validate(document)
-        // If the text already describes exactly this document (e.g. we just decoded it from the text the user
-        // is typing), do not rewrite it: reformatting mid-edit moves the cursor and discards their layout.
-        if case .success(let current) = validator.validateJSON(jsonText), current == document {
-            return
-        }
-        if let updated = try? store.exportJSON(document) {
-            jsonText = updated
+    // MARK: - JSON Editing
+
+    private func handleJSONChange(_ raw: String) {
+        _ = builder.setJSONText(raw)
+        guard builder.jsonErrors.isEmpty else { return }
+        syncSampleJSONTextFromDocument()
+        refreshPreviewData()
+    }
+
+    private func applySampleJSON(_ newText: String) {
+        let value: String? = newText.isEmpty ? nil : newText
+        if builder.updateSampleJSON(value) {
+            refreshPreviewData()
         }
     }
 
-    private func validateAndApplyJSON(_ raw: String) {
-        switch validator.validateJSON(raw) {
-        case .success(let decoded):
-            validationErrors = []
-            document = decoded
-            accentColor = Color(hex: decoded.accentHex) ?? accentColor
-            if let sample = decoded.dataSource?.sampleJSON, sample != sampleJSONText {
-                sampleJSONText = sample
+    private func syncSampleJSONTextFromDocument() {
+        guard let sample = builder.document.dataSource?.sampleJSON, sample != sampleJSONText else { return }
+        sampleJSONText = sample
+        refreshPreviewData()
+    }
+
+    // MARK: - Preview Data & Saving
+
+    private func mergingStateValues(into base: [String: Any]) -> [String: Any] {
+        var merged = base
+        let stateValues = FichaStateStore.shared.allValues()
+        if !stateValues.isEmpty {
+            var stateDict = (merged["state"] as? [String: Any]) ?? [:]
+            for (key, value) in stateValues {
+                stateDict[key] = value
             }
-            if !previewFamilyIsValid(for: decoded) {
-                previewFamily = decoded.family
-            }
-            refreshPreviewData()
-        case .failure(let failure):
-            validationErrors = failure.errors
+            merged["state"] = stateDict
         }
+        return merged
     }
 
     private func refreshPreviewData() {
@@ -293,15 +464,11 @@ struct WidgetEditorView: View {
            let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             merged = dict
         }
-        let stateValues = FichaStateStore.shared.allValues()
-        if !stateValues.isEmpty {
-            var stateDict = (merged["state"] as? [String: Any]) ?? [:]
-            for (k, v) in stateValues {
-                stateDict[k] = v
-            }
-            merged["state"] = stateDict
-        }
-        previewData = merged
+        previewData = mergingStateValues(into: merged)
+    }
+
+    private func applyFetchedPreviewData(_ fetched: [String: Any]) {
+        previewData = mergingStateValues(into: fetched)
     }
 
     private func refreshPreviewDataAndImages() async {
@@ -309,80 +476,11 @@ struct WidgetEditorView: View {
         previewImages = await FichaDataFetcher().prefetchImages(for: document, data: previewData)
     }
 
-    /// The preview family must be the document's family or one of its `familyLayouts` keys.
-    private func previewFamilyIsValid(for decoded: WidgetDocument) -> Bool {
-        previewFamily == decoded.family || decoded.familyLayouts?[previewFamily] != nil
-    }
-
     private func saveChanges() {
-        validationErrors = validator.validate(document)
-        guard validationErrors.isEmpty else { return }
-        store.upsert(document)
+        let documentErrors = FichaValidator().validate(builder.document)
+        guard builder.jsonErrors.isEmpty, documentErrors.isEmpty else { return }
+        store.upsert(builder.document)
         WidgetCenter.shared.reloadAllTimelines()
         statusMessage = "Saved at \(Date().formatted(date: .omitted, time: .shortened))"
-    }
-}
-
-private struct SchemaHelpSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Widget Families") {
-                    Text("small, medium, large, extraLarge, accessoryCircular, accessoryRectangular, accessoryInline")
-                        .font(.system(.caption, design: .monospaced))
-                    Text("Add \"familyLayouts\": { \"small\": { ... }, \"accessoryCircular\": { ... } } to adapt one document across sizes.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Section("Node Types") {
-                    Text("Layout: vstack, hstack, zstack, grid (columns, spacing), spacer, divider")
-                        .font(.system(.caption, design: .monospaced))
-                    Text("Content: text, liveDate (targetDate, dateStyle: timer|relative|offset|time|date), symbol, image (imageURL, contentMode: fit|fill), badge, shape (shapeKind: circle|capsule|roundedRectangle|rectangle)")
-                        .font(.system(.caption, design: .monospaced))
-                    Text("Data: gauge, sparkline, chart (chartType: bar|line|area, valuesKey, labelsKey, showAxes)")
-                        .font(.system(.caption, design: .monospaced))
-                    Text("Interactive: button (action: refresh|toggleState|incrementState|setState|webhook), toggle (stateKey), or url on any node for Link")
-                        .font(.system(.caption, design: .monospaced))
-                }
-
-                Section("Document Options") {
-                    Text("widgetURL: Deep link URL when tapping the widget")
-                        .font(.caption)
-                    Text("entriesPath: Key path to array of timeline entries with optional \"date\" field")
-                        .font(.caption)
-                    Text("relevance: { \"score\": 80, \"durationMinutes\": 60 } for Smart Stack")
-                        .font(.caption)
-                }
-
-                Section("Modifiers & Templates") {
-                    Text("modifiers: padding, background, foregroundHex, cornerRadius, frame, font, weight, design, lineLimit, opacity, border, accentable (for Lock Screen tinting)")
-                        .font(.system(.caption, design: .monospaced))
-                    Text("Templates: {{key.path | fallback}}, {{state.myKey}}, {{date.time}}, {{date.short}}, {{countdown.2026-12-31}}")
-                        .font(.system(.caption, design: .monospaced))
-                }
-            }
-            .navigationTitle("Ficha JSON Schema")
-            .duoDisableVerticalToolbar()
-            .toolbar {
-                #if os(iOS) && compiler(>=6.4)
-                if #available(iOS 27.0, *) {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", systemImage: "checkmark") { dismiss() }
-                    }
-                } else {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                }
-                #else
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-                #endif
-            }
-        }
     }
 }

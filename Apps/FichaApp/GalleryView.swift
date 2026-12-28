@@ -4,7 +4,7 @@ import WidgetKit
 
 struct GalleryView: View {
     @Bindable var store: FichaStore
-    var onAdded: () -> Void
+    var onAdded: (WidgetDocument) -> Void
     var onCustomize: (WidgetDocument) -> Void = { _ in }
 
     @State private var addedToast: String?
@@ -161,7 +161,7 @@ struct GalleryView: View {
     private func usePreset(_ preset: WidgetDocument) {
         let copy = makeCopy(of: preset)
         addedToast = copy.name
-        onAdded()
+        onAdded(copy)
     }
 
     private func customizePreset(_ preset: WidgetDocument) {
