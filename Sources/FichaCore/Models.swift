@@ -251,6 +251,13 @@ public enum WidgetChartType: String, Codable, CaseIterable, Sendable, Hashable {
     case area
 }
 
+/// Visual style for `gauge` nodes; `linear` keeps the classic ProgressView look.
+public enum WidgetGaugeStyle: String, Codable, CaseIterable, Sendable, Hashable {
+    case linear
+    case circular
+    case circularCapacity
+}
+
 /// Alignment options for stack containers and text.
 public enum WidgetAlignment: String, Codable, CaseIterable, Sendable, Hashable {
     case leading
@@ -425,6 +432,7 @@ public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
     public var opacity: Double?
     public var border: WidgetBorder?
     public var accentable: Bool?
+    public var monospacedDigit: Bool?
 
     public init(
         padding: Double? = nil,
@@ -438,7 +446,8 @@ public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
         lineLimit: Int? = nil,
         opacity: Double? = nil,
         border: WidgetBorder? = nil,
-        accentable: Bool? = nil
+        accentable: Bool? = nil,
+        monospacedDigit: Bool? = nil
     ) {
         self.padding = padding
         self.background = background
@@ -452,6 +461,7 @@ public struct WidgetNodeModifiers: Codable, Sendable, Hashable {
         self.opacity = opacity
         self.border = border
         self.accentable = accentable
+        self.monospacedDigit = monospacedDigit
     }
 }
 
@@ -471,6 +481,7 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
     public var valueTemplate: String?
     public var minValue: Double?
     public var maxValue: Double?
+    public var gaugeStyle: WidgetGaugeStyle?
     public var values: [Double]?
     public var valuesKey: String?
 
@@ -499,7 +510,7 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, type, children, spacing, alignment
-        case text, systemName, label, value, valueTemplate, minValue, maxValue, values, valuesKey
+        case text, systemName, label, value, valueTemplate, minValue, maxValue, gaugeStyle, values, valuesKey
         case url, action, stateKey
         case targetDate, dateStyle
         case imageURL, contentMode, columns, shapeKind, cornerRadius, chartType, labels, labelsKey, showAxes
@@ -519,6 +530,7 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
         valueTemplate: String? = nil,
         minValue: Double? = nil,
         maxValue: Double? = nil,
+        gaugeStyle: WidgetGaugeStyle? = nil,
         values: [Double]? = nil,
         valuesKey: String? = nil,
         url: String? = nil,
@@ -549,6 +561,7 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
         self.valueTemplate = valueTemplate
         self.minValue = minValue
         self.maxValue = maxValue
+        self.gaugeStyle = gaugeStyle
         self.values = values
         self.valuesKey = valuesKey
         self.url = url
@@ -582,6 +595,7 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
         self.valueTemplate = try container.decodeIfPresent(String.self, forKey: .valueTemplate)
         self.minValue = try container.decodeIfPresent(Double.self, forKey: .minValue)
         self.maxValue = try container.decodeIfPresent(Double.self, forKey: .maxValue)
+        self.gaugeStyle = try container.decodeIfPresent(WidgetGaugeStyle.self, forKey: .gaugeStyle)
         self.values = try container.decodeIfPresent([Double].self, forKey: .values)
         self.valuesKey = try container.decodeIfPresent(String.self, forKey: .valuesKey)
         self.url = try container.decodeIfPresent(String.self, forKey: .url)
