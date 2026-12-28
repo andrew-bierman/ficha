@@ -23,14 +23,14 @@ public enum FichaHeroCollageCatalog {
     ]
 
     public static let rowTwo: [FichaHeroCollageItem] = [
-        FichaHeroCollageItem(id: "habit-tally", document: FichaPresets.habitTallyGrid, family: .medium),
+        FichaHeroCollageItem(id: "api-metric", document: FichaPresets.apiMetricCard, family: .medium),
         FichaHeroCollageItem(id: "world-clock", document: FichaPresets.worldClockTrio, family: .medium),
         FichaHeroCollageItem(id: "watchlist", document: FichaPresets.fourAssetWatchlistGrid, family: .medium)
     ]
 
     public static let smallRow: [FichaHeroCollageItem] = [
         FichaHeroCollageItem(id: "serif-date", document: FichaPresets.editorialSerifDate, family: .small),
-        FichaHeroCollageItem(id: "shortcut-dock", document: FichaPresets.appShortcutDock, family: .small),
+        FichaHeroCollageItem(id: "quote-card", document: FichaPresets.editorialQuoteCard, family: .small),
         FichaHeroCollageItem(id: "ticker", document: FichaPresets.marketTickerSparkline, family: .small),
         FichaHeroCollageItem(id: "sticky-note", document: FichaPresets.pinnedStickyNote, family: .small)
     ]
