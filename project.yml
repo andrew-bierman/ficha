@@ -36,8 +36,11 @@ targets:
         DEVELOPMENT_TEAM: 666HGMV2LU
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Ficha
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         SWIFT_VERSION: "5.10"
         ENABLE_USER_SCRIPT_SANDBOXING: YES
 
@@ -50,6 +53,11 @@ targets:
       - path: Apps/FichaWidget
     entitlements:
       path: Apps/FichaWidget/FichaWidget.entitlements
+    info:
+      path: Apps/FichaWidget/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:
       - package: FichaCore
         product: FichaCore
@@ -62,6 +70,5 @@ targets:
         DEVELOPMENT_TEAM: 666HGMV2LU
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FichaWidget
-        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         SWIFT_VERSION: "5.10"
         SKIP_INSTALL: YES
