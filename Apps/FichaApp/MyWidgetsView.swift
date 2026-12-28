@@ -185,11 +185,11 @@ struct MyWidgetsView: View {
     @ToolbarContentBuilder
     private var importSheetFallbackToolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { showingImportSheet = false }
+            Button("Cancel", systemImage: "xmark") { showingImportSheet = false }
                 .keyboardShortcut(.cancelAction)
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("Import", action: importJSON)
+            Button("Import", systemImage: "square.and.arrow.down", action: importJSON)
                 .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.defaultAction)
         }
