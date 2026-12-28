@@ -1207,7 +1207,7 @@ public enum FichaPresets {
                             padding: 10,
                             background: "#1E293B",
                             cornerRadius: 14,
-                            frame: WidgetFrame(maxWidth: "infinity", height: 84)
+                            frame: WidgetFrame(height: 84, maxWidth: "infinity")
                         ),
                         zstackNode(
                             [
@@ -1563,10 +1563,11 @@ public enum FichaPresets {
                     ],
                     spacing: 4,
                     alignment: .leading,
-                    padding: 14
+                    padding: 14,
+                    frame: WidgetFrame(maxWidth: "infinity")
                 )
             ],
-            alignment: .bottomLeading,
+            alignment: .bottom,
             padding: 4,
             frame: WidgetFrame(maxWidth: "infinity", maxHeight: "infinity")
         )
@@ -3036,10 +3037,11 @@ public enum FichaPresets {
                     alignment: .leading,
                     padding: 8,
                     background: "#0F172A",
-                    cornerRadius: 10
+                    cornerRadius: 10,
+                    frame: WidgetFrame(maxWidth: "infinity")
                 )
             ],
-            alignment: .bottomLeading,
+            alignment: .bottom,
             padding: 8
         ),
         familyLayouts: [
@@ -3080,10 +3082,11 @@ public enum FichaPresets {
                         alignment: .leading,
                         padding: 10,
                         background: "#0F172A",
-                        cornerRadius: 12
+                        cornerRadius: 12,
+                        frame: WidgetFrame(maxWidth: "infinity")
                     )
                 ],
-                alignment: .bottomLeading,
+                alignment: .bottom,
                 padding: 10
             )
         ]
@@ -3136,7 +3139,7 @@ public enum FichaPresets {
                             hstackNode(
                                 [
                                     symbolNode("drop.fill", size: 11, accentable: true),
-                                    textNode("{{state.water_cups | 0}} / {{goal}} cups", size: 12, weight: .bold, accentable: true, monospacedDigit: true)
+                                    textNode("{{state.water_cups | 0}} / {{goal}} cups", size: 12, weight: .bold, monospacedDigit: true, accentable: true)
                                 ],
                                 spacing: 4
                             ),
@@ -3153,9 +3156,9 @@ public enum FichaPresets {
             .accessoryInline: hstackNode(
                 [
                     symbolNode("drop.fill", size: 11, accentable: true),
-                    textNode("{{state.water_cups | 0}}/{{goal}}", size: 12, weight: .bold, accentable: true, monospacedDigit: true),
+                    textNode("{{state.water_cups | 0}}/{{goal}}", size: 12, weight: .bold, monospacedDigit: true, accentable: true),
                     textNode("·", size: 12, accentable: true),
-                    textNode("{{countdown.2027-07-01}}d {{trip}}", size: 12, weight: .semibold, accentable: true, monospacedDigit: true)
+                    textNode("{{countdown.2027-07-01}}d {{trip}}", size: 12, weight: .semibold, monospacedDigit: true, accentable: true)
                 ],
                 spacing: 4
             )
