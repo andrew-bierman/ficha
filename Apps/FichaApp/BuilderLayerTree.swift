@@ -14,6 +14,10 @@ struct BuilderLayerRow: Identifiable {
     }
 
     var isRoot: Bool { path.isEmpty }
+
+    var hasChildren: Bool {
+        !(node.children ?? []).isEmpty
+    }
 }
 
 extension WidgetNodeType {
@@ -74,13 +78,16 @@ struct BuilderLayerTree: View {
     let onDelete: ([Int]) -> Void
     var onAddComponent: () -> Void = {}
 
+    /// Child-index paths whose descendants are currently hidden in the outline.
+    @State private var collapsedPaths: Set<[Int]> = []
+
     private var rows: [BuilderLayerRow] {
-        Self.flatten(root: root)
+        Self.flatten(root: root, collapsedPaths: collapsedPaths)
     }
 
     private var selectedRow: BuilderLayerRow? {
         guard let selectedPath else { return nil }
-        return rows.first { $0.path == selectedPath }
+        return Self.flatten(root: root).first { $0.path == selectedPath }
     }
 
     var body: some View {
@@ -105,7 +112,8 @@ struct BuilderLayerTree: View {
     }
 
     /// Depth-first list of nodes with their child-index paths. The root node has path `[]`.
-    static func flatten(root: WidgetNode) -> [BuilderLayerRow] {
+    /// Descendants of any path in `collapsedPaths` are omitted while the collapsed row remains visible.
+    static func flatten(root: WidgetNode, collapsedPaths: Set<[Int]> = []) -> [BuilderLayerRow] {
         var rows: [BuilderLayerRow] = []
         func append(_ node: WidgetNode, path: [Int], depth: Int, index: Int, count: Int) {
             rows.append(
@@ -117,6 +125,7 @@ struct BuilderLayerTree: View {
                     siblingCount: count
                 )
             )
+            guard !collapsedPaths.contains(path) else { return }
             let children = node.children ?? []
             for (childIndex, child) in children.enumerated() {
                 append(
@@ -132,48 +141,77 @@ struct BuilderLayerTree: View {
         return rows
     }
 
+    private func toggleCollapsed(_ path: [Int]) {
+        if collapsedPaths.contains(path) {
+            collapsedPaths.remove(path)
+        } else {
+            collapsedPaths.insert(path)
+        }
+    }
+
     @ViewBuilder
     private func rowView(_ row: BuilderLayerRow) -> some View {
         let isSelected = selectedPath == row.path
-        Button {
-            selectedPath = row.path
-        } label: {
-            HStack(spacing: 6) {
-                if row.depth > 0 {
-                    Color.clear.frame(width: CGFloat(row.depth) * 14, height: 1)
-                }
-                Image(systemName: row.node.type.layerSystemImage)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    .frame(width: 18)
-                Text(row.node.type.layerDisplayName)
-                    .font(.caption.weight(isSelected ? .semibold : .regular))
-                    .foregroundStyle(.primary)
-                let summary = Self.previewText(for: row.node)
-                if !summary.isEmpty {
-                    Text(summary)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
+        let isCollapsed = collapsedPaths.contains(row.path)
+        HStack(spacing: 2) {
+            if row.depth > 0 {
+                Color.clear.frame(width: CGFloat(row.depth) * 14, height: 1)
             }
-            .padding(.vertical, 5)
-            .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.clear, lineWidth: 1)
-            )
-            .contentShape(Rectangle())
+            if row.hasChildren {
+                Button {
+                    toggleCollapsed(row.path)
+                } label: {
+                    Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    Text(isCollapsed ? "Expand \(row.node.type.layerDisplayName)" : "Collapse \(row.node.type.layerDisplayName)")
+                )
+                .accessibilityValue(Text(isCollapsed ? "Collapsed" : "Expanded"))
+            } else {
+                Color.clear.frame(width: 20, height: 28)
+            }
+            Button {
+                selectedPath = row.path
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: row.node.type.layerSystemImage)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        .frame(width: 18)
+                    Text(row.node.type.layerDisplayName)
+                        .font(.caption.weight(isSelected ? .semibold : .regular))
+                        .foregroundStyle(.primary)
+                    let summary = Self.previewText(for: row.node)
+                    if !summary.isEmpty {
+                        Text(summary)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 5)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.clear, lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(Self.accessibilityLabel(for: row.node, isSelected: isSelected)))
+            .accessibilityAddTraits(isSelected ? .isSelected : AccessibilityTraits())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(Self.accessibilityLabel(for: row.node, isSelected: isSelected)))
-        .accessibilityAddTraits(isSelected ? .isSelected : AccessibilityTraits())
     }
 
     @ViewBuilder
