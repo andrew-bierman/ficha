@@ -149,6 +149,18 @@ struct WidgetEditorView: View {
         .toolbar {
             #if os(iOS) && compiler(>=6.4)
             if #available(iOS 27.0, *) {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Button("Undo", systemImage: "arrow.uturn.backward") {
+                        builder.undo()
+                    }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(!builder.canUndo)
+                    Button("Redo", systemImage: "arrow.uturn.forward") {
+                        builder.redo()
+                    }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                    .disabled(!builder.canRedo)
+                }
                 ToolbarItem(placement: .topBarPinnedTrailing) {
                     Button("Save", systemImage: "checkmark", action: saveChanges)
                         .keyboardShortcut("s", modifiers: .command)
@@ -354,6 +366,20 @@ struct WidgetEditorView: View {
             Button("Save", systemImage: "checkmark", action: saveChanges)
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(!builder.jsonErrors.isEmpty)
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("Undo", systemImage: "arrow.uturn.backward") {
+                builder.undo()
+            }
+            .keyboardShortcut("z", modifiers: .command)
+            .disabled(!builder.canUndo)
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("Redo", systemImage: "arrow.uturn.forward") {
+                builder.redo()
+            }
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .disabled(!builder.canRedo)
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("Export JSON", systemImage: "square.and.arrow.up") {
