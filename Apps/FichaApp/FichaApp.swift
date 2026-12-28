@@ -21,7 +21,8 @@ struct FichaApp: App {
 struct ContentView: View {
     @Bindable var store: FichaStore
     @State private var selectedTab: AppTab = .gallery
-    @State private var editorDocumentID: UUID?
+    /// Shared document selection between My Widgets, Gallery Customize, and the Customizer tab.
+    @State private var activeWidgetID: UUID?
 
     enum AppTab: Hashable {
         case gallery
@@ -34,11 +35,12 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             GalleryView(
                 store: store,
-                onAdded: {
+                onAdded: { document in
+                    activeWidgetID = document.id
                     selectedTab = .myWidgets
                 },
                 onCustomize: { document in
-                    editorDocumentID = document.id
+                    activeWidgetID = document.id
                     selectedTab = .customizer
                 }
             )
@@ -47,7 +49,7 @@ struct ContentView: View {
             }
             .tag(AppTab.gallery)
 
-            MyWidgetsView(store: store)
+            MyWidgetsView(store: store, selectedID: $activeWidgetID)
                 .tabItem {
                     Label("My Widgets", systemImage: "rectangle.stack.fill")
                 }
@@ -72,11 +74,17 @@ struct ContentView: View {
                 .tag(AppTab.settings)
         }
         .sidebarAdaptableTabViewStyle()
+        .onAppear {
+            if activeWidgetID == nil {
+                activeWidgetID = store.documents.first?.id
+            }
+        }
     }
 
-    /// The document chosen from Gallery's Customize action, falling back to the first saved widget.
+    /// The document chosen from Gallery's Customize action or My Widgets selection, falling back to
+    /// the first saved widget so the Customizer tab always has something to edit.
     private var customizerDocument: WidgetDocument? {
-        if let editorDocumentID, let selected = store.document(id: editorDocumentID) {
+        if let activeWidgetID, let selected = store.document(id: activeWidgetID) {
             return selected
         }
         return store.documents.first
