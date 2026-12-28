@@ -17,19 +17,23 @@ public struct FichaDocumentView: View {
     public let data: [String: Any]
     public let images: [String: Data]
     public let now: Date
+    /// Child-index path of the node highlighted by the builder (root is `[]`); `nil` disables highlighting.
+    public let selectedPath: [Int]?
 
     public init(
         document: WidgetDocument,
         family: WidgetFamilyKind? = nil,
         data: [String: Any] = [:],
         images: [String: Data] = [:],
-        now: Date = Date()
+        now: Date = Date(),
+        selectedPath: [Int]? = nil
     ) {
         self.document = document
         self.family = family ?? document.family
         self.data = data
         self.images = images
         self.now = now
+        self.selectedPath = selectedPath
     }
 
     public var body: some View {
@@ -41,7 +45,8 @@ public struct FichaDocumentView: View {
                 accentHex: document.accentHex,
                 data: data,
                 images: images,
-                now: now
+                now: now,
+                selectedPath: selectedPath
             )
         }
 
@@ -86,6 +91,12 @@ public struct FichaNodeRenderer: View {
     public let data: [String: Any]
     public let images: [String: Data]
     public let now: Date
+    /// Child-index path of the node highlighted by the builder; `nil` disables highlighting.
+    public let selectedPath: [Int]?
+    /// Stroke/fill tint used for the selection highlight; defaults to the document accent color.
+    public let selectionTint: Color
+    /// Child-index path of this node relative to the rendered root.
+    private let path: [Int]
 
     private let engine = FichaTemplateEngine()
 
@@ -94,29 +105,43 @@ public struct FichaNodeRenderer: View {
         accentHex: String = "#38BDF8",
         data: [String: Any] = [:],
         images: [String: Data] = [:],
-        now: Date = Date()
+        now: Date = Date(),
+        selectedPath: [Int]? = nil,
+        selectionTint: Color? = nil,
+        path: [Int] = []
     ) {
         self.node = node
         self.accentHex = accentHex
         self.data = data
         self.images = images
         self.now = now
+        self.selectedPath = selectedPath
+        self.selectionTint = selectionTint ?? Color(hex: accentHex) ?? .accentColor
+        self.path = path
     }
 
     public var body: some View {
         let modified = coreView
             .modifier(FichaNodeModifierApplier(modifiers: node.modifiers))
 
-        if let rawURL = node.url?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !rawURL.isEmpty,
-           let destination = URL(string: rawURL),
-           FichaURLPolicy.isAllowedLinkURL(destination) {
-            Link(destination: destination) {
+        Group {
+            if let rawURL = node.url?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !rawURL.isEmpty,
+               let destination = URL(string: rawURL),
+               FichaURLPolicy.isAllowedLinkURL(destination) {
+                Link(destination: destination) {
+                    modified
+                }
+            } else {
                 modified
             }
-        } else {
-            modified
         }
+        .modifier(
+            FichaNodeSelectionOverlay(
+                isSelected: selectedPath == path,
+                tint: selectionTint
+            )
+        )
     }
 
     @ViewBuilder
@@ -127,8 +152,17 @@ public struct FichaNodeRenderer: View {
                 alignment: node.alignment?.horizontalAlignment ?? .center,
                 spacing: node.spacing.map { CGFloat(min(max($0, 0), 200)) }
             ) {
-                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
-                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
+                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { index, child in
+                    FichaNodeRenderer(
+                        node: child,
+                        accentHex: accentHex,
+                        data: data,
+                        images: images,
+                        now: now,
+                        selectedPath: selectedPath,
+                        selectionTint: selectionTint,
+                        path: path + [index]
+                    )
                 }
             }
 
@@ -137,15 +171,33 @@ public struct FichaNodeRenderer: View {
                 alignment: node.alignment?.verticalAlignment ?? .center,
                 spacing: node.spacing.map { CGFloat(min(max($0, 0), 200)) }
             ) {
-                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
-                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
+                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { index, child in
+                    FichaNodeRenderer(
+                        node: child,
+                        accentHex: accentHex,
+                        data: data,
+                        images: images,
+                        now: now,
+                        selectedPath: selectedPath,
+                        selectionTint: selectionTint,
+                        path: path + [index]
+                    )
                 }
             }
 
         case .zstack:
             ZStack(alignment: node.alignment?.zAlignment ?? .center) {
-                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
-                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
+                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { index, child in
+                    FichaNodeRenderer(
+                        node: child,
+                        accentHex: accentHex,
+                        data: data,
+                        images: images,
+                        now: now,
+                        selectedPath: selectedPath,
+                        selectionTint: selectionTint,
+                        path: path + [index]
+                    )
                 }
             }
 
@@ -154,8 +206,17 @@ public struct FichaNodeRenderer: View {
             let spacing = CGFloat(min(max(node.spacing ?? 8, 0), 200))
             let gridColumns = Array(repeating: GridItem(.flexible(), spacing: spacing), count: columnCount)
             LazyVGrid(columns: gridColumns, alignment: node.alignment?.horizontalAlignment ?? .center, spacing: spacing) {
-                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
-                    FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
+                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { index, child in
+                    FichaNodeRenderer(
+                        node: child,
+                        accentHex: accentHex,
+                        data: data,
+                        images: images,
+                        now: now,
+                        selectedPath: selectedPath,
+                        selectionTint: selectionTint,
+                        path: path + [index]
+                    )
                 }
             }
 
@@ -297,8 +358,17 @@ public struct FichaNodeRenderer: View {
             Button(intent: FichaActionIntent(action: action, fallbackStateKey: node.stateKey)) {
                 if let children = node.children, !children.isEmpty {
                     HStack(spacing: CGFloat(min(max(node.spacing ?? 6, 0), 200))) {
-                        ForEach(Array(children.enumerated()), id: \.offset) { _, child in
-                            FichaNodeRenderer(node: child, accentHex: accentHex, data: data, images: images, now: now)
+                        ForEach(Array(children.enumerated()), id: \.offset) { index, child in
+                            FichaNodeRenderer(
+                                node: child,
+                                accentHex: accentHex,
+                                data: data,
+                                images: images,
+                                now: now,
+                                selectedPath: selectedPath,
+                                selectionTint: selectionTint,
+                                path: path + [index]
+                            )
                         }
                     }
                 } else {
@@ -677,6 +747,34 @@ private struct FichaCircularGaugeView: View {
             Text(label)
         } currentValueLabel: {
             Text("\(percent)%")
+        }
+    }
+}
+
+/// Draws a builder selection ring/fill around the matched node without changing layout.
+private struct FichaNodeSelectionOverlay: ViewModifier {
+    let isSelected: Bool
+    let tint: Color
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isSelected {
+            content
+                .overlay {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(tint.opacity(0.12))
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(tint, lineWidth: 2.5)
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
+                            .padding(1.5)
+                    }
+                    .allowsHitTesting(false)
+                    .shadow(color: tint.opacity(0.5), radius: 4)
+                }
+        } else {
+            content
         }
     }
 }
