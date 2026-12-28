@@ -1,0 +1,279 @@
+import SwiftUI
+import FichaCore
+
+/// A single flattened row in the builder's layer tree, addressed by child-index path.
+struct BuilderLayerRow: Identifiable {
+    let path: [Int]
+    let node: WidgetNode
+    let depth: Int
+    let siblingIndex: Int
+    let siblingCount: Int
+
+    var id: String {
+        path.isEmpty ? "root" : path.map(String.init).joined(separator: ".")
+    }
+
+    var isRoot: Bool { path.isEmpty }
+}
+
+private extension WidgetNodeType {
+    var layerDisplayName: String {
+        switch self {
+        case .vstack: "VStack"
+        case .hstack: "HStack"
+        case .zstack: "ZStack"
+        case .grid: "Grid"
+        case .spacer: "Spacer"
+        case .divider: "Divider"
+        case .text: "Text"
+        case .liveDate: "Live Date"
+        case .symbol: "Symbol"
+        case .image: "Image"
+        case .gauge: "Gauge"
+        case .badge: "Badge"
+        case .sparkline: "Sparkline"
+        case .chart: "Chart"
+        case .shape: "Shape"
+        case .button: "Button"
+        case .toggle: "Toggle"
+        }
+    }
+
+    var layerSystemImage: String {
+        switch self {
+        case .vstack: "arrow.up.and.down"
+        case .hstack: "arrow.left.and.right"
+        case .zstack: "square.on.square"
+        case .grid: "square.grid.2x2"
+        case .spacer: "arrow.up.and.down.and.arrow.left.and.right"
+        case .divider: "minus"
+        case .text: "textformat"
+        case .liveDate: "clock"
+        case .symbol: "star"
+        case .image: "photo"
+        case .gauge: "gauge.medium"
+        case .badge: "tag"
+        case .sparkline: "chart.xyaxis.line"
+        case .chart: "chart.bar"
+        case .shape: "circle"
+        case .button: "hand.tap"
+        case .toggle: "switch.2"
+        }
+    }
+}
+
+/// Hierarchical outline of a widget's node tree with tap-to-select and structural editing actions.
+/// Operates purely on `WidgetNode` child-index paths (`[Int]`) so it can be driven by any builder state.
+struct BuilderLayerTree: View {
+    let root: WidgetNode
+    @Binding var selectedPath: [Int]?
+    let onMoveUp: ([Int]) -> Void
+    let onMoveDown: ([Int]) -> Void
+    let onDuplicate: ([Int]) -> Void
+    let onWrap: ([Int], WidgetNodeType) -> Void
+    let onDelete: ([Int]) -> Void
+    var onAddComponent: () -> Void = {}
+
+    private var rows: [BuilderLayerRow] {
+        Self.flatten(root: root)
+    }
+
+    private var selectedRow: BuilderLayerRow? {
+        guard let selectedPath else { return nil }
+        return rows.first { $0.path == selectedPath }
+    }
+
+    var body: some View {
+        Section("Layers") {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(rows) { row in
+                    rowView(row)
+                }
+            }
+            .padding(.vertical, 4)
+
+            Button("Add Component", systemImage: "plus", action: onAddComponent)
+        }
+
+        if let selectedRow {
+            Section {
+                nodeActions(for: selectedRow)
+            } header: {
+                Text("Selected Layer")
+            }
+        }
+    }
+
+    /// Depth-first list of nodes with their child-index paths. The root node has path `[]`.
+    static func flatten(root: WidgetNode) -> [BuilderLayerRow] {
+        var rows: [BuilderLayerRow] = []
+        func append(_ node: WidgetNode, path: [Int], depth: Int, index: Int, count: Int) {
+            rows.append(
+                BuilderLayerRow(
+                    path: path,
+                    node: node,
+                    depth: depth,
+                    siblingIndex: index,
+                    siblingCount: count
+                )
+            )
+            let children = node.children ?? []
+            for (childIndex, child) in children.enumerated() {
+                append(
+                    child,
+                    path: path + [childIndex],
+                    depth: depth + 1,
+                    index: childIndex,
+                    count: children.count
+                )
+            }
+        }
+        append(root, path: [], depth: 0, index: 0, count: 1)
+        return rows
+    }
+
+    @ViewBuilder
+    private func rowView(_ row: BuilderLayerRow) -> some View {
+        let isSelected = selectedPath == row.path
+        Button {
+            selectedPath = row.path
+        } label: {
+            HStack(spacing: 6) {
+                if row.depth > 0 {
+                    Color.clear.frame(width: CGFloat(row.depth) * 14, height: 1)
+                }
+                Image(systemName: row.node.type.layerSystemImage)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .frame(width: 18)
+                Text(row.node.type.layerDisplayName)
+                    .font(.caption.weight(isSelected ? .semibold : .regular))
+                    .foregroundStyle(.primary)
+                let summary = Self.previewText(for: row.node)
+                if !summary.isEmpty {
+                    Text(summary)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 5)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(isSelected ? Color.accentColor.opacity(0.65) : Color.clear, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(Self.accessibilityLabel(for: row.node, isSelected: isSelected)))
+        .accessibilityAddTraits(isSelected ? .isSelected : AccessibilityTraits())
+    }
+
+    @ViewBuilder
+    private func nodeActions(for row: BuilderLayerRow) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            let summary = Self.previewText(for: row.node)
+            Text(summary.isEmpty ? row.node.type.layerDisplayName : "\(row.node.type.layerDisplayName) · \(summary)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 130), spacing: 8, alignment: .leading)],
+                alignment: .leading,
+                spacing: 8
+            ) {
+                Button("Move Up", systemImage: "arrow.up") {
+                    onMoveUp(row.path)
+                }
+                .disabled(row.isRoot || row.siblingIndex == 0)
+
+                Button("Move Down", systemImage: "arrow.down") {
+                    onMoveDown(row.path)
+                }
+                .disabled(row.isRoot || row.siblingIndex >= row.siblingCount - 1)
+
+                Button("Duplicate", systemImage: "plus.square.on.square") {
+                    onDuplicate(row.path)
+                }
+                .disabled(row.isRoot)
+
+                Menu {
+                    Button("VStack", systemImage: "arrow.up.and.down") {
+                        onWrap(row.path, .vstack)
+                    }
+                    Button("HStack", systemImage: "arrow.left.and.right") {
+                        onWrap(row.path, .hstack)
+                    }
+                    Button("ZStack", systemImage: "square.on.square") {
+                        onWrap(row.path, .zstack)
+                    }
+                } label: {
+                    Label("Wrap In", systemImage: "square.stack.3d.down.right")
+                }
+                .disabled(row.isRoot)
+
+                Button(role: .destructive) {
+                    onDelete(row.path)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .disabled(row.isRoot)
+            }
+        }
+    }
+
+    static func previewText(for node: WidgetNode) -> String {
+        func clean(_ raw: String?) -> String {
+            guard let raw else { return "" }
+            return raw
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "\n", with: " ")
+        }
+
+        switch node.type {
+        case .text:
+            return clean(node.text)
+        case .liveDate:
+            return clean(node.dateStyle?.rawValue ?? "live date")
+        case .symbol:
+            return clean(node.systemName ?? node.label)
+        case .image:
+            return clean(node.label ?? node.imageURL)
+        case .badge:
+            return clean(node.text ?? node.label ?? node.systemName)
+        case .gauge:
+            return clean(node.label ?? node.valueTemplate ?? node.value.map { String($0) })
+        case .sparkline:
+            if let key = node.valuesKey { return clean(key) }
+            return clean(node.values.map { "\($0.count) values" })
+        case .chart:
+            return clean(node.valuesKey ?? node.chartType?.rawValue)
+        case .shape:
+            return clean(node.shapeKind?.rawValue)
+        case .button:
+            return clean(node.label ?? node.text ?? node.action?.type.rawValue)
+        case .toggle:
+            return clean(node.label ?? node.stateKey ?? node.text)
+        case .grid:
+            return clean(node.columns.map { "\($0) columns" })
+        case .vstack, .hstack, .zstack:
+            return clean(node.children.map { "\($0.count) children" })
+        case .spacer, .divider:
+            return ""
+        }
+    }
+
+    private static func accessibilityLabel(for node: WidgetNode, isSelected: Bool) -> String {
+        let summary = previewText(for: node)
+        let base = summary.isEmpty ? node.type.layerDisplayName : "\(node.type.layerDisplayName), \(summary)"
+        return isSelected ? "\(base), selected" : base
+    }
+}
