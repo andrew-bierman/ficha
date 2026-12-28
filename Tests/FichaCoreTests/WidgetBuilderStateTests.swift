@@ -212,6 +212,41 @@ final class WidgetBuilderStateTests: XCTestCase {
         XCTAssertEqual(state.activeFamily, .large)
     }
 
+    func testUndoRedoJSONFamilyChangeRestoresActiveFamily() {
+        var medium = makeDocument()
+        medium.family = .medium
+        let state = WidgetBuilderState(document: makeDocument())
+        XCTAssertEqual(state.activeFamily, .small)
+
+        XCTAssertTrue(state.setJSONText(WidgetBuilderState.canonicalJSON(for: medium)))
+        XCTAssertEqual(state.activeFamily, .medium)
+
+        state.undo()
+        XCTAssertEqual(state.document.family, .small)
+        XCTAssertEqual(state.activeFamily, .small)
+
+        state.redo()
+        XCTAssertEqual(state.document.family, .medium)
+        XCTAssertEqual(state.activeFamily, .medium)
+
+        // If the user is previewing a non-primary family, a JSON edit to the primary family
+        // must not steal the active preview family on edit, undo, or redo.
+        var large = makeDocument()
+        large.family = .large
+        let state2 = WidgetBuilderState(document: makeDocument())
+        state2.setActiveFamily(.extraLarge)
+        XCTAssertTrue(state2.setJSONText(WidgetBuilderState.canonicalJSON(for: large)))
+        XCTAssertEqual(state2.activeFamily, .extraLarge)
+
+        state2.undo()
+        XCTAssertEqual(state2.document.family, .small)
+        XCTAssertEqual(state2.activeFamily, .extraLarge)
+
+        state2.redo()
+        XCTAssertEqual(state2.document.family, .large)
+        XCTAssertEqual(state2.activeFamily, .extraLarge)
+    }
+
     func testJSONEditPrunesStaleSelection() {
         var doc = makeDocument()
         doc.root = WidgetNode(id: "simple", type: .text, text: "One")
@@ -278,8 +313,8 @@ final class WidgetBuilderStateTests: XCTestCase {
         XCTAssertTrue(state.canUndo)
 
         let appendedPath = state.insert(WidgetNode(id: "new-child", type: .text, text: "Child"), intoParentAt: [2])
-        XCTAssertEqual(appendedPath, [2, 1])
-        XCTAssertEqual(state.selectedPath, [2, 1])
+        XCTAssertEqual(appendedPath, [2, 2])
+        XCTAssertEqual(state.selectedPath, [2, 2])
         XCTAssertEqual(state.document.root.children?[2].children?.last?.id, "new-child")
 
         state.undo()
@@ -287,7 +322,7 @@ final class WidgetBuilderStateTests: XCTestCase {
         XCTAssertEqual(state.selectedPath, [0])
         state.redo()
         XCTAssertEqual(state.document.root.children?[2].children?.count, 3)
-        XCTAssertEqual(state.selectedPath, [2, 1])
+        XCTAssertEqual(state.selectedPath, [2, 2])
     }
 
     func testInsertRejectsInvalidParentsAndIndexesWithoutRecordingUndo() {

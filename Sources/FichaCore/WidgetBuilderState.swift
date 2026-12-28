@@ -517,7 +517,13 @@ public final class WidgetBuilderState {
     }
 
     private func restore(_ snapshot: Snapshot) {
+        let currentPrimaryFamily = document.family
         document = snapshot.document
+        // When the user was viewing the primary family, keep activeFamily following document.family
+        // so undoing/redoing a JSON edit that changed `family` also restores the previewed family.
+        if activeFamily == currentPrimaryFamily {
+            activeFamily = snapshot.document.family
+        }
         jsonText = snapshot.jsonText
         jsonErrors = validator.validate(document)
         selectedPath = snapshot.selectedPath
