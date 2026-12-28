@@ -5,7 +5,7 @@
 <h1 align="center">Ficha</h1>
 
 <p align="center">
-  A 100% native SwiftUI + WidgetKit app for iOS, iPadOS, and macOS that renders customizable Home Screen, Lock Screen, and Desktop widgets from declarative JSON specs.
+  Create custom Home Screen, Lock Screen, and Mac desktop widgets with a live visual studio, 33 built-in presets, and two-way JSON editing.
 </p>
 
 <p align="center">
