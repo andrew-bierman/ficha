@@ -187,6 +187,90 @@ final class FichaFullSchemaTests: XCTestCase {
         XCTAssertEqual(entries[0].data["env"] as? String, "prod")
     }
 
+    func testGaugeStyleRoundTripAndLegacyLinearDefault() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let decoder = JSONDecoder()
+
+        for style in WidgetGaugeStyle.allCases {
+            let node = WidgetNode(type: .gauge, label: "Progress", value: 0.4, gaugeStyle: style)
+            let data = try encoder.encode(node)
+            let json = String(decoding: data, as: UTF8.self)
+            XCTAssertTrue(json.contains("\"gaugeStyle\":\"\(style.rawValue)\""), json)
+
+            let decoded = try decoder.decode(WidgetNode.self, from: data)
+            XCTAssertEqual(decoded.gaugeStyle, style)
+            XCTAssertEqual(decoded.gaugeStyle ?? .linear, style)
+        }
+
+        // Existing JSON without gaugeStyle stays valid and defaults to linear.
+        let legacyJSON = """
+        { "type": "gauge", "label": "Battery", "value": 0.6, "minValue": 0, "maxValue": 1 }
+        """
+        let legacy = try decoder.decode(WidgetNode.self, from: Data(legacyJSON.utf8))
+        XCTAssertNil(legacy.gaugeStyle)
+        XCTAssertEqual(legacy.gaugeStyle ?? .linear, .linear)
+        XCTAssertTrue(validator.validate(WidgetDocument(name: "Legacy Gauge", root: legacy)).isEmpty)
+
+        let circularNode = WidgetNode(type: .gauge, label: "Hydration", value: 6, minValue: 0, maxValue: 8, gaugeStyle: .circular)
+        let circularDoc = WidgetDocument(name: "Circular Gauge", root: circularNode)
+        XCTAssertTrue(validator.validate(circularDoc).isEmpty)
+    }
+
+    func testMonospacedDigitModifierRoundTripAndLegacyDecode() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let decoder = JSONDecoder()
+
+        for flag in [true, false] {
+            let modifiers = WidgetNodeModifiers(monospacedDigit: flag)
+            let data = try encoder.encode(modifiers)
+            let json = String(decoding: data, as: UTF8.self)
+            XCTAssertTrue(json.contains("\"monospacedDigit\":\(flag)"), json)
+
+            let decoded = try decoder.decode(WidgetNodeModifiers.self, from: data)
+            XCTAssertEqual(decoded.monospacedDigit, flag)
+        }
+
+        // Legacy modifiers without monospacedDigit still decode and leave it nil (off).
+        let legacy = try decoder.decode(WidgetNodeModifiers.self, from: Data("{ \"padding\": 8 }".utf8))
+        XCTAssertNil(legacy.monospacedDigit)
+
+        let node = WidgetNode(type: .text, text: "12:45", modifiers: WidgetNodeModifiers(monospacedDigit: true))
+        let doc = WidgetDocument(name: "Monospaced Clock", root: node)
+        let roundTripped = try decoder.decode(WidgetDocument.self, from: try encoder.encode(doc))
+        XCTAssertEqual(roundTripped.root.modifiers?.monospacedDigit, true)
+        XCTAssertTrue(validator.validate(roundTripped).isEmpty)
+    }
+
+    func testSchemaUpgradesDecodeInOneJSONDocument() {
+        let json = """
+        {
+          "name": "Upgraded Gauge",
+          "family": "medium",
+          "root": {
+            "type": "gauge",
+            "label": "Year Progress",
+            "valueTemplate": "{{date.yearProgress}}",
+            "minValue": 0,
+            "maxValue": 1,
+            "gaugeStyle": "circularCapacity",
+            "modifiers": { "monospacedDigit": true, "accentable": true }
+          }
+        }
+        """
+
+        let result = validator.validateJSON(json)
+        switch result {
+        case .success(let doc):
+            XCTAssertEqual(doc.root.gaugeStyle, .circularCapacity)
+            XCTAssertEqual(doc.root.modifiers?.monospacedDigit, true)
+            XCTAssertEqual(doc.root.valueTemplate, "{{date.yearProgress}}")
+        case .failure(let failure):
+            XCTFail("Expected valid upgraded JSON, got: \(failure.errors)")
+        }
+    }
+
     func testFichaStateStoreOperations() {
         let suite = "com.biermancollective.ficha.statetests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
