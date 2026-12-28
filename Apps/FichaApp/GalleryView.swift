@@ -116,7 +116,6 @@ struct GalleryView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .duoHorizontalAxisBehavior()
             .accessibilityLabel(Text("Widget family filter"))
         }
     }
@@ -269,7 +268,6 @@ private struct PresetCard: View {
                         }
                     }
                     .pickerStyle(.menu)
-                    .duoHorizontalAxisBehavior()
                     .accessibilityLabel(Text("Preview family for \(preset.name)"))
                 }
             }

@@ -139,17 +139,4 @@ extension View {
         self
         #endif
     }
-
-    @ViewBuilder
-    func duoHorizontalAxisBehavior() -> some View {
-        #if os(iOS) && compiler(>=6.4)
-        if #available(iOS 27.1, *) {
-            self.axisBehavior(.horizontalOnly)
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
-    }
 }
