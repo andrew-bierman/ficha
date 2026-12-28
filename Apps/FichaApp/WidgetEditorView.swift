@@ -16,6 +16,7 @@ private enum StudioMode: String, CaseIterable, Identifiable {
     }
 }
 
+@MainActor
 struct WidgetEditorView: View {
     @Bindable var store: FichaStore
 
