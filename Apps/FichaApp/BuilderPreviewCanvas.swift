@@ -95,13 +95,12 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
         VStack(spacing: 8) {
             controls
             previewSurface
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.regularMaterial)
-        .overlay(alignment: .bottom) {
             Divider()
         }
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(.regularMaterial)
     }
 
     private var controls: some View {
