@@ -5,10 +5,31 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
+  qa-lint:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate shell scripts, ASC metadata, AppIcon catalog, and project.yml
+        run: |
+          for s in scripts/*.sh ci_scripts/*.sh; do bash -n "$s"; done
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
+          python3 scripts/validate-release-config.py
+
+  swift-test:
     if: github.event.repository.private == false
     runs-on: macos-26
+    timeout-minutes: 15
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
@@ -17,9 +38,46 @@ jobs:
       - name: Run FichaCore tests
         run: swift test
 
-      - name: Generate Xcode project and build macOS + iOS Simulator
+  build-macos:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project and build macOS
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
           xcodebuild -project Ficha.xcodeproj -scheme FichaApp -destination 'platform=macOS' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO -jobs 3 CODE_SIGNING_ALLOWED=NO build
+
+  build-ios-sim:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project and build iOS Simulator
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
           xcodebuild -project Ficha.xcodeproj -scheme FichaApp -destination 'generic/platform=iOS Simulator' -jobs 3 CODE_SIGNING_ALLOWED=NO build
+
+  verify:
+    if: always() && github.event.repository.private == false
+    needs: [qa-lint, swift-test, build-macos, build-ios-sim]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require all CI checks to pass
+        env:
+          QA: ${{ needs.qa-lint.result }}
+          TEST: ${{ needs.swift-test.result }}
+          MACOS: ${{ needs.build-macos.result }}
+          IOS: ${{ needs.build-ios-sim.result }}
+        run: test "$QA/$TEST/$MACOS/$IOS" = "success/success/success/success"
