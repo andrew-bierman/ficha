@@ -9,12 +9,19 @@ struct GalleryView: View {
 
     @State private var addedToast: String?
     @State private var searchText = ""
-    @State private var selectedCategory: GalleryCategory?
+    @State private var selectedCategory: PresetCategory?
     @State private var selectedFamily: FamilyFilter = .all
 
-    private var filteredEntries: [GalleryEntry] {
+    /// Categories that actually have presets; excludes a sentinel `.all` case if the enum defines one.
+    private var catalogCategories: [PresetCategory] {
+        PresetCategory.allCases.filter { category in
+            FichaPresets.catalog.contains { $0.category == category }
+        }
+    }
+
+    private var filteredEntries: [PresetCatalogEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return galleryEntries.filter { entry in
+        return FichaPresets.catalog.filter { entry in
             let matchesCategory = selectedCategory == nil || entry.category == selectedCategory
             let matchesFamily = selectedFamily.matches(entry.document)
             let matchesSearch: Bool
@@ -94,7 +101,7 @@ struct GalleryView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     categoryChip(for: nil)
-                    ForEach(GalleryCategory.allCases) { category in
+                    ForEach(catalogCategories) { category in
                         categoryChip(for: category)
                     }
                 }
@@ -114,7 +121,7 @@ struct GalleryView: View {
         }
     }
 
-    private func categoryChip(for category: GalleryCategory?) -> some View {
+    private func categoryChip(for category: PresetCategory?) -> some View {
         let isSelected = selectedCategory == category
         let title = category?.title ?? "All"
         let systemImage = category?.systemImage ?? "square.grid.2x2"
@@ -162,118 +169,6 @@ struct GalleryView: View {
         let copy = makeCopy(of: preset)
         onCustomize(copy)
     }
-}
-
-// MARK: - Temporary catalog adapters
-
-// Until FichaCore's PresetCatalogEntry/PresetCategory lands, derive gallery metadata from `FichaPresets.all`
-// so the gallery upgrades can compile and land independently. Replace with FichaPresets.catalog once available.
-
-private enum GalleryCategory: String, CaseIterable, Identifiable {
-    case clocks
-    case countdowns
-    case habits
-    case launchers
-    case developer
-    case weather
-    case finance
-    case notesPhotos
-    case lockScreen
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .clocks: "Clocks & Time"
-        case .countdowns: "Countdowns & Progress"
-        case .habits: "Habits & Checklists"
-        case .launchers: "Launchers & Smart Home"
-        case .developer: "Developer & API"
-        case .weather: "Weather & Environment"
-        case .finance: "Finance & Markets"
-        case .notesPhotos: "Quotes, Notes & Photos"
-        case .lockScreen: "Lock Screen & StandBy"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .clocks: "clock.fill"
-        case .countdowns: "timer"
-        case .habits: "checklist"
-        case .launchers: "square.grid.2x2.fill"
-        case .developer: "chevron.left.forwardslash.chevron.right"
-        case .weather: "cloud.sun.fill"
-        case .finance: "chart.line.uptrend.xyaxis"
-        case .notesPhotos: "quote.bubble.fill"
-        case .lockScreen: "lock.fill"
-        }
-    }
-}
-
-private struct GalleryEntry: Identifiable {
-    let id: UUID
-    let document: WidgetDocument
-    let category: GalleryCategory
-    let subtitle: String
-    let tags: [String]
-}
-
-private let galleryEntries: [GalleryEntry] = FichaPresets.all.map(makeGalleryEntry)
-
-private func makeGalleryEntry(for document: WidgetDocument) -> GalleryEntry {
-    let category: GalleryCategory
-    let subtitle: String
-    let tags: [String]
-    switch document.name {
-    case "Minimal Clock":
-        category = .clocks
-        subtitle = "Rounded time and date on a dark gradient"
-        tags = ["clock", "time", "minimal"]
-    case "API Metric Card":
-        category = .developer
-        subtitle = "Service status, req/min KPI, and delta pill"
-        tags = ["api", "metrics", "developer"]
-    case "Launch Countdown":
-        category = .countdowns
-        subtitle = "Days left plus readiness gauge"
-        tags = ["countdown", "launch"]
-    case "Sparkline Monitor":
-        category = .developer
-        subtitle = "Cluster latency sparkline"
-        tags = ["sparkline", "monitor", "developer"]
-    case "Daily Focus":
-        category = .launchers
-        subtitle = "Top priorities and daily progress"
-        tags = ["focus", "productivity"]
-    case "Interactive Habit Counter":
-        category = .habits
-        subtitle = "Hydration counter with buttons and reminder"
-        tags = ["habit", "counter", "hydration"]
-    case "Lock Screen Focus":
-        category = .lockScreen
-        subtitle = "Ticking timer across Lock Screen families"
-        tags = ["lock screen", "timer"]
-    case "Live Launch Timer":
-        category = .countdowns
-        subtitle = "Ticking relative timer with widget URL"
-        tags = ["timer", "launch"]
-    case "Weekly Metrics & Grid":
-        category = .developer
-        subtitle = "Bar chart and three-stat grid"
-        tags = ["weekly", "chart", "metrics"]
-    default:
-        category = .clocks
-        subtitle = "Curated preset"
-        tags = ["preset"]
-    }
-    return GalleryEntry(
-        id: document.id,
-        document: document,
-        category: category,
-        subtitle: subtitle,
-        tags: tags
-    )
 }
 
 private enum FamilyFilter: String, CaseIterable, Identifiable {
@@ -324,7 +219,7 @@ private func availableFamilies(for document: WidgetDocument) -> [WidgetFamilyKin
 }
 
 private struct PresetCard: View {
-    let entry: GalleryEntry
+    let entry: PresetCatalogEntry
     let onUse: () -> Void
     let onCustomize: () -> Void
 
@@ -336,7 +231,7 @@ private struct PresetCard: View {
     private var families: [WidgetFamilyKind] { availableFamilies(for: preset) }
 
     init(
-        entry: GalleryEntry,
+        entry: PresetCatalogEntry,
         onUse: @escaping () -> Void,
         onCustomize: @escaping () -> Void
     ) {
