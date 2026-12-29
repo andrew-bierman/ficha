@@ -2,7 +2,7 @@ import XCTest
 @testable import FichaCore
 
 final class FichaPresetsTests: XCTestCase {
-    private let expectedPresetCount = 53
+    private let expectedPresetCount = 65
 
     func testAllPresetsValidateAndRoundTripJSON() throws {
         XCTAssertEqual(FichaPresets.all.count, expectedPresetCount)
@@ -68,15 +68,15 @@ final class FichaPresetsTests: XCTestCase {
     func testEveryCategoryIsPopulatedWithExpectedDistribution() {
         XCTAssertEqual(PresetCategory.allCases.count, 9)
         let expected: [PresetCategory: Int] = [
-            .clocksTime: 6,
-            .countdownsProgress: 6,
-            .interactiveHabits: 9,
-            .quickLaunchers: 5,
-            .developerDashboards: 8,
-            .weatherEnvironment: 6,
-            .financeMarkets: 4,
-            .quotesNotesPhotos: 5,
-            .lockScreenStandBy: 4
+            .clocksTime: 7,
+            .countdownsProgress: 8,
+            .interactiveHabits: 11,
+            .quickLaunchers: 7,
+            .developerDashboards: 9,
+            .weatherEnvironment: 7,
+            .financeMarkets: 5,
+            .quotesNotesPhotos: 6,
+            .lockScreenStandBy: 5
         ]
 
         for category in PresetCategory.allCases {
@@ -277,14 +277,39 @@ final class FichaPresetsTests: XCTestCase {
     }
 
     func testLiquidGlassPresetsHaveGlassSurfacesAndFamilyLayouts() {
-        let glassPresets = [
-            FichaPresets.glassSystemPulse,
-            FichaPresets.glassFocusDashboard,
-            FichaPresets.glassWeatherBriefing
-        ]
+        let glassPresets = FichaPresets.all.filter { $0.background.type == .liquidGlass }
+        XCTAssertEqual(glassPresets.count, 15, "Catalog should ship 15 multi-family Liquid Glass presets")
+
+        // Every category in the gallery should have at least one Liquid Glass preset.
+        let glassCategories = Set(
+            FichaPresets.catalog
+                .filter { $0.document.background.type == .liquidGlass }
+                .map(\.category)
+        )
+        XCTAssertEqual(glassCategories, Set(PresetCategory.allCases), "Every PresetCategory should include a Liquid Glass preset")
+
         for preset in glassPresets {
             XCTAssertEqual(preset.background.type, .liquidGlass, "\(preset.name) should use .liquidGlass background")
-            XCTAssertGreaterThanOrEqual(preset.familyLayouts?.count ?? 0, 2, "\(preset.name) should provide multi-family layouts")
+            XCTAssertGreaterThanOrEqual(preset.familyLayouts?.count ?? 0, 3, "\(preset.name) should provide at least 3 family layouts")
+
+            for node in allNodes(in: preset) {
+                if node.type == .badge {
+                    XCTAssertFalse(
+                        (node.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        "\(preset.name) badge must specify non-empty `text` (FichaNodeRenderer renders `text`, not `label`)"
+                    )
+                }
+                if node.modifiers?.surface == .liquidGlass {
+                    XCTAssertGreaterThan(node.modifiers?.padding ?? 0, 0, "\(preset.name) Liquid Glass surface must define padding > 0")
+                    XCTAssertGreaterThan(node.modifiers?.cornerRadius ?? 0, 0, "\(preset.name) Liquid Glass surface must define cornerRadius > 0")
+                }
+                if node.type == .button, (node.children ?? []).isEmpty, !(node.systemName ?? "").isEmpty {
+                    XCTAssertTrue(
+                        node.label != nil || node.text != nil,
+                        "\(preset.name) icon button must set `label: \"\"` or explicit text to avoid literal \"Action\" fallback"
+                    )
+                }
+            }
         }
     }
 

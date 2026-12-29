@@ -400,11 +400,11 @@ public enum FichaPresets {
             tags: ["lock screen", "streak", "habit", "accentable", "accessory"]
         ),
 
-        // MARK: Liquid Glass Multi-Family Showcase (3)
+        // MARK: Liquid Glass Multi-Family Showcase (15)
         PresetCatalogEntry(
             document: glassSystemPulse,
             category: .developerDashboards,
-            subtitle: "Liquid Glass system telemetry with live CPU, memory, and latency sparklines across small, medium, and large",
+            subtitle: "Liquid Glass system telemetry with live CPU, memory, and latency sparklines across small, medium, large, and extra large",
             tags: ["liquid glass", "system", "telemetry", "sparkline", "gauge", "family layouts"]
         ),
         PresetCatalogEntry(
@@ -416,12 +416,84 @@ public enum FichaPresets {
         PresetCatalogEntry(
             document: glassWeatherBriefing,
             category: .weatherEnvironment,
-            subtitle: "Liquid Glass weather briefing with hourly curve and UV gauge in small and medium",
+            subtitle: "Liquid Glass weather briefing with hourly curve, conditions, and UV gauge across Home Screen and Lock Screen",
             tags: ["liquid glass", "weather", "temperature", "chart", "uv", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassRoHealthReadiness,
+            category: .interactiveHabits,
+            subtitle: "Clinical-precision Liquid Glass readiness ring, sleep, HRV trend, and daily check-in toggle",
+            tags: ["liquid glass", "health", "readiness", "hrv", "sleep", "vitals", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassWidgetsmithClockCalendar,
+            category: .clocksTime,
+            subtitle: "Widgetsmith-style Liquid Glass clock paired with today's schedule across small, medium, large, desktop, and Lock Screen",
+            tags: ["liquid glass", "clock", "calendar", "agenda", "schedule", "widgetsmith", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassStandByNightstand,
+            category: .lockScreenStandBy,
+            subtitle: "Accentable Liquid Glass StandBy and Lock Screen nightstand with alarm, weather, and day progress ring",
+            tags: ["liquid glass", "standby", "lock screen", "nightstand", "clock", "alarm", "accentable", "accessory"]
+        ),
+        PresetCatalogEntry(
+            document: glassFlightBoardingPass,
+            category: .countdownsProgress,
+            subtitle: "Liquid Glass boarding pass with live countdown timer, gate/seat pills, readiness bar, and pre-flight checklist",
+            tags: ["liquid glass", "flight", "travel", "boarding", "countdown", "timer", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassHydrationMedication,
+            category: .interactiveHabits,
+            subtitle: "Interactive Liquid Glass hydration ring with +/- counters, AM/PM dose toggles, and 7-day adherence chart",
+            tags: ["liquid glass", "hydration", "medication", "dose", "health", "interactive", "chart", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassMarketPortfolioPulse,
+            category: .financeMarkets,
+            subtitle: "Liquid Glass portfolio value, daily P&L sparkline, and multi-asset watchlist across Home Screen and Lock Screen",
+            tags: ["liquid glass", "finance", "stocks", "portfolio", "markets", "sparkline", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassAirQualityUVIndex,
+            category: .weatherEnvironment,
+            subtitle: "Liquid Glass AQI dial, PM2.5, UV gauge, and hourly air quality bars across small, medium, large, and Lock Screen",
+            tags: ["liquid glass", "aqi", "air quality", "uv", "weather", "environment", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassDeployPipelineOps,
+            category: .developerDashboards,
+            subtitle: "Liquid Glass production uptime, P95 latency sparkline, and 7-day deploy velocity across small through extra large",
+            tags: ["liquid glass", "devops", "deploy", "ci", "uptime", "latency", "developer", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassCommandLauncher,
+            category: .quickLaunchers,
+            subtitle: "Liquid Glass deep-link launcher dock with quick-capture counter across small, medium, and large",
+            tags: ["liquid glass", "launcher", "dock", "shortcuts", "links", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassEditorialQuotePhoto,
+            category: .quotesNotesPhotos,
+            subtitle: "Liquid Glass serif editorial quote with rotating timeline entries, reflection prompt, and save toggle",
+            tags: ["liquid glass", "quote", "editorial", "serif", "reflection", "rotation", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassYearHorizonRings,
+            category: .countdownsProgress,
+            subtitle: "Liquid Glass circular capacity rings for live day, month, and year progress across small, medium, and large",
+            tags: ["liquid glass", "progress", "rings", "year", "month", "day", "horizon", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassSmartHomeControl,
+            category: .quickLaunchers,
+            subtitle: "Liquid Glass climate readout, interactive room/scene toggles, and hourly energy chart across small, medium, and large",
+            tags: ["liquid glass", "smart home", "climate", "scenes", "energy", "interactive", "family layouts"]
         )
     ]
 
-    /// Flat list of all 53 preset documents (preserves `FichaPresets.all` API and storage seeding).
+    /// Flat list of all 65 preset documents (preserves `FichaPresets.all` API and storage seeding).
     public static let all: [WidgetDocument] = catalog.map(\.document)
 
     public static func entries(for category: PresetCategory) -> [PresetCatalogEntry] {
