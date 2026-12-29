@@ -71,17 +71,28 @@ struct ContentView: View {
                 }
                 .tag(AppTab.myWidgets)
 
-            if let customizerDocument {
-                NavigationStack {
+            NavigationStack {
+                if let customizerDocument {
                     // `.id` rebuilds the editor when the selected document changes; its draft state is seeded once in `init`.
                     WidgetEditorView(store: store, document: customizerDocument)
                         .id(customizerDocument.id)
+                } else {
+                    ContentUnavailableView {
+                        Label("No Widget to Customize", systemImage: "slider.horizontal.3")
+                    } description: {
+                        Text("Create a widget in My Widgets or pick a preset from the Gallery.")
+                    } actions: {
+                        Button("Browse Gallery", systemImage: "square.grid.2x2") {
+                            selectedTab = .gallery
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
                 }
-                .tabItem {
-                    Label("Customizer", systemImage: "slider.horizontal.3")
-                }
-                .tag(AppTab.customizer)
             }
+            .tabItem {
+                Label("Customizer", systemImage: "slider.horizontal.3")
+            }
+            .tag(AppTab.customizer)
 
             SettingsView(store: store)
                 .tabItem {

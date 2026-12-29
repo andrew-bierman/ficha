@@ -4,6 +4,7 @@ import WidgetKit
 
 struct SettingsView: View {
     @Bindable var store: FichaStore
+    @State private var themeStore = FichaThemeStore()
     @State private var restoredBanner = false
 
     var body: some View {
@@ -11,6 +12,7 @@ struct SettingsView: View {
             Form {
                 Section("Presets & Storage") {
                     LabeledContent("Saved Widgets", value: "\(store.documents.count)")
+                    LabeledContent("Custom Themes", value: "\(themeStore.customThemes.count)")
                     LabeledContent("App Group", value: FichaStore.appGroupID)
                         .textSelection(.enabled)
 
