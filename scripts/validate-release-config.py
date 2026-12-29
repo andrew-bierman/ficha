@@ -86,6 +86,43 @@ def validate_asc_submit(root: Path) -> list[str]:
     if not str(metadata.get("copyright") or "").strip():
         problems.append("asc-submit.json: metadata.copyright is empty")
 
+    screenshots_dir = str(asc.get("screenshots_dir") or "").strip()
+    screenshots_root: Path | None = None
+    if not screenshots_dir:
+        problems.append("asc-submit.json: missing screenshots_dir")
+    else:
+        candidate = (root / screenshots_dir).resolve()
+        try:
+            candidate.relative_to(root.resolve())
+        except ValueError:
+            problems.append(f"asc-submit.json: screenshots_dir escapes repository root: {screenshots_dir}")
+        else:
+            if not candidate.is_dir():
+                problems.append(f"asc-submit.json: screenshots_dir not found: {screenshots_dir}")
+            else:
+                screenshots_root = candidate
+
+    for platform, config in sorted(platforms.items()):
+        if not isinstance(config, dict):
+            continue
+        for slot, category in sorted((config.get("screenshots") or {}).items()):
+            if not str(category or "").strip():
+                problems.append(
+                    f"asc-submit.json: platform {platform!r} screenshot slot {slot!r} has no ASC category"
+                )
+                continue
+            if screenshots_root is None:
+                continue
+            slot_dir = screenshots_root / slot
+            if not slot_dir.is_dir():
+                problems.append(
+                    f"asc-submit.json: missing screenshot directory for {platform}/{slot}: {screenshots_dir}/{slot}"
+                )
+            elif not any(slot_dir.glob("*.png")):
+                problems.append(
+                    f"asc-submit.json: screenshot directory has no PNG files for {platform}/{slot}: {screenshots_dir}/{slot}"
+                )
+
     return problems
 
 
@@ -111,6 +148,8 @@ def validate_app_icons(root: Path) -> list[str]:
         if not filename:
             problems.append(f"AppIcon entry missing filename: {entry}")
             continue
+        if filename in referenced:
+            problems.append(f"AppIcon duplicate reference: {filename}")
         referenced.add(filename)
         png_path = iconset / filename
         if not png_path.is_file():
@@ -138,7 +177,7 @@ def validate_app_icons(root: Path) -> list[str]:
             )
 
         # App Store Connect rejects iOS app icons containing an alpha channel (color_type 4 or 6).
-        if entry.get("platform") == "ios" and color_type in (4, 6):
+        if is_ios_app_icon(entry) and color_type in (4, 6):
             problems.append(
                 f"AppIcon {filename}: iOS icon must be opaque (no alpha channel), got PNG color_type={color_type}"
             )
@@ -150,9 +189,19 @@ def validate_app_icons(root: Path) -> list[str]:
     return problems
 
 
+def is_ios_app_icon(entry: dict) -> bool:
+    """Return true for iOS app icon entries, including legacy idiom-only entries."""
+    platform = str(entry.get("platform") or "").strip().lower()
+    if platform:
+        return platform == "ios"
+    idiom = str(entry.get("idiom") or "").strip().lower()
+    return idiom in {"iphone", "ipad", "ios-marketing"}
+
+
 def validate_project_and_export(root: Path) -> list[str]:
     problems: list[str] = []
     project_path = root / "project.yml"
+    team_id = ""
     if not project_path.is_file():
         problems.append("Missing project.yml")
     else:
@@ -160,6 +209,10 @@ def validate_project_and_export(root: Path) -> list[str]:
         for fragment in REQUIRED_PROJECT_YML_FRAGMENTS:
             if fragment not in text:
                 problems.append(f"project.yml missing required release setting: {fragment}")
+        team_match = re.search(r"^\s*DEVELOPMENT_TEAM:\s*[\"']?([A-Z0-9]+)[\"']?\s*$", text, re.MULTILINE)
+        team_id = team_match.group(1) if team_match else ""
+        if not team_id:
+            problems.append("project.yml missing DEVELOPMENT_TEAM")
 
     export_plist = root / "Apps/FichaApp/ExportOptions-AppStore.plist"
     if not export_plist.is_file():
@@ -173,6 +226,13 @@ def validate_project_and_export(root: Path) -> list[str]:
             if plist.get("method") != "app-store-connect":
                 problems.append(
                     f"ExportOptions-AppStore.plist: expected method 'app-store-connect', got {plist.get('method')!r}"
+                )
+            plist_team = str(plist.get("teamID") or "").strip()
+            if not plist_team:
+                problems.append("ExportOptions-AppStore.plist: missing teamID")
+            elif team_id and plist_team != team_id:
+                problems.append(
+                    f"ExportOptions-AppStore.plist: teamID {plist_team!r} does not match project.yml DEVELOPMENT_TEAM {team_id!r}"
                 )
 
     return problems

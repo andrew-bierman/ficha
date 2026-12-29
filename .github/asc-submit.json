@@ -12,9 +12,9 @@
   },
   "metadata": {
     "subtitle": "Custom Widgets for Your Screen",
-    "promotional_text": "Design custom Home Screen, Lock Screen, and Mac desktop widgets with a live visual editor and 33 ready-to-use presets.",
+    "promotional_text": "Design custom Home Screen, Lock Screen, and Mac desktop widgets with a live visual editor and 50 ready-to-use presets.",
     "keywords": "widget,widgets,home screen,lock screen,desktop,custom,clock,countdown,habits,dashboard,themes,studio",
-    "description": "Ficha lets you create and customize Home Screen, Lock Screen, and Mac desktop widgets that look and feel right at home on your devices.\n\n- Every widget size supported: Small, Medium, Large, Extra Large, and Lock Screen accessories.\n- 33 ready-to-use presets across 9 categories: clocks, countdowns, daily habits, weather, finance, developer status, and more.\n- Live Visual Studio: edit layouts visually with instant previews across widget sizes, a layer tree, component palette, and optional JSON editing for power users.\n- Interactive widgets: check off tasks, increment counters, and toggle state directly from your Home Screen.\n- Smart live data: automatic dates, countdowns, progress rings, and scheduled updates throughout the day.",
+    "description": "Ficha lets you create and customize Home Screen, Lock Screen, and Mac desktop widgets that look and feel right at home on your devices.\n\n- Every widget size supported: Small, Medium, Large, Extra Large, and Lock Screen accessories.\n- 50 ready-to-use presets across 9 categories: clocks, countdowns, daily habits, weather, finance, developer status, and more.\n- Live Visual Studio: edit layouts visually with instant previews across widget sizes, a layer tree, component palette, and optional JSON editing for power users.\n- Interactive widgets: check off tasks, increment counters, and toggle state directly from your Home Screen.\n- Smart live data: automatic dates, countdowns, progress rings, and scheduled updates throughout the day.",
     "copyright": "\u00a9 2026 Bierman Collective LLC",
     "privacy_url": "https://biermancollective.com/privacy-policy",
     "support_url": "https://github.com/andrew-bierman/ficha/issues"

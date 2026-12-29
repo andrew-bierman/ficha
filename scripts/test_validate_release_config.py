@@ -78,7 +78,94 @@ class ValidateReleaseConfigTests(unittest.TestCase):
             )
             problems = validator.validate_project_and_export(root)
             self.assertTrue(any("INFOPLIST_KEY_ITSAppUsesNonExemptEncryption" in p for p in problems), problems)
+            self.assertTrue(any("DEVELOPMENT_TEAM" in p for p in problems), problems)
             self.assertTrue(any("app-store-connect" in p for p in problems), problems)
+
+    def test_export_team_id_mismatch_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project_text = (ROOT / "project.yml").read_text(encoding="utf-8")
+            (root / "project.yml").write_text(project_text, encoding="utf-8")
+            export_dir = root / "Apps/FichaApp"
+            export_dir.mkdir(parents=True)
+            plist = plistlib.loads((ROOT / "Apps/FichaApp/ExportOptions-AppStore.plist").read_bytes())
+            plist["teamID"] = "WRONGTEAM9"
+            (export_dir / "ExportOptions-AppStore.plist").write_bytes(plistlib.dumps(plist))
+            problems = validator.validate_project_and_export(root)
+            self.assertTrue(any("does not match project.yml DEVELOPMENT_TEAM" in p for p in problems), problems)
+
+    def test_missing_and_empty_screenshot_directories_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".github").mkdir()
+            (root / "project.yml").write_text(
+                "PRODUCT_BUNDLE_IDENTIFIER: com.example.ficha\n", encoding="utf-8"
+            )
+            asc = json.loads((ROOT / ".github/asc-submit.json").read_text(encoding="utf-8"))
+            (root / ".github/asc-submit.json").write_text(json.dumps(asc), encoding="utf-8")
+            shots = root / asc["screenshots_dir"]
+            (shots / "iphone-6-9").mkdir(parents=True)
+            (shots / "ipad-13").mkdir(parents=True)
+            (shots / "ipad-13/01-gallery.png").write_bytes(make_png(10, 10, 2))
+            problems = validator.validate_asc_submit(root)
+            self.assertTrue(
+                any("no PNG files" in p and "iphone-6-9" in p for p in problems), problems
+            )
+            self.assertFalse(
+                any("screenshot" in p and "ipad-13" in p for p in problems), problems
+            )
+
+    def test_missing_screenshots_dir_and_slot_dir_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".github").mkdir()
+            (root / "project.yml").write_text(
+                "PRODUCT_BUNDLE_IDENTIFIER: com.example.ficha\n", encoding="utf-8"
+            )
+            asc = json.loads((ROOT / ".github/asc-submit.json").read_text(encoding="utf-8"))
+            (root / ".github/asc-submit.json").write_text(json.dumps(asc), encoding="utf-8")
+            problems = validator.validate_asc_submit(root)
+            self.assertTrue(any("screenshots_dir not found" in p for p in problems), problems)
+
+            shots = root / asc["screenshots_dir"]
+            shots.mkdir(parents=True)
+            problems = validator.validate_asc_submit(root)
+            self.assertTrue(
+                any("missing screenshot directory" in p and "iphone-6-9" in p for p in problems), problems
+            )
+
+    def test_screenshot_dir_escape_and_empty_category_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".github").mkdir()
+            (root / "project.yml").write_text(
+                "PRODUCT_BUNDLE_IDENTIFIER: com.example.ficha\n", encoding="utf-8"
+            )
+            asc = json.loads((ROOT / ".github/asc-submit.json").read_text(encoding="utf-8"))
+            asc["screenshots_dir"] = "../outside"
+            asc["platforms"]["ios"]["screenshots"]["iphone-6-9"] = ""
+            (root / ".github/asc-submit.json").write_text(json.dumps(asc), encoding="utf-8")
+            problems = validator.validate_asc_submit(root)
+            self.assertTrue(any("escapes repository root" in p for p in problems), problems)
+            self.assertTrue(any("has no ASC category" in p for p in problems), problems)
+
+    def test_duplicate_icon_and_legacy_idiom_alpha_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            iconset = root / "Apps/FichaApp/Assets.xcassets/AppIcon.appiconset"
+            iconset.mkdir(parents=True)
+            (iconset / "icon.png").write_bytes(make_png(1024, 1024, color_type=6))
+            contents = {
+                "images": [
+                    {"filename": "icon.png", "idiom": "iphone", "size": "1024x1024", "scale": "1x"},
+                    {"filename": "icon.png", "idiom": "ipad", "size": "1024x1024", "scale": "1x"},
+                ],
+                "info": {"author": "xcode", "version": 1},
+            }
+            (iconset / "Contents.json").write_text(json.dumps(contents), encoding="utf-8")
+            problems = validator.validate_app_icons(root)
+            self.assertTrue(any("duplicate reference: icon.png" in p for p in problems), problems)
+            self.assertTrue(any("must be opaque" in p for p in problems), problems)
 
 
 if __name__ == "__main__":
