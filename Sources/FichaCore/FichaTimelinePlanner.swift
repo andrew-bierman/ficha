@@ -270,7 +270,13 @@ public enum FichaTimelinePlanner {
 
         // Entries dated by the payload (`entriesPath`) keep their own schedule.
         if entries.count == 1, let current = entries.first, current.date == now {
-            let cadence = cadenceDates(for: document, data: data, after: now, before: nextRefresh, calendar: calendar)
+            let cadence = cadenceDates(
+                for: document,
+                data: current.data,
+                after: now,
+                before: nextRefresh,
+                calendar: calendar
+            )
             entries += cadence.dates.map { date in
                 FichaTimelineEntrySpec(date: date, data: current.data, relevance: relevance)
             }
@@ -300,12 +306,17 @@ public enum FichaTimelinePlanner {
         calendar: Calendar
     ) -> (dates: [Date], staleDate: Date?) {
         let granularity = timeGranularity(for: document)
-        guard granularity != .fixed, !showsRefreshStamp(document) else { return ([], nil) }
+        let engine = FichaTemplateEngine()
+        let nodes = layoutNodes(of: document)
+        guard granularity != .fixed,
+              !showsRefreshStamp(document),
+              !nodes.contains(where: { countsFromEntryDate($0, data: data, now: now, engine: engine) }) else {
+            return ([], nil)
+        }
 
         // Images are prefetched once, keyed by the URL resolved at `now`. An entry whose URL resolves
         // differently would lose its image, so stop there and let the next reload fetch the new one.
-        let engine = FichaTemplateEngine()
-        let imageURLs = layoutNodes(of: document)
+        let imageURLs = nodes
             .compactMap(\.imageURL)
             .filter { url in templateTokens(in: url).contains { Self.granularity(ofToken: $0.name) != .fixed } }
         let prefetchedURLs = imageURLs.map { engine.render($0, data: data, now: now) }
@@ -363,6 +374,23 @@ public enum FichaTimelinePlanner {
                 let prefix = token.precedingText.lowercased().trimmingCharacters(in: separators)
                 return stampWords.contains { prefix.hasSuffix($0) }
             }
+    }
+
+    /// `true` for a `liveDate` timer without a usable target. `FichaNodeRenderer` counts those from the entry
+    /// date, so every extra entry would restart the count instead of letting it run on from the reload.
+    private static func countsFromEntryDate(
+        _ node: WidgetNode,
+        data: [String: Any],
+        now: Date,
+        engine: FichaTemplateEngine
+    ) -> Bool {
+        guard node.type == .liveDate else { return false }
+        switch node.dateStyle ?? .timer {
+        case .time, .date:
+            return false
+        case .timer, .relative, .offset:
+            return node.targetDate.flatMap { engine.resolveDate($0, data: data, now: now) } == nil
+        }
     }
 
     private static func granularity(ofToken name: String) -> FichaTimeGranularity {
