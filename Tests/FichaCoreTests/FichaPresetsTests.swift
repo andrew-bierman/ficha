@@ -2,7 +2,7 @@ import XCTest
 @testable import FichaCore
 
 final class FichaPresetsTests: XCTestCase {
-    private let expectedPresetCount = 50
+    private let expectedPresetCount = 53
 
     func testAllPresetsValidateAndRoundTripJSON() throws {
         XCTAssertEqual(FichaPresets.all.count, expectedPresetCount)
@@ -70,10 +70,10 @@ final class FichaPresetsTests: XCTestCase {
         let expected: [PresetCategory: Int] = [
             .clocksTime: 6,
             .countdownsProgress: 6,
-            .interactiveHabits: 8,
+            .interactiveHabits: 9,
             .quickLaunchers: 5,
-            .developerDashboards: 7,
-            .weatherEnvironment: 5,
+            .developerDashboards: 8,
+            .weatherEnvironment: 6,
             .financeMarkets: 4,
             .quotesNotesPhotos: 5,
             .lockScreenStandBy: 4
@@ -274,6 +274,18 @@ final class FichaPresetsTests: XCTestCase {
         let goalTexts = allNodes(in: FichaPresets.lockScreenDailyGoal).compactMap(\.text)
         XCTAssertTrue(goalTexts.contains { $0.contains("{{state.water_cups") }, "Lock Screen goal should use live water count state")
         XCTAssertTrue(goalTexts.contains { $0.contains("{{countdown.") }, "Lock Screen goal should include a countdown")
+    }
+
+    func testLiquidGlassPresetsHaveGlassSurfacesAndFamilyLayouts() {
+        let glassPresets = [
+            FichaPresets.glassSystemPulse,
+            FichaPresets.glassFocusDashboard,
+            FichaPresets.glassWeatherBriefing
+        ]
+        for preset in glassPresets {
+            XCTAssertEqual(preset.background.type, .liquidGlass, "\(preset.name) should use .liquidGlass background")
+            XCTAssertGreaterThanOrEqual(preset.familyLayouts?.count ?? 0, 2, "\(preset.name) should provide multi-family layouts")
+        }
     }
 
     func testMultiFamilyFamilyLayoutsAndEditorialRotation() {
