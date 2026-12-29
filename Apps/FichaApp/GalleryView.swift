@@ -58,6 +58,7 @@ struct GalleryView: View {
                             ForEach(filteredEntries) { entry in
                                 PresetCard(
                                     entry: entry,
+                                    preferredFamily: selectedFamily.preferredFamily(for: entry.document),
                                     onUse: { usePreset(entry.document) },
                                     onCustomize: { customizePreset(entry.document) }
                                 )
@@ -211,6 +212,22 @@ private enum FamilyFilter: String, CaseIterable, Identifiable {
             return availableFamilies(for: document).contains { $0.isAccessory }
         }
     }
+
+    func preferredFamily(for document: WidgetDocument) -> WidgetFamilyKind {
+        let families = availableFamilies(for: document)
+        switch self {
+        case .all:
+            return document.family
+        case .small:
+            return families.contains(.small) ? .small : document.family
+        case .medium:
+            return families.contains(.medium) ? .medium : document.family
+        case .large:
+            return families.contains(.large) ? .large : document.family
+        case .lockScreen:
+            return families.first { $0.isAccessory } ?? document.family
+        }
+    }
 }
 
 /// Every family a document can render: its primary family plus any `familyLayouts` overrides.
@@ -227,6 +244,7 @@ private func availableFamilies(for document: WidgetDocument) -> [WidgetFamilyKin
 
 private struct PresetCard: View {
     let entry: PresetCatalogEntry
+    let preferredFamily: WidgetFamilyKind
     let onUse: () -> Void
     let onCustomize: () -> Void
 
@@ -239,13 +257,15 @@ private struct PresetCard: View {
 
     init(
         entry: PresetCatalogEntry,
+        preferredFamily: WidgetFamilyKind,
         onUse: @escaping () -> Void,
         onCustomize: @escaping () -> Void
     ) {
         self.entry = entry
+        self.preferredFamily = preferredFamily
         self.onUse = onUse
         self.onCustomize = onCustomize
-        self._previewFamily = State(initialValue: entry.document.family)
+        self._previewFamily = State(initialValue: preferredFamily)
     }
 
     var body: some View {
@@ -299,6 +319,9 @@ private struct PresetCard: View {
         }
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .onChange(of: preferredFamily) { _, newFamily in
+            previewFamily = newFamily
+        }
         .task(id: preset.id) {
             // Gallery previews must never hit the network; use bundled sampleJSON only.
             let payload = await FichaDataFetcher().fetchWidgetPayload(for: preset, allowNetwork: false)
