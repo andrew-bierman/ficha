@@ -182,7 +182,7 @@ final class FichaLayoutAuditorTests: XCTestCase {
         )
     }
 
-    func testCatchesChartImageAndOpenURLViolationsAndExportsJSONReport() throws {
+    func testCatchesChartImageAndWebhookViolationsAndExportsJSONReport() throws {
         let doc = WidgetDocument(
             name: "Media & Chart Bugs",
             family: .medium,
@@ -196,7 +196,7 @@ final class FichaLayoutAuditorTests: XCTestCase {
                         type: .button,
                         systemName: "link",
                         label: "Open",
-                        action: WidgetNodeAction(type: .openURL)
+                        action: WidgetNodeAction(type: .webhook)
                     )
                 ],
                 modifiers: WidgetNodeModifiers(padding: 14)

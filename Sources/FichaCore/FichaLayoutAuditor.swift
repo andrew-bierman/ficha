@@ -554,21 +554,19 @@ public struct FichaLayoutAuditor: Sendable {
             ))
         }
 
-        // 11. OpenURL button action contract
+        // 11. Webhook button action contract
         if node.type == .button,
-           node.action?.type == .openURL {
-            let rawURL = (node.action?.url ?? node.url ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if rawURL.isEmpty {
-                findings.append(FichaLayoutFinding(
-                    documentID: document.id,
-                    documentName: document.name,
-                    family: family,
-                    rule: .actionMissingURL,
-                    severity: .warning,
-                    nodePath: path,
-                    message: "Button with `openURL` action has an empty target URL."
-                ))
-            }
+           node.action?.type == .webhook,
+           (node.action?.webhookURL ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            findings.append(FichaLayoutFinding(
+                documentID: document.id,
+                documentName: document.name,
+                family: family,
+                rule: .actionMissingURL,
+                severity: .warning,
+                nodePath: path,
+                message: "Button with `webhook` action has an empty `webhookURL`."
+            ))
         }
 
         // 12. Template tokens in data-backed widgets should resolve against offline `sampleJSON`
