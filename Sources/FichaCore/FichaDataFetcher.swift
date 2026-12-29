@@ -12,6 +12,10 @@ public struct FichaDataFetcher: Sendable {
     /// Top-level payload key holding `fetchedAt` (ISO-8601) and `stale` for remote data, e.g. `{{ficha.fetchedAt}}`.
     static let freshnessKey = "ficha"
 
+    /// Statuses that refuse this request (credentials revoked, resource gone), as opposed to a service that is
+    /// unwell or unreachable. The last successful response is not served for these.
+    private static let refusedStatuses: Set<Int> = [401, 403, 404, 410]
+
     private let stateStore: FichaStateStore
     private let payloadCache: FichaPayloadCache?
     private let configurationFactory: (@Sendable () -> URLSessionConfiguration)?
@@ -87,11 +91,12 @@ public struct FichaDataFetcher: Sendable {
         }
         let cacheKey = FichaPayloadCache.jsonKey(url: url, headers: request.allHTTPHeaderFields ?? [:])
 
-        if let result = await FichaNetwork.fetch(
+        let response = await FichaNetwork.perform(
             request,
             maxBytes: FichaNetwork.maxJSONBytes,
             configuration: configurationFactory?()
-        ),
+        )
+        if let result = response.result,
            let payload = Self.jsonObject(from: result.data) {
             let now = Date()
             payloadCache?.store(result.data, for: cacheKey, now: now)
@@ -100,11 +105,16 @@ public struct FichaDataFetcher: Sendable {
         }
 
         guard allowStaleCache,
+              !Self.isRefusal(response.status),
               let entry = payloadCache?.load(key: cacheKey),
               let payload = Self.jsonObject(from: entry.data) else {
             return nil
         }
         return Self.addingFreshness(to: payload, fetchedAt: entry.storedAt, stale: true)
+    }
+
+    private static func isRefusal(_ status: Int?) -> Bool {
+        status.map(refusedStatuses.contains) ?? false
     }
 
     private static func jsonObject(from data: Data) -> [String: Any]? {
@@ -235,13 +245,14 @@ public struct FichaDataFetcher: Sendable {
                 group.addTask {
                     let cacheKey = FichaPayloadCache.imageKey(url: url)
                     let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: FichaNetwork.requestTimeout)
-                    guard let result = await FichaNetwork.fetch(
+                    let response = await FichaNetwork.perform(
                         request,
                         maxBytes: FichaNetwork.maxImageBytes,
                         configuration: makeConfiguration?()
-                    ),
-                          !result.data.isEmpty else {
-                        return (urlString, payloadCache?.load(key: cacheKey)?.data)
+                    )
+                    guard let result = response.result, !result.data.isEmpty else {
+                        let cached = Self.isRefusal(response.status) ? nil : payloadCache?.load(key: cacheKey)?.data
+                        return (urlString, cached)
                     }
                     payloadCache?.store(result.data, for: cacheKey)
                     return (urlString, result.data)

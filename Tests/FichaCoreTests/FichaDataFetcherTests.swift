@@ -174,6 +174,20 @@ final class FichaDataFetcherTests: XCTestCase {
         }
     }
 
+    func testRefusedRequestDoesNotServeTheCachedResponse() async {
+        let doc = document(imageURL: Self.staticImageURL)
+        _ = await makeCachingFetcher().fetchWidgetPayload(for: doc)
+
+        for code in [401, 403, 404, 410] {
+            FetcherStubURLProtocol.stub(Self.dataURL, with: .status(code))
+            FetcherStubURLProtocol.stub(Self.staticImageURL, with: .status(code))
+            let refused = await makeCachingFetcher().fetchWidgetPayload(for: doc)
+            XCTAssertEqual(refused.data["status"] as? String, "sample", "\(code)")
+            XCTAssertNil(refused.data["ficha"], "\(code)")
+            XCTAssertTrue(refused.images.isEmpty, "\(code)")
+        }
+    }
+
     func testStalePayloadReportsWhenItWasFetched() async throws {
         let url = try XCTUnwrap(URL(string: Self.dataURL))
         let storedAt = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 - 3_600).rounded())
