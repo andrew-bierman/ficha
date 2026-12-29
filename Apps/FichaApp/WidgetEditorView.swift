@@ -27,6 +27,8 @@ struct WidgetEditorView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var builder: WidgetBuilderState
+    @State private var savedDocument: WidgetDocument
+    @State private var themeStore = FichaThemeStore()
     @State private var sampleJSONText: String
     @State private var previewData: [String: Any] = [:]
     @State private var previewImages: [String: Data] = [:]
@@ -49,6 +51,7 @@ struct WidgetEditorView: View {
             initialBuilder.setSelection(selectedPath)
         }
         self._builder = State(initialValue: initialBuilder)
+        self._savedDocument = State(initialValue: document)
         self._sampleJSONText = State(
             initialValue: document.dataSource?.sampleJSON ?? "{\n  \"title\": \"Hello\"\n}"
         )
@@ -61,6 +64,22 @@ struct WidgetEditorView: View {
 
     private var document: WidgetDocument {
         builder.document
+    }
+
+    private var hasUnsavedChanges: Bool {
+        builder.document != savedDocument
+    }
+
+    private var quickThemeBinding: Binding<UUID?> {
+        Binding(
+            get: { builder.document.theme?.id },
+            set: { selectedID in
+                let chosen = selectedID.flatMap { id in
+                    themeStore.allThemes.first(where: { $0.id == id })
+                }
+                _ = builder.updateDocument { $0.theme = chosen }
+            }
+        )
     }
 
     private var activeRoot: WidgetNode {
@@ -178,19 +197,38 @@ struct WidgetEditorView: View {
                     .disabled(!builder.canRedo)
                 }
                 ToolbarItem(placement: .topBarPinnedTrailing) {
-                    Button("Save", systemImage: "checkmark", action: saveChanges)
-                        .keyboardShortcut("s", modifiers: .command)
-                        .disabled(!builder.jsonErrors.isEmpty)
+                    Button(
+                        "Save",
+                        systemImage: hasUnsavedChanges ? "checkmark.circle.fill" : "checkmark",
+                        action: saveChanges
+                    )
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(!builder.jsonErrors.isEmpty)
+                    .accessibilityValue(hasUnsavedChanges ? "Unsaved changes" : "Saved")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Export JSON", systemImage: "square.and.arrow.up") {
                         showingExportSheet = true
                     }
+                    .keyboardShortcut("e", modifiers: .command)
                 }
                 ToolbarOverflowMenu {
+                    Button("Add Component", systemImage: "plus.rectangle.on.rectangle") {
+                        showingAddComponentSheet = true
+                    }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
                     Button("Document Inspector", systemImage: "slider.horizontal.3") {
                         showingDocumentInspector = true
                     }
+                    .keyboardShortcut("i", modifiers: .command)
+                    Button("Visual Mode", systemImage: "rectangle.3.group") {
+                        studioMode = .visual
+                    }
+                    .keyboardShortcut("1", modifiers: .command)
+                    Button("JSON Mode", systemImage: "curlybraces") {
+                        studioMode = .json
+                    }
+                    .keyboardShortcut("2", modifiers: .command)
                     Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
                         showingSchemaHelp = true
                     }
@@ -224,6 +262,11 @@ struct WidgetEditorView: View {
                 }
             )
             .formPresentationSizing()
+        }
+        .onChange(of: showingDocumentInspector) { _, isShowing in
+            if !isShowing {
+                themeStore = FichaThemeStore()
+            }
         }
         .sheet(isPresented: $showingNodeInspector) {
             nodeInspectorSheet
@@ -281,6 +324,12 @@ struct WidgetEditorView: View {
                 }
 
                 Section("Document") {
+                    Picker("Theme", selection: quickThemeBinding) {
+                        Text("None (Custom)").tag(UUID?.none)
+                        ForEach(themeStore.allThemes) { theme in
+                            Text(theme.name).tag(UUID?.some(theme.id))
+                        }
+                    }
                     Button("Document Inspector", systemImage: "slider.horizontal.3") {
                         showingDocumentInspector = true
                     }
@@ -381,9 +430,14 @@ struct WidgetEditorView: View {
     @ToolbarContentBuilder
     private var editorFallbackToolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
-            Button("Save", systemImage: "checkmark", action: saveChanges)
-                .keyboardShortcut("s", modifiers: .command)
-                .disabled(!builder.jsonErrors.isEmpty)
+            Button(
+                "Save",
+                systemImage: hasUnsavedChanges ? "checkmark.circle.fill" : "checkmark",
+                action: saveChanges
+            )
+            .keyboardShortcut("s", modifiers: .command)
+            .disabled(!builder.jsonErrors.isEmpty)
+            .accessibilityValue(hasUnsavedChanges ? "Unsaved changes" : "Saved")
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("Undo", systemImage: "arrow.uturn.backward") {
@@ -400,14 +454,34 @@ struct WidgetEditorView: View {
             .disabled(!builder.canRedo)
         }
         ToolbarItem(placement: .secondaryAction) {
+            Button("Add Component", systemImage: "plus.rectangle.on.rectangle") {
+                showingAddComponentSheet = true
+            }
+            .keyboardShortcut("a", modifiers: [.command, .shift])
+        }
+        ToolbarItem(placement: .secondaryAction) {
             Button("Export JSON", systemImage: "square.and.arrow.up") {
                 showingExportSheet = true
             }
+            .keyboardShortcut("e", modifiers: .command)
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("Document Inspector", systemImage: "slider.horizontal.3") {
                 showingDocumentInspector = true
             }
+            .keyboardShortcut("i", modifiers: .command)
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("Visual Mode", systemImage: "rectangle.3.group") {
+                studioMode = .visual
+            }
+            .keyboardShortcut("1", modifiers: .command)
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("JSON Mode", systemImage: "curlybraces") {
+                studioMode = .json
+            }
+            .keyboardShortcut("2", modifiers: .command)
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
@@ -522,6 +596,7 @@ struct WidgetEditorView: View {
         let documentErrors = FichaValidator().validate(builder.document)
         guard builder.jsonErrors.isEmpty, documentErrors.isEmpty else { return }
         store.upsert(builder.document)
+        savedDocument = builder.document
         WidgetCenter.shared.reloadAllTimelines()
         statusMessage = "Saved at \(Date().formatted(date: .omitted, time: .shortened))"
     }
