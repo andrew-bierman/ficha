@@ -108,6 +108,13 @@ final class FichaDeepLinkTests: XCTestCase {
         XCTAssertEqual(FichaDeepLink.route(FichaDeepLink.editURL(for: widgetID)), .editWidget(widgetID))
     }
 
+    /// The widget extension writes this URL and the app reads it, so the two builds must agree on its shape.
+    func testEditURLFormatIsStableAndAllowed() {
+        let url = FichaDeepLink.editURL(for: widgetID)
+        XCTAssertEqual(url.absoluteString, "ficha://widget/ABCDEF12-3456-7890-ABCD-EF1234567890")
+        XCTAssertTrue(FichaURLPolicy.isAllowedLinkURL(url))
+    }
+
     func testDefaultTapURLDefersToUsableWidgetURL() {
         for raw in ["https://example.com", "myapp://open", "  ficha://gallery \n"] {
             XCTAssertNil(FichaDeepLink.defaultTapURL(for: makeDocument(widgetURL: raw)), raw)
