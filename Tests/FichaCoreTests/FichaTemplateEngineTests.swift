@@ -152,4 +152,24 @@ final class FichaTemplateEngineTests: XCTestCase {
         XCTAssertEqual(entries.first?.date, now)
         XCTAssertEqual(entries[1].date, now.addingTimeInterval(15 * 60))
     }
+
+    func testConcurrentTemplateRenderingAndDateParsing() async {
+        let now = Date(timeIntervalSince1970: 1_798_500_000)
+        let results = await withTaskGroup(of: Bool.self, returning: [Bool].self) { group in
+            for idx in 0..<24 {
+                group.addTask {
+                    let localEngine = FichaTemplateEngine()
+                    let rendered = localEngine.render("{{date.day}}-{{countdown.2026-12-31}}-{{items[0].name}}", data: ["items": [["name": "v\(idx)"]]], now: now)
+                    let parsed = localEngine.resolveDate("2026-12-29T12:00:00Z", now: now)
+                    let parsedSimple = localEngine.resolveDate("2026-12-29", now: now)
+                    return rendered.hasSuffix("-v\(idx)") && parsed != nil && parsedSimple != nil
+                }
+            }
+            var all: [Bool] = []
+            for await ok in group { all.append(ok) }
+            return all
+        }
+        XCTAssertEqual(results.count, 24)
+        XCTAssertTrue(results.allSatisfy { $0 })
+    }
 }
