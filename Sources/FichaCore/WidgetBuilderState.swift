@@ -18,6 +18,7 @@ public final class WidgetBuilderState {
     public private(set) var activeFamily: WidgetFamilyKind
 
     /// Exact JSON text shown in the JSON editor. Preserved verbatim while the user types.
+    private var jsonTextIsUserEdited = false
     public private(set) var jsonText: String
 
     /// Diagnostics for the current JSON/document state.
@@ -420,6 +421,7 @@ public final class WidgetBuilderState {
         case .success(let decoded):
             if Self.documentsMatchForJSONSync(decoded, document) {
                 jsonText = newText
+                jsonTextIsUserEdited = true
                 jsonErrors = []
                 return true
             }
@@ -427,6 +429,7 @@ public final class WidgetBuilderState {
             pushUndoSnapshot()
             document = decoded
             jsonText = newText
+            jsonTextIsUserEdited = true
             jsonErrors = []
             if activeFamily == oldPrimaryFamily {
                 activeFamily = decoded.family
@@ -436,6 +439,7 @@ public final class WidgetBuilderState {
 
         case .failure(let failure):
             jsonText = newText
+            jsonTextIsUserEdited = true
             jsonErrors = failure.errors
             return false
         }
@@ -447,6 +451,7 @@ public final class WidgetBuilderState {
         switch validator.validateJSON(jsonText) {
         case .success:
             jsonText = Self.encode(document)
+            jsonTextIsUserEdited = false
             jsonErrors = validator.validate(document)
         case .failure(let failure):
             jsonErrors = failure.errors
@@ -460,10 +465,8 @@ public final class WidgetBuilderState {
 
     /// Decodes `jsonText` into a document without applying it, or `nil` when invalid.
     public func decodedJSONDocument() -> WidgetDocument? {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
         guard let data = jsonText.data(using: .utf8) else { return nil }
-        return try? decoder.decode(WidgetDocument.self, from: data)
+        return try? Self.jsonDecoder.decode(WidgetDocument.self, from: data)
     }
 
     // MARK: - Undo / Redo
@@ -525,6 +528,7 @@ public final class WidgetBuilderState {
             activeFamily = snapshot.document.family
         }
         jsonText = snapshot.jsonText
+        jsonTextIsUserEdited = true
         jsonErrors = validator.validate(document)
         selectedPath = snapshot.selectedPath
         pruneSelection()
@@ -558,11 +562,13 @@ public final class WidgetBuilderState {
 
     /// Regenerates JSON from the document unless the current text already describes it.
     private func syncJSONFromDocument() {
-        if let decoded = decodedJSONDocument(),
+        if jsonTextIsUserEdited,
+           let decoded = decodedJSONDocument(),
            Self.documentsMatchForJSONSync(decoded, document) {
             return
         }
         jsonText = Self.encode(document)
+        jsonTextIsUserEdited = false
     }
 
     /// Deep-copies a node, regenerating ids recursively so duplicated subtrees stay addressable.
@@ -647,12 +653,22 @@ public final class WidgetBuilderState {
         return selection
     }
 
-    /// Encodes a document in the same canonical format used by `FichaStore.exportJSON`.
-    private static func encode(_ document: WidgetDocument) -> String {
+    private static let jsonEncoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(document) else { return "{}" }
+        return encoder
+    }()
+
+    private static let jsonDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
+    /// Encodes a document in the same canonical format used by `FichaStore.exportJSON`.
+    private static func encode(_ document: WidgetDocument) -> String {
+        guard let data = try? jsonEncoder.encode(document) else { return "{}" }
         return String(decoding: data, as: UTF8.self)
     }
 
