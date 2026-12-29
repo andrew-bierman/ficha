@@ -189,7 +189,7 @@ final class FichaValidatorTests: XCTestCase {
                     type: .gauge,
                     minValue: 10,
                     maxValue: 10,
-                    modifiers: WidgetNodeModifiers(font: .size(0), opacity: 1.5, lineLimit: 25)
+                    modifiers: WidgetNodeModifiers(font: .size(0), lineLimit: 25, opacity: 1.5)
                 ),
                 WidgetNode(type: .sparkline, values: oversizedSeries)
             ]
