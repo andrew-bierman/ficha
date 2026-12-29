@@ -1,0 +1,296 @@
+import Foundation
+import Observation
+
+/// Curated premade themes shipped with `FichaCore`.
+public enum FichaThemes {
+    public static let midnightSlate = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000001")!,
+        name: "Midnight Slate",
+        background: .solid("#0F172A"),
+        accentHex: "#38BDF8",
+        foregroundHex: "#F8FAFC",
+        fontDesign: .default,
+        fontWeight: .medium,
+        cornerRadius: 16
+    )
+
+    public static let liquidGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000002")!,
+        name: "Liquid Glass",
+        background: .liquidGlass,
+        accentHex: "#38BDF8",
+        foregroundHex: "#FFFFFF",
+        fontDesign: .rounded,
+        fontWeight: .medium,
+        cornerRadius: 20
+    )
+
+    public static let sunsetCoral = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000003")!,
+        name: "Sunset Coral",
+        background: .gradient("#FB7185", "#F59E0B", direction: .topLeadingToBottomTrailing),
+        accentHex: "#FEF08A",
+        foregroundHex: "#FFFBEB",
+        fontDesign: .rounded,
+        fontWeight: .semibold,
+        cornerRadius: 18
+    )
+
+    public static let forestMoss = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000004")!,
+        name: "Forest Moss",
+        background: .gradient("#064E3B", "#0F766E", direction: .topToBottom),
+        accentHex: "#34D399",
+        foregroundHex: "#ECFDF5",
+        fontDesign: .default,
+        fontWeight: .regular,
+        cornerRadius: 16
+    )
+
+    public static let paperLight = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000005")!,
+        name: "Paper Light",
+        background: .solid("#F8FAFC"),
+        accentHex: "#2563EB",
+        foregroundHex: "#0F172A",
+        fontDesign: .serif,
+        fontWeight: .regular,
+        cornerRadius: 14,
+        border: WidgetBorder(hex: "#CBD5E1", width: 1, cornerRadius: 14)
+    )
+
+    public static let terminalMono = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000006")!,
+        name: "Terminal Mono",
+        background: .solid("#09090B"),
+        accentHex: "#22C55E",
+        foregroundHex: "#4ADE80",
+        fontDesign: .monospaced,
+        fontWeight: .medium,
+        cornerRadius: 10,
+        border: WidgetBorder(hex: "#22C55E", width: 1, cornerRadius: 10),
+        spacing: 6
+    )
+
+    public static let lavenderDusk = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000007")!,
+        name: "Lavender Dusk",
+        background: .gradient("#312E81", "#6D28D9", direction: .topLeadingToBottomTrailing),
+        accentHex: "#C4B5FD",
+        foregroundHex: "#F5F3FF",
+        fontDesign: .rounded,
+        fontWeight: .medium,
+        cornerRadius: 18
+    )
+
+    public static let warmSand = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000008")!,
+        name: "Warm Sand",
+        background: .solid("#FEF3C7"),
+        accentHex: "#D97706",
+        foregroundHex: "#451A03",
+        fontDesign: .rounded,
+        fontWeight: .medium,
+        cornerRadius: 16
+    )
+
+    public static let crimsonPulse = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000009")!,
+        name: "Crimson Pulse",
+        background: .gradient("#450A0A", "#991B1B", direction: .topToBottom),
+        accentHex: "#FCA5A5",
+        foregroundHex: "#FEF2F2",
+        fontDesign: .default,
+        fontWeight: .semibold,
+        cornerRadius: 16
+    )
+
+    public static let nordicIce = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000010")!,
+        name: "Nordic Ice",
+        background: .gradient("#E0F2FE", "#BAE6FD", direction: .topLeadingToBottomTrailing),
+        accentHex: "#0284C7",
+        foregroundHex: "#0C4A6E",
+        fontDesign: .default,
+        fontWeight: .medium,
+        cornerRadius: 18
+    )
+
+    public static let all: [WidgetTheme] = [
+        midnightSlate,
+        liquidGlass,
+        sunsetCoral,
+        forestMoss,
+        paperLight,
+        terminalMono,
+        lavenderDusk,
+        warmSand,
+        crimsonPulse,
+        nordicIce
+    ]
+}
+
+/// Applies a `WidgetTheme` to a `WidgetDocument` or `WidgetNode` tree in a single pass.
+/// Theme values act as defaults; any explicit property or modifier on a node wins.
+public enum WidgetThemeResolver {
+    public static func resolve(_ document: WidgetDocument) -> WidgetDocument {
+        guard let theme = document.theme else { return document }
+        var resolved = document
+        resolved.background = theme.background
+        resolved.accentHex = theme.accentHex
+        resolved.root = resolve(document.root, theme: theme, isRoot: true)
+        if let layouts = document.familyLayouts {
+            resolved.familyLayouts = layouts.mapValues { resolve($0, theme: theme, isRoot: true) }
+        }
+        return resolved
+    }
+
+    public static func resolve(_ node: WidgetNode, theme: WidgetTheme, isRoot: Bool = false) -> WidgetNode {
+        var copy = node
+
+        if isContainerType(copy.type), copy.spacing == nil, let themeSpacing = theme.spacing {
+            copy.spacing = themeSpacing
+        }
+
+        var modifiers = copy.modifiers ?? WidgetNodeModifiers()
+        var touchedModifiers = false
+
+        if isRoot, modifiers.foregroundHex == nil, let fg = theme.foregroundHex {
+            modifiers.foregroundHex = fg
+            touchedModifiers = true
+        }
+
+        if isTextBearingType(copy.type) {
+            if modifiers.design == nil, let design = theme.fontDesign {
+                modifiers.design = design
+                touchedModifiers = true
+            }
+            if modifiers.weight == nil, let weight = theme.fontWeight {
+                modifiers.weight = weight
+                touchedModifiers = true
+            }
+        }
+
+        if isRoot || modifiers.background != nil || modifiers.surface != nil || modifiers.border != nil {
+            if modifiers.cornerRadius == nil, let radius = theme.cornerRadius {
+                modifiers.cornerRadius = radius
+                touchedModifiers = true
+            }
+        }
+
+        if isRoot, modifiers.border == nil, let border = theme.border {
+            modifiers.border = border
+            touchedModifiers = true
+        }
+
+        if touchedModifiers {
+            copy.modifiers = modifiers
+        }
+
+        if let children = copy.children {
+            copy.children = children.map { resolve($0, theme: theme, isRoot: false) }
+        }
+
+        return copy
+    }
+
+    private static func isContainerType(_ type: WidgetNodeType) -> Bool {
+        switch type {
+        case .vstack, .hstack, .grid:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private static func isTextBearingType(_ type: WidgetNodeType) -> Bool {
+        switch type {
+        case .text, .liveDate, .badge, .button, .toggle:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+/// Persists user-created `WidgetTheme`s alongside `FichaStore` documents in the shared App Group container.
+@MainActor
+@Observable
+public final class FichaThemeStore {
+    nonisolated static let storageKey = "ficha.widget.themes.v1"
+
+    public private(set) var customThemes: [WidgetTheme] = []
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults? = nil) {
+        if let defaults {
+            self.defaults = defaults
+        } else if let groupDefaults = UserDefaults(suiteName: FichaStore.appGroupID) {
+            self.defaults = groupDefaults
+        } else {
+            self.defaults = .standard
+        }
+        self.customThemes = loadThemes()
+    }
+
+    public var allThemes: [WidgetTheme] {
+        FichaThemes.all + customThemes
+    }
+
+    @discardableResult
+    public func loadThemes() -> [WidgetTheme] {
+        guard let data = defaults.data(forKey: Self.storageKey) else {
+            return []
+        }
+        let decoder = JSONDecoder()
+        guard let decoded = try? decoder.decode([WidgetTheme].self, from: data) else {
+            return []
+        }
+        self.customThemes = decoded
+        return decoded
+    }
+
+    @discardableResult
+    public func saveThemes(_ themes: [WidgetTheme]) -> Bool {
+        let encoder = JSONEncoder()
+        guard let data = try? encoder.encode(themes) else { return false }
+        self.customThemes = themes
+        defaults.set(data, forKey: Self.storageKey)
+        return true
+    }
+
+    public func upsert(_ theme: WidgetTheme) {
+        var updated = customThemes
+        if let index = updated.firstIndex(where: { $0.id == theme.id }) {
+            updated[index] = theme
+        } else {
+            updated.insert(theme, at: 0)
+        }
+        saveThemes(updated)
+    }
+
+    public func delete(id: UUID) {
+        let updated = customThemes.filter { $0.id != id }
+        saveThemes(updated)
+    }
+
+    public func exportJSON(_ theme: WidgetTheme) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(theme)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    public func importJSON(_ json: String) throws -> WidgetTheme {
+        guard let data = json.data(using: .utf8) else {
+            throw FichaValidationError.invalidJSON("Unable to encode string as UTF-8.")
+        }
+        let theme = try JSONDecoder().decode(WidgetTheme.self, from: data)
+        let errors = FichaValidator().validateTheme(theme)
+        if let firstError = errors.first {
+            throw firstError
+        }
+        upsert(theme)
+        return theme
+    }
+}

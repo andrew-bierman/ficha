@@ -14,6 +14,7 @@ struct DocumentInspectorView: View {
     @State private var newHeaderValue = ""
     @State private var fetchStatus: String?
     @State private var isFetching = false
+    @State private var themeStore = FichaThemeStore()
 
     private let baseRefreshOptions = [5, 15, 30, 60, 120, 360, 720, 1440]
 
@@ -43,6 +44,7 @@ struct DocumentInspectorView: View {
         NavigationStack {
             Form {
                 identitySection
+                themeSection
                 backgroundSection
                 Section("Accent") {
                     InspectorHexColorPicker(
@@ -93,6 +95,50 @@ struct DocumentInspectorView: View {
                 }
             }
         }
+    }
+
+    private var themeSection: some View {
+        Section("Theme") {
+            Picker("Preset Theme", selection: themeSelectionBinding) {
+                Text("None (Custom)").tag(UUID?.none)
+                ForEach(themeStore.allThemes) { theme in
+                    Text(theme.name).tag(UUID?.some(theme.id))
+                }
+            }
+            if let activeTheme = document.theme {
+                LabeledContent("Foreground", value: activeTheme.foregroundHex ?? "Inherited")
+                if let design = activeTheme.fontDesign {
+                    LabeledContent("Font Design", value: design.rawValue.capitalized)
+                }
+                Button("Save as Custom Theme", systemImage: "square.and.arrow.down") {
+                    var custom = activeTheme
+                    custom.id = UUID()
+                    custom.name = "\(activeTheme.name) Copy"
+                    themeStore.upsert(custom)
+                    document.theme = custom
+                    onChange()
+                }
+                Button("Clear Theme", systemImage: "xmark.circle", role: .destructive) {
+                    document.theme = nil
+                    onChange()
+                }
+            }
+        }
+    }
+
+    private var themeSelectionBinding: Binding<UUID?> {
+        Binding(
+            get: { document.theme?.id },
+            set: { selectedID in
+                if let selectedID,
+                   let chosen = themeStore.allThemes.first(where: { $0.id == selectedID }) {
+                    document.theme = chosen
+                } else {
+                    document.theme = nil
+                }
+                onChange()
+            }
+        )
     }
 
     private var backgroundSection: some View {
