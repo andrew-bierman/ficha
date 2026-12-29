@@ -130,6 +130,7 @@ struct SFSymbolPicker: View {
     var title: String = "Choose Symbol"
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var searchText = ""
 
     private var results: [CuratedSFSymbol] {
@@ -149,13 +150,16 @@ struct SFSymbolPicker: View {
                             Image(systemName: selection)
                                 .font(.title3)
                                 .foregroundStyle(.tint)
+                                .accessibilityHidden(true)
                             Text(selection)
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 4)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(Text("Selected symbol: \(selection)"))
                     }
 
                     if results.isEmpty {
@@ -205,7 +209,7 @@ struct SFSymbolPicker: View {
                     .frame(height: 26)
                 Text(symbol.name)
                     .font(.caption2)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.6)
                     .foregroundStyle(.secondary)
             }
