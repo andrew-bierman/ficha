@@ -97,6 +97,19 @@ final class FichaTimelineCadenceTests: XCTestCase {
         }
     }
 
+    func testGranularityIgnoresFieldsNotRenderedAgainstTheEntryDate() {
+        let nodes = [
+            WidgetNode(type: .text, text: "Static", url: "https://example.com/{{date.time}}"),
+            WidgetNode(type: .button, text: "Go", action: WidgetNodeAction(type: .setState, value: "{{date.time}}")),
+            WidgetNode(type: .image, imageURL: "https://example.com/{{date.iso}}.png")
+        ]
+        for node in nodes {
+            let document = WidgetDocument(name: "Untemplated", root: node)
+            XCTAssertEqual(FichaTimelinePlanner.timeGranularity(for: document), .fixed, "\(node.type) should not tick")
+            XCTAssertEqual(plan(document, now: date(9, 41, 23)).entries.count, 1)
+        }
+    }
+
     // MARK: - Minute cadence
 
     func testMinuteEntriesAlignToWholeMinutesUntilRefresh() {
@@ -243,6 +256,49 @@ final class FichaTimelineCadenceTests: XCTestCase {
             let result = plan(document, now: now)
             XCTAssertEqual(result.entries.map(\.date), [now], "\(template) should stay at the reload time")
             XCTAssertEqual(result.nextRefresh, now.addingTimeInterval(15 * 60))
+        }
+    }
+
+    func testUntargetedLiveTimerKeepsCountingFromTheReload() {
+        let now = date(9, 41, 23)
+        let untargeted = [
+            WidgetNode(type: .liveDate),
+            WidgetNode(type: .liveDate, dateStyle: .timer),
+            WidgetNode(type: .liveDate, dateStyle: .relative),
+            WidgetNode(type: .liveDate, dateStyle: .offset),
+            WidgetNode(type: .liveDate, targetDate: "{{endsAt}}", dateStyle: .timer)
+        ]
+        for node in untargeted {
+            let document = WidgetDocument(
+                name: "Stopwatch",
+                refreshMinutes: 15,
+                root: WidgetNode(type: .text, text: "Static"),
+                familyLayouts: [
+                    .medium: WidgetNode(type: .vstack, children: [WidgetNode(type: .text, text: "{{date.time}}"), node])
+                ]
+            )
+            let result = plan(document, now: now)
+            XCTAssertEqual(result.entries.map(\.date), [now], "A timer without a target must not restart every entry")
+            XCTAssertEqual(result.nextRefresh, now.addingTimeInterval(15 * 60))
+        }
+    }
+
+    func testLiveDatesThatDoNotCountFromTheEntryStillTick() {
+        let now = date(9, 41, 23)
+        let nodes = [
+            WidgetNode(type: .liveDate, dateStyle: .time),
+            WidgetNode(type: .liveDate, dateStyle: .date),
+            WidgetNode(type: .liveDate, targetDate: "2027-07-01T09:00:00Z", dateStyle: .timer),
+            WidgetNode(type: .liveDate, targetDate: "{{endsAt}}", dateStyle: .relative)
+        ]
+        for node in nodes {
+            let document = WidgetDocument(
+                name: "Clock",
+                refreshMinutes: 15,
+                root: WidgetNode(type: .vstack, children: [WidgetNode(type: .text, text: "{{date.time}}"), node])
+            )
+            let result = plan(document, data: ["endsAt": "2026-06-15T12:00:00Z"], now: now)
+            XCTAssertEqual(result.entries.count, 16)
         }
     }
 
