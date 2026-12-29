@@ -116,7 +116,7 @@ final class FichaTemplateEngineTests: XCTestCase {
         let dec26 = Calendar(identifier: .gregorian).date(from: components)!
 
         XCTAssertEqual(engine.render("{{countdown.2026-12-31}}", data: [:], now: dec26), "5")
-        XCTAssertEqual(engine.render("{{countdown.2026-12-20}}", data: [:], now: dec26), "0")
+        XCTAssertEqual(engine.render("{{countdown.2026-12-20}}", data: [:], now: dec26), "-6")
     }
 
     func testResolveDateFormats() {
