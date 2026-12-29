@@ -36,10 +36,15 @@ final class FichaURLPolicyExtendedTests: XCTestCase {
             "https://0.0.0.0/api",
             "https://224.0.0.1/api",
             "https://[::1]/api",
+            "https://[::1%25lo0]/api",
+            "https://[0:0:0:0:0:0:0:1]/api",
+            "https://[0000:0000:0000:0000:0000:0000:0000:0000]/api",
+            "https://[ff02::1]/api",
             "https://[fe80::1]/api",
             "https://[fc00::1]/api",
             "https://[fd12:3456::1]/api",
-            "https://[::ffff:127.0.0.1]/api"
+            "https://[::ffff:127.0.0.1]/api",
+            "https://[0:0:0:0:0:ffff:127.0.0.1]/api"
         ]
         for raw in blocked {
             XCTAssertNil(FichaURLPolicy.remoteURL(from: raw), "Expected SSRF/private URL to be blocked: \(raw)")
@@ -47,5 +52,6 @@ final class FichaURLPolicyExtendedTests: XCTestCase {
 
         XCTAssertNotNil(FichaURLPolicy.remoteURL(from: "https://172.32.0.1/public"))
         XCTAssertNotNil(FichaURLPolicy.remoteURL(from: "https://1.1.1.1/dns-query"))
+        XCTAssertNotNil(FichaURLPolicy.remoteURL(from: "https://[2001:4860:4860::8888]/dns-query"))
     }
 }

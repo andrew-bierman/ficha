@@ -74,14 +74,33 @@ public enum FichaURLPolicy {
     }
 
     private static func isPrivateIPv6(_ host: String) -> Bool {
-        let h = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        var h = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if let zoneIndex = h.firstIndex(of: "%") {
+            h = String(h[..<zoneIndex])
+        }
         if h == "::" || h == "::1" { return true }
+        if h.hasPrefix("ff") { return true } // ff00::/8 multicast
         if h.hasPrefix("fe8") || h.hasPrefix("fe9") || h.hasPrefix("fea") || h.hasPrefix("feb") { return true } // fe80::/10
         if h.hasPrefix("fc") || h.hasPrefix("fd") { return true } // fc00::/7 unique local
         if h.hasPrefix("::ffff:") {
             let tail = String(h.dropFirst("::ffff:".count))
             if let octets = parseIPv4(tail) { return isPrivateIPv4(octets) }
             return true // hex-form mapped address: be conservative
+        }
+        if let mappedRange = h.range(of: ":ffff:") {
+            let prefix = h[..<mappedRange.lowerBound]
+            if prefix.split(separator: ":").allSatisfy({ $0.allSatisfy { $0 == "0" } }) {
+                let tail = String(h[mappedRange.upperBound...])
+                if let octets = parseIPv4(tail) { return isPrivateIPv4(octets) }
+                return true
+            }
+        }
+        let groups = h.split(separator: ":", omittingEmptySubsequences: false)
+        if groups.count == 8,
+           groups.dropLast().allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0 == "0" } }),
+           let last = groups.last,
+           (last == "0" || last == "0000" || last == "1" || last == "0001") {
+            return true // uncompressed :: or ::1
         }
         return false
     }
