@@ -29,7 +29,7 @@ struct BuilderJSONEditor: View {
         let trimmed = sampleJSONText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
         guard let data = trimmed.data(using: .utf8),
-              (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) != nil else {
+              (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else {
             return .invalid
         }
         return .valid
@@ -38,26 +38,18 @@ struct BuilderJSONEditor: View {
     var body: some View {
         Group {
             Section("Declarative JSON Spec") {
-                HStack(spacing: 8) {
-                    Button("Format", systemImage: "text.alignleft", action: onFormat)
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-
-                    Button {
-                        copyJSON()
-                    } label: {
-                        Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        actionButtons
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(jsonText.isEmpty)
-
-                    ShareLink(item: jsonText, subject: Text(documentName)) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                            .font(.caption.weight(.semibold))
+                    VStack(alignment: .leading, spacing: 8) {
+                        actionButtons
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                }
+                .task(id: copied) {
+                    guard copied else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    if !Task.isCancelled { copied = false }
                 }
 
                 TextEditor(text: $jsonText)
@@ -114,6 +106,29 @@ struct BuilderJSONEditor: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var actionButtons: some View {
+        Button("Format", systemImage: "text.alignleft", action: onFormat)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+
+        Button {
+            copyJSON()
+        } label: {
+            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .disabled(jsonText.isEmpty)
+
+        ShareLink(item: jsonText, subject: Text(documentName)) {
+            Label("Share", systemImage: "square.and.arrow.up")
+                .font(.caption.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
     }
 
     private func copyJSON() {
