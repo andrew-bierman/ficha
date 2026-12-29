@@ -1,7 +1,7 @@
 import XCTest
 @testable import FichaCore
 
-final class FichaURLPolicyTests: XCTestCase {
+final class FichaURLPolicyExtendedTests: XCTestCase {
     func testAllowedLinkURLs() throws {
         XCTAssertTrue(FichaURLPolicy.isAllowedLinkURL(try XCTUnwrap(URL(string: "https://example.com/path"))))
         XCTAssertTrue(FichaURLPolicy.isAllowedLinkURL(try XCTUnwrap(URL(string: "myapp://widget/open"))))
