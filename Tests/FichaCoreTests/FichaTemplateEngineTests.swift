@@ -106,4 +106,50 @@ final class FichaTemplateEngineTests: XCTestCase {
         XCTAssertEqual(engine.render("{{date.yearProgress}}", data: [:], now: lastSecond), "1")
         XCTAssertEqual(engine.render("{{date.dayProgress}}", data: [:], now: lastSecond), "1")
     }
+
+    func testCountdownToken() {
+        var components = DateComponents()
+        components.year = 2026
+        components.month = 12
+        components.day = 26
+        components.hour = 9
+        let dec26 = Calendar(identifier: .gregorian).date(from: components)!
+
+        XCTAssertEqual(engine.render("{{countdown.2026-12-31}}", data: [:], now: dec26), "5")
+        XCTAssertEqual(engine.render("{{countdown.2026-12-20}}", data: [:], now: dec26), "0")
+    }
+
+    func testResolveDateFormats() {
+        XCTAssertNotNil(engine.resolveDate("2026-12-31T12:00:00Z"))
+        XCTAssertNotNil(engine.resolveDate("2026-12-31"))
+        XCTAssertNotNil(engine.resolveDate("1798718400"))
+        XCTAssertNil(engine.resolveDate(""))
+        XCTAssertNil(engine.resolveDate("{{missing}}"))
+    }
+
+    func testResolveStringArrayAndDoubleArrayFiltering() {
+        let data: [String: Any] = [
+            "labels": ["Mon", "Tue", "Wed"],
+            "mixed": [10, true, "20.5", "bad", NSNull(), 30]
+        ]
+        XCTAssertEqual(engine.resolveStringArray(keyPath: "labels", data: data), ["Mon", "Tue", "Wed"])
+        XCTAssertEqual(engine.resolveDoubleArray(keyPath: "mixed", data: data), [10, 20.5, 30])
+    }
+
+    func testResolveTimelineEntriesRespectsMaxCap() {
+        let items: [[String: Any]] = (0..<(FichaTemplateEngine.maxTimelineEntries + 10)).map { idx in
+            ["title": "Entry \(idx)"]
+        }
+        let doc = WidgetDocument(
+            name: "Timeline",
+            refreshMinutes: 15,
+            root: WidgetNode(type: .text, text: "{{title}}"),
+            entriesPath: "items"
+        )
+        let now = Date(timeIntervalSince1970: 1_798_500_000)
+        let entries = engine.resolveTimelineEntries(for: doc, data: ["items": items], now: now)
+        XCTAssertEqual(entries.count, FichaTemplateEngine.maxTimelineEntries)
+        XCTAssertEqual(entries.first?.date, now)
+        XCTAssertEqual(entries[1].date, now.addingTimeInterval(15 * 60))
+    }
 }
