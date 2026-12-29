@@ -316,7 +316,8 @@ final class FichaStateStoreTests: XCTestCase {
     func testActionIntentExecutesAllStateAndResetPaths() async {
         // Toggle
         let toggle = FichaActionIntent(action: WidgetNodeAction(type: .toggleState, stateKey: "  done  "))
-        XCTAssertTrue(await toggle.execute(in: store))
+        let outcome1 = await toggle.execute(in: store)
+        XCTAssertTrue(outcome1)
         XCTAssertTrue(store.bool(forKey: "done"))
 
         // Bounded increment
@@ -327,31 +328,38 @@ final class FichaStateStoreTests: XCTestCase {
             minValue: 0,
             maxValue: 3
         )
-        XCTAssertTrue(await inc.execute(in: store))
+        let outcome2 = await inc.execute(in: store)
+        XCTAssertTrue(outcome2)
         XCTAssertEqual(store.double(forKey: "cups"), 3)
 
         // NaN delta / NaN bounds rejected cleanly
         let nanDelta = FichaActionIntent(actionType: "incrementState", stateKey: "cups", delta: .nan)
-        XCTAssertFalse(await nanDelta.execute(in: store))
+        let outcome3 = await nanDelta.execute(in: store)
+        XCTAssertFalse(outcome3)
         let nanBound = FichaActionIntent(actionType: "incrementState", stateKey: "cups", delta: 1, minValue: .nan)
-        XCTAssertFalse(await nanBound.execute(in: store))
+        let outcome4 = await nanBound.execute(in: store)
+        XCTAssertFalse(outcome4)
         XCTAssertEqual(store.double(forKey: "cups"), 3)
 
         // Set state with NUL sanitization
         let setIntent = FichaActionIntent(action: WidgetNodeAction(type: .setState, stateKey: "note", value: "hi\0there"))
-        XCTAssertTrue(await setIntent.execute(in: store))
+        let outcome5 = await setIntent.execute(in: store)
+        XCTAssertTrue(outcome5)
         XCTAssertEqual(store.string(forKey: "note"), "hithere")
 
         // Reset state action clears only target key
         let reset = FichaActionIntent.resetState(key: "  cups  ")
-        XCTAssertTrue(await reset.execute(in: store))
+        let outcome6 = await reset.execute(in: store)
+        XCTAssertTrue(outcome6)
         XCTAssertFalse(store.containsValue(forKey: "cups"))
-        XCTAssertFalse(await reset.execute(in: store)) // Already absent
+        let outcome7 = await reset.execute(in: store)
+        XCTAssertFalse(outcome7) // Already absent
         XCTAssertTrue(store.containsValue(forKey: "note"))
 
         // Invalid key is rejected without side effects
         let badReset = FichaActionIntent.resetState(key: "bad.key")
-        XCTAssertFalse(await badReset.execute(in: store))
+        let outcome8 = await badReset.execute(in: store)
+        XCTAssertFalse(outcome8)
         XCTAssertTrue(store.containsValue(forKey: "note"))
     }
 
@@ -365,7 +373,8 @@ final class FichaStateStoreTests: XCTestCase {
         // Disallowed URLs (HTTP, loopback, private IP) must never dispatch.
         for blocked in ["http://example.com/hook", "https://127.0.0.1/hook", "https://localhost/hook", "https://192.168.1.5/hook"] {
             let intent = FichaActionIntent(action: WidgetNodeAction(type: .webhook, value: "ping", webhookURL: blocked, method: "POST"))
-            XCTAssertTrue(await intent.execute(in: store, sendWebhook: record))
+            let outcome9 = await intent.execute(in: store, sendWebhook: record)
+            XCTAssertTrue(outcome9)
         }
         XCTAssertTrue(recorder.calls.isEmpty)
 
@@ -373,14 +382,16 @@ final class FichaStateStoreTests: XCTestCase {
         let getIntent = FichaActionIntent(
             action: WidgetNodeAction(type: .webhook, value: "ignored", webhookURL: "https://example.com/ping", method: "  get ")
         )
-        XCTAssertTrue(await getIntent.execute(in: store, sendWebhook: record))
+        let outcome10 = await getIntent.execute(in: store, sendWebhook: record)
+        XCTAssertTrue(outcome10)
 
         // Arbitrary method falls back to POST and caps oversized payload.
         let huge = String(repeating: "a", count: FichaNetwork.maxWebhookBodyBytes + 256)
         let postIntent = FichaActionIntent(
             action: WidgetNodeAction(type: .webhook, value: huge, webhookURL: "https://example.com/post", method: "DELETE")
         )
-        XCTAssertTrue(await postIntent.execute(in: store, sendWebhook: record))
+        let outcome11 = await postIntent.execute(in: store, sendWebhook: record)
+        XCTAssertTrue(outcome11)
 
         XCTAssertEqual(recorder.calls.count, 2)
         XCTAssertEqual(recorder.calls[0].method, "GET")
@@ -398,19 +409,22 @@ final class FichaStateStoreTests: XCTestCase {
 
         // Invalid key skips both state mutation and webhook.
         let bad = FichaToggleIntent(stateKey: "bad.key", webhookURL: "https://example.com/toggle", defaultOn: false)
-        XCTAssertNil(await bad.execute(in: store, sendWebhook: record))
+        let outcome12 = await bad.execute(in: store, sendWebhook: record)
+        XCTAssertNil(outcome12)
         XCTAssertTrue(recorder.calls.isEmpty)
 
         // Valid key trims whitespace and sends sanitized JSON webhook.
         let valid = FichaToggleIntent(stateKey: "  meditate  ", webhookURL: "https://example.com/toggle", defaultOn: true)
-        XCTAssertEqual(await valid.execute(in: store, sendWebhook: record), false)
+        let outcome13 = await valid.execute(in: store, sendWebhook: record)
+        XCTAssertEqual(outcome13, false)
         XCTAssertFalse(store.bool(forKey: "meditate"))
         XCTAssertEqual(recorder.calls.count, 1)
         XCTAssertEqual(recorder.calls[0].body, FichaNetwork.toggleWebhookBody(key: "meditate", value: false))
 
         // Blocked webhook still persists local toggle without dispatching network call.
         let blockedHook = FichaToggleIntent(stateKey: "meditate", webhookURL: "https://127.0.0.1/toggle", defaultOn: false)
-        XCTAssertEqual(await blockedHook.execute(in: store, sendWebhook: record), true)
+        let outcome14 = await blockedHook.execute(in: store, sendWebhook: record)
+        XCTAssertEqual(outcome14, true)
         XCTAssertTrue(store.bool(forKey: "meditate"))
         XCTAssertEqual(recorder.calls.count, 1)
 
@@ -419,7 +433,8 @@ final class FichaStateStoreTests: XCTestCase {
             store.setBool(true, forKey: "fill_\(index)")
         }
         let overflow = FichaToggleIntent(stateKey: "overflow_toggle", webhookURL: "https://example.com/toggle", defaultOn: false)
-        XCTAssertNil(await overflow.execute(in: store, sendWebhook: record))
+        let outcome15 = await overflow.execute(in: store, sendWebhook: record)
+        XCTAssertNil(outcome15)
         XCTAssertEqual(recorder.calls.count, 1)
     }
 
