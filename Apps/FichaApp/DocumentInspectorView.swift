@@ -8,6 +8,7 @@ struct DocumentInspectorView: View {
     var onChange: () -> Void = {}
     var onSampleJSONChange: (String) -> Void = { _ in }
     var onFetchResult: ([String: Any]) -> Void = { _ in }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @Environment(\.dismiss) private var dismiss
     @State private var newHeaderKey = ""
@@ -197,7 +198,7 @@ struct DocumentInspectorView: View {
                 HStack(spacing: 8) {
                     Text(key)
                         .font(.caption.monospaced())
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     TextField("Value", text: headerValueBinding(key))
                         .multilineTextAlignment(.trailing)
                         .autocorrectionDisabled()

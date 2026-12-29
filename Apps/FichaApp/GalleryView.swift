@@ -247,6 +247,7 @@ private struct PresetCard: View {
     let preferredFamily: WidgetFamilyKind
     let onUse: () -> Void
     let onCustomize: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var sampleData: [String: Any] = [:]
     @State private var prefetchedImages: [String: Data] = [:]
@@ -278,7 +279,7 @@ private struct PresetCard: View {
                         Text("\(entry.category.title) · \(entry.subtitle)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     } else {
                         Text(entry.category.title)
                             .font(.caption)
