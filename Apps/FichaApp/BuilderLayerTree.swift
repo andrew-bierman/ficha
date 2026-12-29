@@ -71,6 +71,7 @@ extension WidgetNodeType {
 struct BuilderLayerTree: View {
     let root: WidgetNode
     @Binding var selectedPath: [Int]?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let onMoveUp: ([Int]) -> Void
     let onMoveDown: ([Int]) -> Void
     let onDuplicate: ([Int]) -> Void
@@ -191,7 +192,7 @@ struct BuilderLayerTree: View {
                         Text(summary)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -221,7 +222,7 @@ struct BuilderLayerTree: View {
             Text(summary.isEmpty ? row.node.type.layerDisplayName : "\(row.node.type.layerDisplayName) · \(summary)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
 
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 130), spacing: 8, alignment: .leading)],

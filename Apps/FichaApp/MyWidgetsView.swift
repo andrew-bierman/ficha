@@ -262,6 +262,7 @@ struct MyWidgetsView: View {
 private struct WidgetRow: View {
     let document: WidgetDocument
     @ScaledMetric(relativeTo: .headline) private var barHeight: CGFloat = 36
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: 12) {
@@ -273,7 +274,7 @@ private struct WidgetRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(document.name)
                     .font(.headline)
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 Text(subtitleText)
                     .font(.caption)
                     .foregroundStyle(.secondary)

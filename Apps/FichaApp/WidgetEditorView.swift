@@ -24,6 +24,7 @@ private enum StudioMode: String, CaseIterable, Identifiable {
 @MainActor
 struct WidgetEditorView: View {
     @Bindable var store: FichaStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var builder: WidgetBuilderState
     @State private var sampleJSONText: String
@@ -269,7 +270,7 @@ struct WidgetEditorView: View {
                                     Text(summary)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                                 }
                             }
                         }
