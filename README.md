@@ -69,6 +69,7 @@
 - **Template Engine & Multi-Entry Timelines**:
   - `{{key.path}}` and `{{key.path|fallback}}` interpolation for JSON API responses
   - Built-in date & countdown tokens: `{{date.time}}`, `{{date.time12}}`, `{{date.day}}`, `{{date.weekday}}`, `{{date.weekdayShort}}`, `{{date.short}}`, `{{date.month}}`, `{{date.year}}`, `{{date.iso}}`, `{{countdown.YYYY-MM-DD}}`
+  - Last successful JSON and image responses are kept for up to 7 days and used when a refresh fails; `{{ficha.fetchedAt}}` and `{{ficha.stale}}` expose how fresh the data is
   - `entriesPath` to generate multi-entry `Timeline` schedules from an array in your JSON payload
   - `relevance` (`score`, `durationMinutes`) for Smart Stack `TimelineEntryRelevance`
   - `widgetURL` and per-node `url` deep links
