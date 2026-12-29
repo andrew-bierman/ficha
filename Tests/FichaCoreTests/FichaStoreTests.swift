@@ -48,4 +48,68 @@ final class FichaStoreTests: XCTestCase {
         XCTAssertEqual(imported.id, custom.id)
         XCTAssertEqual(store.document(id: custom.id)?.name, "Custom Note")
     }
+
+    func testUpsertUpdatesExistingInPlaceAndPersistsAcrossInstances() {
+        let store = FichaStore(defaults: defaults)
+        var doc = WidgetDocument(
+            name: "Initial",
+            family: .small,
+            refreshMinutes: 15,
+            accentHex: "#22D3EE",
+            background: .solid("#09090B"),
+            root: WidgetNode(type: .text, text: "v1")
+        )
+        store.upsert(doc)
+        let countAfterInsert = store.documents.count
+        XCTAssertEqual(store.documents.first?.id, doc.id)
+
+        doc.name = "Updated"
+        store.upsert(doc)
+        XCTAssertEqual(store.documents.count, countAfterInsert)
+        XCTAssertEqual(store.document(id: doc.id)?.name, "Updated")
+
+        let reloaded = FichaStore(defaults: defaults)
+        XCTAssertEqual(reloaded.document(id: doc.id)?.name, "Updated")
+    }
+
+    func testDeletingAllDoesNotReseedAndRestorePresetsPreservesCustom() {
+        let store = FichaStore(defaults: defaults)
+        for doc in store.documents {
+            store.delete(id: doc.id)
+        }
+        XCTAssertTrue(store.documents.isEmpty)
+
+        let relaunched = FichaStore(defaults: defaults)
+        XCTAssertTrue(relaunched.documents.isEmpty, "Deleting all widgets must not silently re-seed presets")
+
+        let custom = WidgetDocument(name: "Keep Me", root: WidgetNode(type: .text, text: "Custom"))
+        relaunched.upsert(custom)
+        relaunched.restorePresets()
+
+        XCTAssertNotNil(relaunched.document(id: custom.id))
+        XCTAssertEqual(relaunched.documents.count, FichaPresets.all.count + 1)
+    }
+
+    func testImportInvalidJSONThrowsWithoutMutatingStore() {
+        let store = FichaStore(defaults: defaults)
+        let initialCount = store.documents.count
+
+        XCTAssertThrowsError(try store.importJSON("{ \"name\": \"\", \"root\": { \"type\": \"text\" } }")) { error in
+            XCTAssertEqual(error as? FichaValidationError, .emptyName)
+        }
+        XCTAssertEqual(store.documents.count, initialCount)
+    }
+
+    func testLoadDocumentsSkipsMalformedEntriesWhileKeepingValidOnes() throws {
+        let valid = WidgetDocument(name: "Valid", root: WidgetNode(type: .text, text: "OK"))
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let validData = try encoder.encode(valid)
+        let validJSON = String(decoding: validData, as: UTF8.self)
+        let mixedPayload = "[\(validJSON), {\"bad\": true}]"
+        defaults.set(Data(mixedPayload.utf8), forKey: FichaStore.storageKey)
+
+        let store = FichaStore(defaults: defaults)
+        XCTAssertEqual(store.documents.map(\.id), [valid.id])
+    }
 }
