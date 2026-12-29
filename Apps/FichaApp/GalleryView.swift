@@ -7,32 +7,43 @@ struct GalleryView: View {
     var onAdded: (WidgetDocument) -> Void
     var onCustomize: (WidgetDocument) -> Void = { _ in }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var addedToast: String?
     @State private var searchText = ""
     @State private var selectedCategory: PresetCategory?
     @State private var selectedFamily: FamilyFilter = .all
+    @State private var liquidGlassOnly = false
 
     /// Categories that actually have presets; excludes a sentinel `.all` case if the enum defines one.
-    private var catalogCategories: [PresetCategory] {
-        PresetCategory.allCases.filter { category in
-            FichaPresets.catalog.contains { $0.category == category }
+    private static let catalogCategories: [PresetCategory] = PresetCategory.allCases.filter { category in
+        FichaPresets.catalog.contains { $0.category == category }
+    }
+
+    private static let liquidGlassPresetIDs: Set<UUID> = Set(
+        FichaPresets.catalog.compactMap { entry in
+            let doc = entry.document
+            if doc.background.type == .liquidGlass || nodeUsesLiquidGlass(doc.root) {
+                return doc.id
+            }
+            if doc.familyLayouts?.values.contains(where: { nodeUsesLiquidGlass($0) }) == true {
+                return doc.id
+            }
+            return nil
         }
+    )
+
+    private static func nodeUsesLiquidGlass(_ node: WidgetNode) -> Bool {
+        if node.modifiers?.surface == .liquidGlass { return true }
+        return node.children?.contains(where: { nodeUsesLiquidGlass($0) }) == true
     }
 
     private var filteredEntries: [PresetCatalogEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return FichaPresets.catalog.filter { entry in
-            let matchesCategory = selectedCategory == nil || entry.category == selectedCategory
-            let matchesFamily = selectedFamily.matches(entry.document)
-            let matchesSearch: Bool
-            if query.isEmpty {
-                matchesSearch = true
-            } else {
-                let haystack = [entry.document.name, entry.subtitle, entry.category.title]
-                    + entry.tags
-                matchesSearch = haystack.contains { $0.localizedCaseInsensitiveContains(query) }
-            }
-            return matchesCategory && matchesFamily && matchesSearch
+            if let selectedCategory, entry.category != selectedCategory { return false }
+            if liquidGlassOnly && !Self.liquidGlassPresetIDs.contains(entry.document.id) { return false }
+            guard selectedFamily.matches(entry.document) else { return false }
+            return query.isEmpty || entry.searchableText.localizedCaseInsensitiveContains(query)
         }
     }
 
@@ -84,7 +95,7 @@ struct GalleryView: View {
                         .accessibilityAddTraits(.isStaticText)
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: addedToast)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: addedToast)
             .task(id: addedToast) {
                 // The toast previously stayed on screen forever; dismiss it after a short delay.
                 guard let current = addedToast else { return }
@@ -126,7 +137,19 @@ struct GalleryView: View {
     private var categoryChipRow: some View {
         HStack(spacing: 8) {
             categoryChip(for: nil)
-            ForEach(catalogCategories) { category in
+            Button {
+                liquidGlassOnly.toggle()
+            } label: {
+                Label("Liquid Glass", systemImage: "sparkles")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .foregroundStyle(liquidGlassOnly ? Color.white : Color.primary)
+                    .modifier(LiquidGlassChipModifier(isSelected: liquidGlassOnly))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(liquidGlassOnly ? .isSelected : [])
+            ForEach(Self.catalogCategories) { category in
                 categoryChip(for: category)
             }
         }
@@ -154,6 +177,7 @@ struct GalleryView: View {
         searchText = ""
         selectedCategory = nil
         selectedFamily = .all
+        liquidGlassOnly = false
     }
 
     // MARK: Actions
