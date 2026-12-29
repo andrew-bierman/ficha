@@ -13,17 +13,24 @@ struct FichaTimelineEntry: TimelineEntry {
 
 struct FichaTimelineProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> FichaTimelineEntry {
-        FichaTimelineEntry(
+        let family = FichaTimelinePlanner.familyKind(for: context.family)
+        let document = FichaTimelinePlanner.resolveDocument(
+            selectedID: nil,
+            family: family,
+            savedDocuments: []
+        )
+        return FichaTimelineEntry(
             date: Date(),
-            document: FichaPresets.minimalClock,
-            data: [:],
+            document: document,
+            data: FichaTimelinePlanner.sampleData(for: document),
             images: [:],
-            relevance: nil
+            relevance: FichaTimelinePlanner.resolveRelevance(for: document)?.timelineEntryRelevance
         )
     }
 
     func snapshot(for configuration: SelectFichaWidgetIntent, in context: Context) async -> FichaTimelineEntry {
-        let document = await resolveDocument(for: configuration)
+        let family = FichaTimelinePlanner.familyKind(for: context.family)
+        let document = await resolveDocument(for: configuration, family: family)
         // Gallery previews must be instant and offline-safe: use bundled sample data only.
         let payload = await FichaDataFetcher().fetchWidgetPayload(for: document, allowNetwork: !context.isPreview)
         return FichaTimelineEntry(
@@ -31,60 +38,45 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
             document: document,
             data: payload.data,
             images: payload.images,
-            relevance: resolveRelevance(for: document)
+            relevance: FichaTimelinePlanner.resolveRelevance(for: document)?.timelineEntryRelevance
         )
     }
 
     func timeline(for configuration: SelectFichaWidgetIntent, in context: Context) async -> Timeline<FichaTimelineEntry> {
-        let document = await resolveDocument(for: configuration)
+        let family = FichaTimelinePlanner.familyKind(for: context.family)
+        let document = await resolveDocument(for: configuration, family: family)
         let payload = await FichaDataFetcher().fetchWidgetPayload(for: document)
-        let now = Date()
-        let entryRelevance = resolveRelevance(for: document)
-        let mappedEntries = FichaTemplateEngine().resolveTimelineEntries(
+        let plan = FichaTimelinePlanner.planTimeline(
             for: document,
             data: payload.data,
-            now: now
+            now: Date()
         )
 
-        let entries = mappedEntries.map { item in
+        let entries = plan.entries.map { spec in
             FichaTimelineEntry(
-                date: item.date,
+                date: spec.date,
                 document: document,
-                data: item.data,
+                data: spec.data,
                 images: payload.images,
-                relevance: entryRelevance
+                relevance: spec.relevance?.timelineEntryRelevance
             )
         }
 
-        // Never schedule the next reload beyond a day past `now`, even if the data contains far-future dates;
-        // otherwise a single bad `date` field would freeze the widget until then.
-        let lastDate = entries.last?.date ?? now
-        let refreshAnchor = min(max(now, lastDate), now.addingTimeInterval(24 * 60 * 60))
-        let nextRefresh = Calendar.current.date(
-            byAdding: .minute,
-            value: max(5, document.refreshMinutes),
-            to: refreshAnchor
-        ) ?? refreshAnchor.addingTimeInterval(1800)
-
-        return Timeline(entries: entries, policy: .after(nextRefresh))
-    }
-
-    private func resolveRelevance(for document: WidgetDocument) -> TimelineEntryRelevance? {
-        guard let rel = document.relevance else { return nil }
-        let duration = TimeInterval(max(0, rel.durationMinutes ?? 60) * 60)
-        guard rel.score.isFinite else { return nil }
-        return TimelineEntryRelevance(score: Float(rel.score), duration: duration)
+        return Timeline(entries: entries, policy: .after(plan.nextRefresh))
     }
 
     @MainActor
-    private func resolveDocument(for configuration: SelectFichaWidgetIntent) -> WidgetDocument {
+    private func resolveDocument(
+        for configuration: SelectFichaWidgetIntent,
+        family: WidgetFamilyKind
+    ) -> WidgetDocument {
         // Read-only: the extension must never seed/write shared storage (it could race the app's first launch).
         let store = FichaStore(seedPresets: false)
-        if let selectedID = configuration.widget?.id,
-           let match = store.document(id: selectedID) {
-            return match
-        }
-        return store.documents.first ?? FichaPresets.minimalClock
+        return FichaTimelinePlanner.resolveDocument(
+            selectedID: configuration.widget?.id,
+            family: family,
+            savedDocuments: store.documents
+        )
     }
 }
 
@@ -107,26 +99,7 @@ struct FichaWidgetEntryView: View {
     }
 
     private var resolvedFamily: WidgetFamilyKind {
-        switch widgetFamily {
-        case .systemSmall:
-            return .small
-        case .systemMedium:
-            return .medium
-        case .systemLarge:
-            return .large
-        case .systemExtraLarge:
-            return .extraLarge
-        #if os(iOS)
-        case .accessoryCircular:
-            return .accessoryCircular
-        case .accessoryRectangular:
-            return .accessoryRectangular
-        case .accessoryInline:
-            return .accessoryInline
-        #endif
-        default:
-            return entry.document.family
-        }
+        FichaTimelinePlanner.familyKind(for: widgetFamily, fallback: entry.document.family)
     }
 }
 
@@ -144,28 +117,7 @@ struct FichaWidget: Widget {
         }
         .configurationDisplayName("Ficha Widget")
         .description("Render any customizable JSON-driven Ficha widget.")
-        .supportedFamilies(Self.supportedWidgetFamilies)
+        .supportedFamilies(FichaTimelinePlanner.supportedWidgetKitFamilies)
         .contentMarginsDisabled()
-    }
-
-    private static var supportedWidgetFamilies: [WidgetFamily] {
-        #if os(iOS)
-        return [
-            .systemSmall,
-            .systemMedium,
-            .systemLarge,
-            .systemExtraLarge,
-            .accessoryCircular,
-            .accessoryRectangular,
-            .accessoryInline
-        ]
-        #else
-        return [
-            .systemSmall,
-            .systemMedium,
-            .systemLarge,
-            .systemExtraLarge
-        ]
-        #endif
     }
 }
