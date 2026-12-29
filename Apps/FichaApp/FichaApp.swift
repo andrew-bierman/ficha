@@ -20,6 +20,7 @@ struct FichaApp: App {
 
 struct ContentView: View {
     @Bindable var store: FichaStore
+    @Environment(\.openURL) private var openURL
     private let screenshotConfig: FichaScreenshotConfig
     @State private var selectedTab: AppTab
     /// Shared document selection between My Widgets, Gallery Customize, and the Customizer tab.
@@ -107,6 +108,36 @@ struct ContentView: View {
                 activeWidgetID = screenshotConfig.matchingDocument(in: store.documents)?.id
                     ?? store.documents.first?.id
             }
+        }
+        .onOpenURL { handleDeepLink($0) }
+        #if os(macOS)
+        // Route widget taps to the existing window instead of opening a new one per tap.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        #endif
+    }
+
+    /// Handles `widgetURL` and `Link` taps, which WidgetKit always delivers to the containing app.
+    private func handleDeepLink(_ url: URL) {
+        switch FichaDeepLink.route(url) {
+        case .editWidget(let id):
+            // The widget may show an unsaved fallback preset, or a document that has since been deleted.
+            guard store.document(id: id) != nil else {
+                selectedTab = .gallery
+                return
+            }
+            activeWidgetID = id
+            selectedTab = .customizer
+        case .tab(let tab):
+            switch tab {
+            case .gallery: selectedTab = .gallery
+            case .myWidgets: selectedTab = .myWidgets
+            case .customizer: selectedTab = .customizer
+            case .settings: selectedTab = .settings
+            }
+        case .external(let destination):
+            openURL(destination)
+        case .ignore:
+            break
         }
     }
 
