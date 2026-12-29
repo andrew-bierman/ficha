@@ -13,7 +13,8 @@ final class FichaDataFetcherTests: XCTestCase {
         suiteName = "com.biermancollective.ficha.fetchertests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
         stateStore = FichaStateStore(defaults: defaults)
-        fetcher = FichaDataFetcher(stateStore: stateStore)
+        // No payload cache here: the public initializer would resolve the shared App Group container.
+        fetcher = FichaDataFetcher(stateStore: stateStore, payloadCache: nil, configurationFactory: nil)
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("FichaDataFetcherTests-\(UUID().uuidString)", isDirectory: true)
         FetcherStubURLProtocol.reset()
@@ -161,6 +162,7 @@ final class FichaDataFetcherTests: XCTestCase {
         let live = await makeCachingFetcher().fetchWidgetPayload(for: document()).data
         XCTAssertEqual(live["status"] as? String, "ok")
         XCTAssertEqual((live["ficha"] as? [String: Any])?["stale"] as? Bool, false)
+        XCTAssertEqual(FichaTemplateEngine().render("{{ficha.stale}}", data: live), "false")
 
         for outcome in [FetcherStubURLProtocol.Outcome.offline, .status(503), .status(429), .body("<html></html>")] {
             FetcherStubURLProtocol.stub(Self.dataURL, with: outcome)
@@ -168,6 +170,7 @@ final class FichaDataFetcherTests: XCTestCase {
             let stale = await makeCachingFetcher().fetchWidgetPayload(for: document()).data
             XCTAssertEqual(stale["status"] as? String, "ok", "\(outcome)")
             XCTAssertEqual((stale["ficha"] as? [String: Any])?["stale"] as? Bool, true, "\(outcome)")
+            XCTAssertEqual(FichaTemplateEngine().render("{{ficha.stale}}", data: stale), "true", "\(outcome)")
         }
     }
 
@@ -180,6 +183,17 @@ final class FichaDataFetcherTests: XCTestCase {
         let data = await makeCachingFetcher().fetchWidgetPayload(for: document()).data
         XCTAssertEqual(data["status"] as? String, "cached")
         XCTAssertEqual(FichaTemplateEngine().resolveDate("{{ficha.fetchedAt}}", data: data), storedAt)
+    }
+
+    func testExpiredCacheEntryIsNotServed() async throws {
+        let url = try XCTUnwrap(URL(string: Self.dataURL))
+        let storedAt = Date().addingTimeInterval(-(FichaPayloadCache.defaultMaxAge + 3_600))
+        makeCache().store(Data(#"{"status":"cached"}"#.utf8), for: FichaPayloadCache.jsonKey(url: url, headers: [:]), now: storedAt)
+        FetcherStubURLProtocol.stub(Self.dataURL, with: .offline)
+
+        let data = await makeCachingFetcher().fetchWidgetPayload(for: document()).data
+        XCTAssertEqual(data["status"] as? String, "sample")
+        XCTAssertNil(data["ficha"])
     }
 
     func testResponseDefiningFichaKeyIsNotOverwritten() async {
