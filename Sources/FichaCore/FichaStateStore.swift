@@ -146,7 +146,11 @@ public final class FichaStateStore: @unchecked Sendable {
     /// `true` when `fullKey` already exists or there is room for another key. Caller must hold `lock`.
     private func canStore(_ fullKey: String) -> Bool {
         if defaults.object(forKey: fullKey) != nil { return true }
-        let count = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(Self.keyPrefix) }.count
-        return count < Self.maxKeyCount
+        var count = 0
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.keyPrefix) {
+            count += 1
+            if count >= Self.maxKeyCount { return false }
+        }
+        return true
     }
 }
