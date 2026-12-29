@@ -30,7 +30,8 @@ final class FichaThemeTests: XCTestCase {
         let doc = try JSONDecoder().decode(WidgetDocument.self, from: data)
         XCTAssertNil(doc.theme)
         XCTAssertEqual(doc.resolvedAccentHex, "#38BDF8")
-        XCTAssertEqual(doc.resolvedBackground, .solid("#0F172A"))
+        XCTAssertEqual(doc.resolvedBackground.type, .solid)
+        XCTAssertEqual(doc.resolvedBackground.hex, "#0F172A")
     }
 
     func testWidgetThemeRoundTripsInDocumentJSON() throws {
