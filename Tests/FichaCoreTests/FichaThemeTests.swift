@@ -96,6 +96,27 @@ final class FichaThemeTests: XCTestCase {
         XCTAssertEqual(resolvedDefault?.modifiers?.design, theme.fontDesign)
     }
 
+    func testThemeResolverAlsoResolvesFamilyLayouts() {
+        let theme = FichaThemes.nordicIce
+        let doc = WidgetDocument(
+            name: "Multi-Family",
+            theme: theme,
+            root: WidgetNode(type: .text, text: "Default"),
+            familyLayouts: [
+                .medium: WidgetNode(
+                    type: .hstack,
+                    children: [WidgetNode(type: .text, text: "Medium")]
+                )
+            ]
+        )
+        let resolved = WidgetThemeResolver.resolve(doc)
+        let mediumRoot = resolved.familyLayouts?[.medium]
+        XCTAssertEqual(mediumRoot?.modifiers?.foregroundHex, theme.foregroundHex)
+        XCTAssertEqual(mediumRoot?.modifiers?.cornerRadius, theme.cornerRadius)
+        XCTAssertEqual(mediumRoot?.children?.first?.modifiers?.design, theme.fontDesign)
+        XCTAssertEqual(mediumRoot?.children?.first?.modifiers?.weight, theme.fontWeight)
+    }
+
     func testValidatorCatchesInvalidThemeProperties() {
         let badTheme = WidgetTheme(
             name: "   ",
