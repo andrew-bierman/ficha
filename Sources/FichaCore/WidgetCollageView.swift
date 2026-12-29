@@ -13,7 +13,7 @@ public struct FichaHeroCollageItem: Identifiable, Sendable {
     }
 }
 
-/// Curated 11-widget showcase spanning clocks, sparklines, interactive habit tallies, launchers,
+/// Curated 13-widget showcase spanning clocks, sparklines, interactive habit tallies, launchers,
 /// finance, developer dashboards, editorial typography, and Lock Screen accessory families.
 public enum FichaHeroCollageCatalog {
     public static let rowOne: [FichaHeroCollageItem] = [
