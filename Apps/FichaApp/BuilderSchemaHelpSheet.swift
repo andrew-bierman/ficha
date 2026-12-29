@@ -27,6 +27,10 @@ struct SchemaHelpSheet: View {
                 }
 
                 Section("Document Options") {
+                    Text("background: { \"type\": \"solid|gradient|system|liquidGlass\" }")
+                        .font(.system(.caption, design: .monospaced))
+                    Text("theme: Optional named style bundle (background, accentHex, foregroundHex, fontDesign, fontWeight, cornerRadius, border, spacing)")
+                        .font(.caption)
                     Text("widgetURL: Deep link URL when tapping the widget")
                         .font(.caption)
                     Text("entriesPath: Key path to array of timeline entries with optional \"date\" field")
@@ -36,7 +40,7 @@ struct SchemaHelpSheet: View {
                 }
 
                 Section("Modifiers & Templates") {
-                    Text("modifiers: padding, background, foregroundHex, cornerRadius, frame, font, weight, design, lineLimit, opacity, border, accentable (for Lock Screen tinting)")
+                    Text("modifiers: padding, background, surface (liquidGlass), foregroundHex, cornerRadius, frame, font, weight, design, lineLimit, opacity, border, accentable, monospacedDigit")
                         .font(.system(.caption, design: .monospaced))
                     Text("Templates: {{key.path | fallback}}, {{state.myKey}}, {{date.time}}, {{date.short}}, {{countdown.2026-12-31}}")
                         .font(.system(.caption, design: .monospaced))
