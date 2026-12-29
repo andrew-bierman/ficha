@@ -298,4 +298,36 @@ final class FichaWidgetKitTests: XCTestCase {
             }
         }
     }
+
+    @MainActor
+    func testImageRendererCoversLiquidGlassGaugesChartsAndInteractiveControls() throws {
+        let glassDocs: [(WidgetDocument, WidgetFamilyKind)] = [
+            (FichaPresets.glassSystemPulse, .small),
+            (FichaPresets.glassSystemPulse, .medium),
+            (FichaPresets.glassFocusDashboard, .medium),
+            (FichaPresets.glassWeatherBriefing, .medium),
+            (FichaPresets.glassRoHealthReadiness, .medium)
+        ]
+
+        for (document, family) in glassDocs {
+            let size = family.previewSize
+            let view = FichaDocumentView(
+                document: document,
+                family: family,
+                data: FichaTimelinePlanner.sampleData(for: document),
+                images: [:],
+                now: referenceDate
+            )
+            .frame(width: size.width, height: size.height)
+
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1.0
+            let cgImage = try XCTUnwrap(
+                renderer.cgImage,
+                "ImageRenderer returned nil for Liquid Glass \(document.name) [\(family.rawValue)]"
+            )
+            XCTAssertEqual(cgImage.width, Int(size.width))
+            XCTAssertEqual(cgImage.height, Int(size.height))
+        }
+    }
 }
