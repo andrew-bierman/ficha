@@ -9,7 +9,11 @@ public struct FichaDataFetcher: Sendable {
     public static let maxHeaders = 10
     private static let forbiddenHeaders: Set<String> = ["host", "content-length", "connection", "transfer-encoding"]
 
-    public init() {}
+    private let stateStore: FichaStateStore
+
+    public init(stateStore: FichaStateStore = .shared) {
+        self.stateStore = stateStore
+    }
 
     /// Fetches JSON for `dataSource`, falling back to `sampleJSON`, and merges interactive `state` values.
     /// - Parameter allowNetwork: pass `false` (e.g. for widget-gallery previews) to use only `sampleJSON`.
@@ -38,7 +42,7 @@ public struct FichaDataFetcher: Sendable {
             }
         }
 
-        let stateValues = FichaStateStore.shared.allValues()
+        let stateValues = stateStore.allValues()
         if !stateValues.isEmpty {
             var mergedState = (payload["state"] as? [String: Any]) ?? [:]
             for (key, value) in stateValues {
