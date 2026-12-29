@@ -20,6 +20,9 @@ public enum FichaLayoutRule: String, Codable, CaseIterable, Sendable, Hashable {
     case buttonAccidentalActionLabel
     case liquidGlassUnpaddedSurface
     case unresolvedSampleToken
+    case chartInvalid
+    case imageMissingURL
+    case actionMissingURL
 }
 
 /// Geometry and typographic bounds for one `WidgetFamilyKind`.
@@ -117,7 +120,7 @@ public struct FichaFamilySizingPolicy: Equatable, Sendable {
 }
 
 /// One actionable layout, sizing, or surface-quality finding produced by `FichaLayoutAuditor`.
-public struct FichaLayoutFinding: Equatable, Sendable {
+public struct FichaLayoutFinding: Codable, Equatable, Sendable {
     public let documentID: UUID
     public let documentName: String
     public let family: WidgetFamilyKind
@@ -145,11 +148,42 @@ public struct FichaLayoutFinding: Equatable, Sendable {
     }
 }
 
+/// Aggregated, serializable summary of a `FichaLayoutAuditor` run across one or more documents.
+public struct FichaLayoutAuditReport: Codable, Equatable, Sendable {
+    public let totalDocuments: Int
+    public let cleanDocuments: Int
+    public let errorCount: Int
+    public let warningCount: Int
+    public let findingsByRule: [String: Int]
+    public let findings: [FichaLayoutFinding]
+
+    public init(
+        totalDocuments: Int,
+        cleanDocuments: Int,
+        errorCount: Int,
+        warningCount: Int,
+        findingsByRule: [String: Int],
+        findings: [FichaLayoutFinding]
+    ) {
+        self.totalDocuments = totalDocuments
+        self.cleanDocuments = cleanDocuments
+        self.errorCount = errorCount
+        self.warningCount = warningCount
+        self.findingsByRule = findingsByRule
+        self.findings = findings
+    }
+}
+
 /// Audits `WidgetDocument` trees across every targeted `WidgetFamilyKind` for sizing overflow,
 /// Lock Screen padding mistakes, cramped grids, broken badge/button contracts, unpadded Liquid Glass
 /// surfaces, and unresolved offline `sampleJSON` tokens.
 public struct FichaLayoutAuditor: Sendable {
     private static let missingSentinel = "__FICHA_AUDIT_MISSING_TOKEN__"
+    private static let reportEncoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return encoder
+    }()
 
     public init() {}
 
@@ -195,6 +229,44 @@ public struct FichaLayoutAuditor: Sendable {
     /// Convenience helper returning all findings flattened across `documents`.
     public func auditAll(_ documents: [WidgetDocument]) -> [FichaLayoutFinding] {
         documents.flatMap { audit($0) }
+    }
+
+    /// Produces a structured, serializable `FichaLayoutAuditReport` across `documents`.
+    public func auditReport(_ documents: [WidgetDocument]) -> FichaLayoutAuditReport {
+        var allFindings: [FichaLayoutFinding] = []
+        var cleanCount = 0
+        for doc in documents {
+            let docFindings = audit(doc)
+            if docFindings.isEmpty {
+                cleanCount += 1
+            } else {
+                allFindings.append(contentsOf: docFindings)
+            }
+        }
+        var byRule: [String: Int] = [:]
+        var errors = 0
+        var warnings = 0
+        for finding in allFindings {
+            byRule[finding.rule.rawValue, default: 0] += 1
+            switch finding.severity {
+            case .error: errors += 1
+            case .warning: warnings += 1
+            }
+        }
+        return FichaLayoutAuditReport(
+            totalDocuments: documents.count,
+            cleanDocuments: cleanCount,
+            errorCount: errors,
+            warningCount: warnings,
+            findingsByRule: byRule,
+            findings: allFindings
+        )
+    }
+
+    /// Encodes `auditReport(documents)` as pretty-printed JSON.
+    public func jsonReport(_ documents: [WidgetDocument]) throws -> String {
+        let data = try Self.reportEncoder.encode(auditReport(documents))
+        return String(decoding: data, as: UTF8.self)
     }
 
     private func targetFamilies(for document: WidgetDocument) -> [WidgetFamilyKind] {
@@ -431,7 +503,73 @@ public struct FichaLayoutAuditor: Sendable {
             }
         }
 
-        // 9. Template tokens in data-backed widgets should resolve against offline `sampleJSON`
+        // 9. Chart & sparkline series contract
+        if node.type == .chart || node.type == .sparkline {
+            let hasKey = !(node.valuesKey ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let values = node.values ?? []
+            if !hasKey && values.isEmpty {
+                findings.append(FichaLayoutFinding(
+                    documentID: document.id,
+                    documentName: document.name,
+                    family: family,
+                    rule: .chartInvalid,
+                    severity: .error,
+                    nodePath: path,
+                    message: "\(node.type.rawValue.capitalized) must specify either `valuesKey` or non-empty `values`."
+                ))
+            } else if values.count > FichaValidator.maxSeriesValues {
+                findings.append(FichaLayoutFinding(
+                    documentID: document.id,
+                    documentName: document.name,
+                    family: family,
+                    rule: .chartInvalid,
+                    severity: .error,
+                    nodePath: path,
+                    message: "\(node.type.rawValue.capitalized) static values (\(values.count)) exceed maximum \(FichaValidator.maxSeriesValues)."
+                ))
+            } else if values.contains(where: { !$0.isFinite }) {
+                findings.append(FichaLayoutFinding(
+                    documentID: document.id,
+                    documentName: document.name,
+                    family: family,
+                    rule: .chartInvalid,
+                    severity: .error,
+                    nodePath: path,
+                    message: "\(node.type.rawValue.capitalized) static values contain non-finite numbers."
+                ))
+            }
+        }
+
+        // 10. Image node URL contract
+        if node.type == .image,
+           (node.imageURL ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            findings.append(FichaLayoutFinding(
+                documentID: document.id,
+                documentName: document.name,
+                family: family,
+                rule: .imageMissingURL,
+                severity: .warning,
+                nodePath: path,
+                message: "Image node is missing `imageURL`."
+            ))
+        }
+
+        // 11. Webhook button action contract
+        if node.type == .button,
+           node.action?.type == .webhook,
+           (node.action?.webhookURL ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            findings.append(FichaLayoutFinding(
+                documentID: document.id,
+                documentName: document.name,
+                family: family,
+                rule: .actionMissingURL,
+                severity: .warning,
+                nodePath: path,
+                message: "Button with `webhook` action has an empty `webhookURL`."
+            ))
+        }
+
+        // 12. Template tokens in data-backed widgets should resolve against offline `sampleJSON`
         if hasSampleSource {
             auditTemplateTokens(
                 in: node,
