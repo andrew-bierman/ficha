@@ -266,7 +266,7 @@ private struct WidgetRow: View {
     var body: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color(hex: document.accentHex) ?? .accentColor)
+                .fill(Color(hex: document.resolvedAccentHex) ?? .accentColor)
                 .frame(width: 10, height: barHeight)
                 .accessibilityHidden(true)
 
@@ -274,12 +274,20 @@ private struct WidgetRow: View {
                 Text(document.name)
                     .font(.headline)
                     .lineLimit(2)
-                Text("\(document.family.displayName) · Every \(document.refreshMinutes)m")
+                Text(subtitleText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    private var subtitleText: String {
+        let base = "\(document.family.displayName) · Every \(document.refreshMinutes)m"
+        if let themeName = document.theme?.name, !themeName.isEmpty {
+            return "\(base) · \(themeName)"
+        }
+        return base
     }
 }
