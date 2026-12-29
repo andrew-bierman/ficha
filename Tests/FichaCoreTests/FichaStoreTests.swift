@@ -112,4 +112,20 @@ final class FichaStoreTests: XCTestCase {
         let store = FichaStore(defaults: defaults)
         XCTAssertEqual(store.documents.map(\.id), [valid.id])
     }
+
+    func testIndexedLookupTracksMutationsAndNoOpDeleteOrRestoreDoesNotCorruptState() {
+        let store = FichaStore(defaults: defaults)
+        let missingID = UUID()
+        let beforeCount = store.documents.count
+
+        // No-op delete and no-op restorePresets leave documents and index consistent.
+        store.delete(id: missingID)
+        store.restorePresets()
+        XCTAssertEqual(store.documents.count, beforeCount)
+        XCTAssertNil(store.document(id: missingID))
+
+        for preset in FichaPresets.all {
+            XCTAssertEqual(store.document(id: preset.id)?.id, preset.id)
+        }
+    }
 }
