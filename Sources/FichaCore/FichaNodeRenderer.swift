@@ -42,14 +42,15 @@ public struct FichaDocumentView: View {
     }
 
     public var body: some View {
-        let rootNode = document.resolvedRoot(for: family)
+        let resolvedDocument = WidgetThemeResolver.resolve(document)
+        let rootNode = resolvedDocument.resolvedRoot(for: family)
         let content = ZStack {
             if showsBackground {
-                FichaDocumentBackgroundView(document: document, family: family)
+                FichaDocumentBackgroundView(document: resolvedDocument, family: family)
             }
             FichaNodeRenderer(
                 node: rootNode,
-                accentHex: document.accentHex,
+                accentHex: resolvedDocument.accentHex,
                 data: data,
                 images: images,
                 now: now,
@@ -79,16 +80,17 @@ public struct FichaDocumentBackgroundView: View {
     }
 
     public var body: some View {
+        let background = document.resolvedBackground
         if family.isAccessory {
             Color.clear
         } else {
-            switch document.background.type {
+            switch background.type {
             case .solid:
-                Color(hex: document.background.hex ?? "#0F172A") ?? Color(red: 0.06, green: 0.09, blue: 0.16)
+                Color(hex: background.hex ?? "#0F172A") ?? Color(red: 0.06, green: 0.09, blue: 0.16)
             case .gradient:
-                let start = Color(hex: document.background.startHex ?? "#0F172A") ?? .black
-                let end = Color(hex: document.background.endHex ?? "#1E293B") ?? .gray
-                let direction = document.background.direction ?? .topLeadingToBottomTrailing
+                let start = Color(hex: background.startHex ?? "#0F172A") ?? .black
+                let end = Color(hex: background.endHex ?? "#1E293B") ?? .gray
+                let direction = background.direction ?? .topLeadingToBottomTrailing
                 LinearGradient(
                     colors: [start, end],
                     startPoint: direction.startPoint,

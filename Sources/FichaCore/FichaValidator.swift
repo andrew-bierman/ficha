@@ -151,20 +151,10 @@ public struct FichaValidator: Sendable {
             }
         }
 
-        switch document.background.type {
-        case .solid:
-            if let hex = document.background.hex, !Color.isValidHex(hex) {
-                errors.append(.invalidHexColor(hex))
-            }
-        case .gradient:
-            if let start = document.background.startHex, !Color.isValidHex(start) {
-                errors.append(.invalidHexColor(start))
-            }
-            if let end = document.background.endHex, !Color.isValidHex(end) {
-                errors.append(.invalidHexColor(end))
-            }
-        case .system, .liquidGlass:
-            break
+        validateBackground(document.background, errors: &errors)
+
+        if let theme = document.theme {
+            errors.append(contentsOf: validateTheme(theme))
         }
 
         validateTree(document.root, errors: &errors)
@@ -173,6 +163,49 @@ public struct FichaValidator: Sendable {
         }
 
         return errors
+    }
+
+    /// Validates an in-memory `WidgetTheme` and returns all discovered issues.
+    public func validateTheme(_ theme: WidgetTheme) -> [FichaValidationError] {
+        var errors: [FichaValidationError] = []
+
+        if theme.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            errors.append(.emptyName)
+        }
+        if !Color.isValidHex(theme.accentHex) {
+            errors.append(.invalidHexColor(theme.accentHex))
+        }
+        if let fg = theme.foregroundHex, !Color.isValidHex(fg) {
+            errors.append(.invalidHexColor(fg))
+        }
+        validateBackground(theme.background, errors: &errors)
+        if let borderHex = theme.border?.hex, !Color.isValidHex(borderHex) {
+            errors.append(.invalidHexColor(borderHex))
+        }
+        check(theme.cornerRadius, "theme.cornerRadius", 0...200, &errors)
+        check(theme.spacing, "theme.spacing", 0...200, &errors)
+        check(theme.border?.width, "theme.border.width", 0...50, &errors)
+        check(theme.border?.cornerRadius, "theme.border.cornerRadius", 0...200, &errors)
+
+        return errors
+    }
+
+    private func validateBackground(_ background: WidgetBackground, errors: inout [FichaValidationError]) {
+        switch background.type {
+        case .solid:
+            if let hex = background.hex, !Color.isValidHex(hex) {
+                errors.append(.invalidHexColor(hex))
+            }
+        case .gradient:
+            if let start = background.startHex, !Color.isValidHex(start) {
+                errors.append(.invalidHexColor(start))
+            }
+            if let end = background.endHex, !Color.isValidHex(end) {
+                errors.append(.invalidHexColor(end))
+            }
+        case .system, .liquidGlass:
+            break
+        }
     }
 
     private func validateTree(_ root: WidgetNode, errors: inout [FichaValidationError]) {

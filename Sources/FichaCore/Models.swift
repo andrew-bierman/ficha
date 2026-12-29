@@ -626,6 +626,45 @@ public struct WidgetNode: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// Named, reusable style bundle that can be applied to any `WidgetDocument`.
+/// Theme values act as defaults; explicit node modifiers always win.
+public struct WidgetTheme: Codable, Sendable, Hashable, Identifiable {
+    public var id: UUID
+    public var name: String
+    public var background: WidgetBackground
+    public var accentHex: String
+    public var foregroundHex: String?
+    public var fontDesign: WidgetFontDesign?
+    public var fontWeight: WidgetFontWeight?
+    public var cornerRadius: Double?
+    public var border: WidgetBorder?
+    public var spacing: Double?
+
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        background: WidgetBackground = .solid("#0F172A"),
+        accentHex: String = "#38BDF8",
+        foregroundHex: String? = nil,
+        fontDesign: WidgetFontDesign? = nil,
+        fontWeight: WidgetFontWeight? = nil,
+        cornerRadius: Double? = nil,
+        border: WidgetBorder? = nil,
+        spacing: Double? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.background = background
+        self.accentHex = accentHex
+        self.foregroundHex = foregroundHex
+        self.fontDesign = fontDesign
+        self.fontWeight = fontWeight
+        self.cornerRadius = cornerRadius
+        self.border = border
+        self.spacing = spacing
+    }
+}
+
 /// Top-level persisted widget specification.
 public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
@@ -634,6 +673,7 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
     public var refreshMinutes: Int
     public var accentHex: String
     public var background: WidgetBackground
+    public var theme: WidgetTheme?
     public var dataSource: WidgetDataSource?
     public var root: WidgetNode
     public var familyLayouts: [WidgetFamilyKind: WidgetNode]?
@@ -643,7 +683,7 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
     public var updatedAt: Date
 
     enum CodingKeys: String, CodingKey {
-        case id, name, family, refreshMinutes, accentHex, background, dataSource, root
+        case id, name, family, refreshMinutes, accentHex, background, theme, dataSource, root
         case familyLayouts, widgetURL, entriesPath, relevance, updatedAt
     }
 
@@ -654,6 +694,7 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
         refreshMinutes: Int = 30,
         accentHex: String = "#38BDF8",
         background: WidgetBackground = .solid("#0F172A"),
+        theme: WidgetTheme? = nil,
         dataSource: WidgetDataSource? = nil,
         root: WidgetNode,
         familyLayouts: [WidgetFamilyKind: WidgetNode]? = nil,
@@ -668,6 +709,7 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
         self.refreshMinutes = refreshMinutes
         self.accentHex = accentHex
         self.background = background
+        self.theme = theme
         self.dataSource = dataSource
         self.root = root
         self.familyLayouts = familyLayouts
@@ -685,6 +727,7 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
         self.refreshMinutes = try container.decodeIfPresent(Int.self, forKey: .refreshMinutes) ?? 30
         self.accentHex = try container.decodeIfPresent(String.self, forKey: .accentHex) ?? "#38BDF8"
         self.background = try container.decodeIfPresent(WidgetBackground.self, forKey: .background) ?? .solid("#0F172A")
+        self.theme = try container.decodeIfPresent(WidgetTheme.self, forKey: .theme)
         self.dataSource = try container.decodeIfPresent(WidgetDataSource.self, forKey: .dataSource)
         self.root = try container.decode(WidgetNode.self, forKey: .root)
         self.familyLayouts = try container.decodeIfPresent([WidgetFamilyKind: WidgetNode].self, forKey: .familyLayouts)
@@ -692,6 +735,16 @@ public struct WidgetDocument: Codable, Sendable, Hashable, Identifiable {
         self.entriesPath = try container.decodeIfPresent(String.self, forKey: .entriesPath)
         self.relevance = try container.decodeIfPresent(WidgetRelevance.self, forKey: .relevance)
         self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+    }
+
+    /// Effective background, preferring the attached theme when present.
+    public var resolvedBackground: WidgetBackground {
+        theme?.background ?? background
+    }
+
+    /// Effective accent hex, preferring the attached theme when present.
+    public var resolvedAccentHex: String {
+        theme?.accentHex ?? accentHex
     }
 
     /// Returns the layout tree for `targetFamily`, falling back to `root`.
