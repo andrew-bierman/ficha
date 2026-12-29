@@ -34,7 +34,7 @@ final class WidgetCollageSnapshotTests: XCTestCase {
 
     func testHeroCollageCatalogValidatesCleanly() {
         let validator = FichaValidator()
-        XCTAssertGreaterThanOrEqual(FichaHeroCollageCatalog.allItems.count, 11)
+        XCTAssertEqual(FichaHeroCollageCatalog.allItems.count, 13)
         for item in FichaHeroCollageCatalog.allItems {
             let errors = validator.validate(item.document)
             XCTAssertTrue(errors.isEmpty, "Hero collage item \(item.id) failed validation: \(errors)")
