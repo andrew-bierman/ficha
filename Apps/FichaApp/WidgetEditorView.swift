@@ -316,7 +316,7 @@ struct WidgetEditorView: View {
         if let path = builder.selectedPath, let node = builder.node(at: path) {
             NodeInspectorView(
                 node: nodeBinding(at: path, fallback: node),
-                accentHex: builder.document.accentHex,
+                accentHex: builder.document.resolvedAccentHex,
                 sampleJSON: sampleJSONText,
                 onChange: {}
             )
