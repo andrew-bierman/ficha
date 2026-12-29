@@ -83,9 +83,9 @@ final class FichaWidgetKitTests: XCTestCase {
         let multiGlass = FichaPresets.glassSystemPulse
         XCTAssertEqual(
             FichaTimelinePlanner.supportedFamilies(for: multiGlass),
-            [.medium, .small, .large]
+            [.medium, .small, .large, .extraLarge]
         )
-        XCTAssertEqual(FichaTimelinePlanner.entitySubtitle(for: multiGlass), "Medium · +2 sizes")
+        XCTAssertEqual(FichaTimelinePlanner.entitySubtitle(for: multiGlass), "Medium · +3 sizes")
     }
 
     func testDocumentsLookupAndSearchableFilteringWithEmptyStoreFallback() {
