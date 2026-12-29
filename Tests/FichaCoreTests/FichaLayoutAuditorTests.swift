@@ -39,8 +39,8 @@ final class FichaLayoutAuditorTests: XCTestCase {
                     ),
                     WidgetNode(
                         type: .grid,
-                        columns: 4,
-                        children: [WidgetNode(type: .text, text: "A")]
+                        children: [WidgetNode(type: .text, text: "A")],
+                        columns: 4
                     )
                 ],
                 modifiers: WidgetNodeModifiers(padding: 2)
