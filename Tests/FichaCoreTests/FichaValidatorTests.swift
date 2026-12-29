@@ -189,7 +189,7 @@ final class FichaValidatorTests: XCTestCase {
                     type: .gauge,
                     minValue: 10,
                     maxValue: 10,
-                    modifiers: WidgetNodeModifiers(opacity: 1.5, lineLimit: 25, font: .size(0))
+                    modifiers: WidgetNodeModifiers(font: .size(0), opacity: 1.5, lineLimit: 25)
                 ),
                 WidgetNode(type: .sparkline, values: oversizedSeries)
             ]
@@ -206,7 +206,7 @@ final class FichaValidatorTests: XCTestCase {
     func testFamilyLayoutsAreValidated() {
         var doc = FichaPresets.minimalClock
         doc.familyLayouts = [
-            .systemMedium: WidgetNode(type: .grid, columns: 99)
+            .medium: WidgetNode(type: .grid, columns: 99)
         ]
         let errors = validator.validate(doc)
         XCTAssertTrue(errors.contains(.invalidGridColumns(99)))
