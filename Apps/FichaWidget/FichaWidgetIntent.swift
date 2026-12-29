@@ -1,7 +1,7 @@
 import AppIntents
 import FichaCore
 
-/// Represents a saved Ficha widget document selectable in WidgetKit configuration.
+/// Represents a saved or built-in Ficha widget document selectable in WidgetKit configuration.
 struct FichaWidgetEntity: AppEntity, Identifiable, Hashable {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Ficha Widget")
     static var defaultQuery = FichaWidgetQuery()
@@ -11,37 +11,53 @@ struct FichaWidgetEntity: AppEntity, Identifiable, Hashable {
     var family: String
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)", subtitle: "\(family.capitalized)")
+        DisplayRepresentation(title: "\(name)", subtitle: "\(family)")
     }
 
     init(document: WidgetDocument) {
         self.id = document.id
         self.name = document.name
-        self.family = document.family.displayName
+        self.family = FichaTimelinePlanner.entitySubtitle(for: document)
     }
 }
 
-struct FichaWidgetQuery: EntityQuery {
+struct FichaWidgetQuery: EntityStringQuery {
     func entities(for identifiers: [UUID]) async throws -> [FichaWidgetEntity] {
         await MainActor.run {
             let store = FichaStore(seedPresets: false)
-            return store.documents
-                .filter { identifiers.contains($0.id) }
-                .map(FichaWidgetEntity.init(document:))
+            return FichaTimelinePlanner.documents(
+                for: identifiers,
+                savedDocuments: store.documents
+            )
+            .map(FichaWidgetEntity.init(document:))
+        }
+    }
+
+    func entities(matching string: String) async throws -> [FichaWidgetEntity] {
+        await MainActor.run {
+            let store = FichaStore(seedPresets: false)
+            return FichaTimelinePlanner.searchableDocuments(
+                matching: string,
+                savedDocuments: store.documents
+            )
+            .map(FichaWidgetEntity.init(document:))
         }
     }
 
     func suggestedEntities() async throws -> [FichaWidgetEntity] {
         await MainActor.run {
             let store = FichaStore(seedPresets: false)
-            return store.documents.map(FichaWidgetEntity.init(document:))
+            return FichaTimelinePlanner.availableDocuments(savedDocuments: store.documents)
+                .map(FichaWidgetEntity.init(document:))
         }
     }
 
     func defaultResult() async -> FichaWidgetEntity? {
         await MainActor.run {
             let store = FichaStore(seedPresets: false)
-            return store.documents.first.map(FichaWidgetEntity.init(document:))
+            return FichaTimelinePlanner.availableDocuments(savedDocuments: store.documents)
+                .first
+                .map(FichaWidgetEntity.init(document:))
         }
     }
 }
