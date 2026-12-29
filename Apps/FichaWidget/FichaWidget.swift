@@ -85,6 +85,16 @@ struct FichaWidgetEntryView: View {
     var entry: FichaTimelineEntry
 
     var body: some View {
+        // Applied only when needed: the document view already sets a document's own `widgetURL`, and WidgetKit
+        // does not define what happens when a hierarchy has two.
+        if let tapURL = FichaDeepLink.defaultTapURL(for: entry.document) {
+            documentView.widgetURL(tapURL)
+        } else {
+            documentView
+        }
+    }
+
+    private var documentView: some View {
         FichaDocumentView(
             document: entry.document,
             family: resolvedFamily,
