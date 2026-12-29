@@ -8,16 +8,16 @@ struct DocumentInspectorView: View {
     var onChange: () -> Void = {}
     var onSampleJSONChange: (String) -> Void = { _ in }
     var onFetchResult: ([String: Any]) -> Void = { _ in }
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
-    @Environment(\.dismiss) private var dismiss
-    @State private var newHeaderKey = ""
-    @State private var newHeaderValue = ""
-    @State private var fetchStatus: String?
-    @State private var isFetching = false
-    @State private var themeStore = FichaThemeStore()
+    @Environment(\.dismiss) var dismiss
+    @State var newHeaderKey = ""
+    @State var newHeaderValue = ""
+    @State var fetchStatus: String?
+    @State var isFetching = false
+    @State var themeStore = FichaThemeStore()
 
-    private let baseRefreshOptions = [5, 15, 30, 60, 120, 360, 720, 1440]
+    let baseRefreshOptions = [5, 15, 30, 60, 120, 360, 720, 1440]
 
     init(
         document: Binding<WidgetDocument>,
@@ -29,16 +29,6 @@ struct DocumentInspectorView: View {
         self.onChange = onChange
         self.onSampleJSONChange = onSampleJSONChange
         self.onFetchResult = onFetchResult
-    }
-
-    /// Always includes the document's current interval (e.g. 45 from imported JSON) so the Picker
-    /// never has a selection that matches no tag.
-    private var refreshOptions: [Int] {
-        Array(Set(baseRefreshOptions + [document.refreshMinutes])).sorted()
-    }
-
-    private var headerKeys: [String] {
-        (document.dataSource?.headers ?? [:]).keys.sorted()
     }
 
     var body: some View {
@@ -125,21 +115,6 @@ struct DocumentInspectorView: View {
                 }
             }
         }
-    }
-
-    private var themeSelectionBinding: Binding<UUID?> {
-        Binding(
-            get: { document.theme?.id },
-            set: { selectedID in
-                if let selectedID,
-                   let chosen = themeStore.allThemes.first(where: { $0.id == selectedID }) {
-                    document.theme = chosen
-                } else {
-                    document.theme = nil
-                }
-                onChange()
-            }
-        )
     }
 
     private var backgroundSection: some View {
@@ -280,251 +255,6 @@ struct DocumentInspectorView: View {
                 InspectorNumberField(title: "Score", value: relevanceScoreBinding, placeholder: "50")
                 InspectorIntField(title: "Duration (minutes)", value: relevanceDurationBinding, placeholder: "60")
             }
-        }
-    }
-
-    // MARK: Bindings
-
-    private func docBinding<T: Equatable>(_ keyPath: WritableKeyPath<WidgetDocument, T>) -> Binding<T> {
-        Binding(
-            get: { document[keyPath: keyPath] },
-            set: { newValue in
-                guard document[keyPath: keyPath] != newValue else { return }
-                document[keyPath: keyPath] = newValue
-                onChange()
-            }
-        )
-    }
-
-    private func optionalBinding(_ keyPath: WritableKeyPath<WidgetDocument, String?>) -> Binding<String> {
-        Binding(
-            get: { document[keyPath: keyPath] ?? "" },
-            set: { raw in
-                let newValue: String? = raw.isEmpty ? nil : raw
-                guard document[keyPath: keyPath] != newValue else { return }
-                document[keyPath: keyPath] = newValue
-                onChange()
-            }
-        )
-    }
-
-    private var accentBinding: Binding<String?> {
-        Binding(
-            get: { document.accentHex },
-            set: { newValue in
-                guard let newValue, newValue != document.accentHex else { return }
-                document.accentHex = newValue
-                onChange()
-            }
-        )
-    }
-
-    private var backgroundTypeBinding: Binding<WidgetBackground.Kind> {
-        Binding(
-            get: { document.background.type },
-            set: { newType in
-                guard document.background.type != newType else { return }
-                var background = document.background
-                background.type = newType
-                switch newType {
-                case .solid:
-                    if background.hex == nil {
-                        background.hex = background.startHex ?? "#111827"
-                    }
-                case .gradient:
-                    if background.startHex == nil { background.startHex = background.hex ?? "#0F172A" }
-                    if background.endHex == nil { background.endHex = "#1E293B" }
-                    if background.direction == nil { background.direction = .topLeadingToBottomTrailing }
-                case .system, .liquidGlass:
-                    break
-                }
-                document.background = background
-                onChange()
-            }
-        )
-    }
-
-    private func backgroundHexBinding(
-        _ keyPath: WritableKeyPath<WidgetBackground, String?>,
-        fallback: String
-    ) -> Binding<String?> {
-        Binding(
-            get: { document.background[keyPath: keyPath] ?? fallback },
-            set: { newValue in
-                guard let newValue else { return }
-                var background = document.background
-                guard background[keyPath: keyPath] != newValue else { return }
-                background[keyPath: keyPath] = newValue
-                document.background = background
-                onChange()
-            }
-        )
-    }
-
-    private var backgroundDirectionBinding: Binding<WidgetGradientDirection> {
-        Binding(
-            get: { document.background.direction ?? .topLeadingToBottomTrailing },
-            set: { newDirection in
-                let current = document.background.direction ?? .topLeadingToBottomTrailing
-                guard current != newDirection else { return }
-                var background = document.background
-                background.direction = newDirection
-                document.background = background
-                onChange()
-            }
-        )
-    }
-
-    private var dataSourceURLBinding: Binding<String> {
-        Binding(
-            get: { document.dataSource?.url ?? "" },
-            set: { raw in
-                let newValue: String? = raw.isEmpty ? nil : raw
-                guard document.dataSource?.url != newValue else { return }
-                var source = document.dataSource ?? WidgetDataSource()
-                source.url = newValue
-                commitDataSource(source)
-            }
-        )
-    }
-
-    private var sampleJSONBinding: Binding<String> {
-        Binding(
-            get: { document.dataSource?.sampleJSON ?? "" },
-            set: { newValue in
-                guard (document.dataSource?.sampleJSON ?? "") != newValue else { return }
-                var source = document.dataSource ?? WidgetDataSource()
-                source.sampleJSON = newValue.isEmpty ? nil : newValue
-                commitDataSource(source)
-                onSampleJSONChange(newValue)
-            }
-        )
-    }
-
-    private func headerValueBinding(_ key: String) -> Binding<String> {
-        Binding(
-            get: { document.dataSource?.headers?[key] ?? "" },
-            set: { raw in
-                guard (document.dataSource?.headers?[key] ?? "") != raw else { return }
-                var source = document.dataSource ?? WidgetDataSource()
-                var headers = source.headers ?? [:]
-                headers[key] = raw
-                source.headers = headers
-                commitDataSource(source)
-            }
-        )
-    }
-
-    private var relevanceEnabledBinding: Binding<Bool> {
-        Binding(
-            get: { document.relevance != nil },
-            set: { isOn in
-                if isOn {
-                    guard document.relevance == nil else { return }
-                    document.relevance = WidgetRelevance(score: 50, durationMinutes: 60)
-                } else {
-                    guard document.relevance != nil else { return }
-                    document.relevance = nil
-                }
-                onChange()
-            }
-        )
-    }
-
-    private var relevanceScoreBinding: Binding<Double?> {
-        Binding(
-            get: { document.relevance?.score },
-            set: { newValue in
-                guard let newValue else { return }
-                guard document.relevance?.score != newValue else { return }
-                var relevance = document.relevance ?? WidgetRelevance(score: newValue, durationMinutes: 60)
-                relevance.score = newValue
-                document.relevance = relevance
-                onChange()
-            }
-        )
-    }
-
-    private var relevanceDurationBinding: Binding<Int?> {
-        Binding(
-            get: { document.relevance?.durationMinutes },
-            set: { newValue in
-                guard document.relevance?.durationMinutes != newValue else { return }
-                var relevance = document.relevance ?? WidgetRelevance(score: 50, durationMinutes: newValue)
-                relevance.durationMinutes = newValue
-                document.relevance = relevance
-                onChange()
-            }
-        )
-    }
-
-    // MARK: Actions
-
-    private func commitDataSource(_ source: WidgetDataSource) {
-        let isEmpty = source.url == nil && source.headers == nil && source.sampleJSON == nil
-        document.dataSource = isEmpty ? nil : source
-        onChange()
-    }
-
-    private func addHeader() {
-        let key = newHeaderKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { return }
-        var source = document.dataSource ?? WidgetDataSource()
-        var headers = source.headers ?? [:]
-        headers[key] = newHeaderValue
-        source.headers = headers
-        newHeaderKey = ""
-        newHeaderValue = ""
-        commitDataSource(source)
-    }
-
-    private func removeHeader(_ key: String) {
-        var source = document.dataSource ?? WidgetDataSource()
-        var headers = source.headers ?? [:]
-        guard headers.removeValue(forKey: key) != nil else { return }
-        source.headers = headers.isEmpty ? nil : headers
-        commitDataSource(source)
-    }
-
-    @MainActor
-    private func testFetch() async {
-        isFetching = true
-        defer { isFetching = false }
-        let source = document.dataSource ?? WidgetDataSource()
-        let data = await FichaDataFetcher().fetchData(for: source, allowNetwork: true)
-        let keys = data.keys.sorted()
-        if keys.isEmpty {
-            fetchStatus = "No data returned. Check the URL or add sample JSON."
-        } else {
-            let preview = keys.prefix(6).joined(separator: ", ")
-            fetchStatus = "Loaded \(keys.count) key(s): \(preview)"
-            onFetchResult(data)
-        }
-    }
-
-    // MARK: Labels
-
-    private func refreshLabel(_ minutes: Int) -> String {
-        if minutes >= 60, minutes % 60 == 0 {
-            return "\(minutes / 60)h"
-        }
-        return "\(minutes)m"
-    }
-
-    private func backgroundKindTitle(_ kind: WidgetBackground.Kind) -> String {
-        switch kind {
-        case .solid: "Solid"
-        case .gradient: "Gradient"
-        case .system: "System"
-        case .liquidGlass: "Liquid Glass"
-        }
-    }
-
-    private func gradientDirectionTitle(_ direction: WidgetGradientDirection) -> String {
-        switch direction {
-        case .topToBottom: "Top to Bottom"
-        case .leadingToTrailing: "Leading to Trailing"
-        case .topLeadingToBottomTrailing: "Diagonal"
         }
     }
 }
