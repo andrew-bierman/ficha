@@ -3,11 +3,14 @@ import XCTest
 
 final class FichaThemeTests: XCTestCase {
     func testPremadeThemesAreValidAndUnique() {
-        XCTAssertEqual(FichaThemes.all.count, 10)
+        XCTAssertEqual(FichaThemes.all.count, 16)
         let ids = Set(FichaThemes.all.map(\.id))
         let names = Set(FichaThemes.all.map(\.name))
         XCTAssertEqual(ids.count, FichaThemes.all.count)
         XCTAssertEqual(names.count, FichaThemes.all.count)
+
+        let liquidGlassThemes = FichaThemes.all.filter { $0.background.type == .liquidGlass }
+        XCTAssertEqual(liquidGlassThemes.count, 5)
 
         let validator = FichaValidator()
         for theme in FichaThemes.all {

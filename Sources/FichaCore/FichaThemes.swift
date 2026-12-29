@@ -116,6 +116,74 @@ public enum FichaThemes {
         cornerRadius: 18
     )
 
+    public static let auroraGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000011")!,
+        name: "Aurora Glass",
+        background: .liquidGlass,
+        accentHex: "#2DD4BF",
+        foregroundHex: "#F0FDFA",
+        fontDesign: .rounded,
+        fontWeight: .semibold,
+        cornerRadius: 22
+    )
+
+    public static let amberGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000012")!,
+        name: "Amber Glass",
+        background: .liquidGlass,
+        accentHex: "#F59E0B",
+        foregroundHex: "#FFFBEB",
+        fontDesign: .rounded,
+        fontWeight: .semibold,
+        cornerRadius: 22
+    )
+
+    public static let roseQuartzGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000013")!,
+        name: "Rose Quartz Glass",
+        background: .liquidGlass,
+        accentHex: "#FB7185",
+        foregroundHex: "#FFF1F2",
+        fontDesign: .rounded,
+        fontWeight: .medium,
+        cornerRadius: 22
+    )
+
+    public static let obsidianMonoGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000014")!,
+        name: "Obsidian Mono Glass",
+        background: .liquidGlass,
+        accentHex: "#E2E8F0",
+        foregroundHex: "#F8FAFC",
+        fontDesign: .monospaced,
+        fontWeight: .medium,
+        cornerRadius: 18
+    )
+
+    public static let swissEditorial = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000015")!,
+        name: "Swiss Editorial",
+        background: .solid("#FAFAFA"),
+        accentHex: "#DC2626",
+        foregroundHex: "#09090B",
+        fontDesign: .serif,
+        fontWeight: .semibold,
+        cornerRadius: 16,
+        border: WidgetBorder(hex: "#E4E4E7", width: 1, cornerRadius: 16)
+    )
+
+    public static let clinicalCalm = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000016")!,
+        name: "Clinical Calm",
+        background: .solid("#F4F6F8"),
+        accentHex: "#059669",
+        foregroundHex: "#0F172A",
+        fontDesign: .rounded,
+        fontWeight: .medium,
+        cornerRadius: 20,
+        border: WidgetBorder(hex: "#E2E8F0", width: 1, cornerRadius: 20)
+    )
+
     public static let all: [WidgetTheme] = [
         midnightSlate,
         liquidGlass,
@@ -126,7 +194,13 @@ public enum FichaThemes {
         lavenderDusk,
         warmSand,
         crimsonPulse,
-        nordicIce
+        nordicIce,
+        auroraGlass,
+        amberGlass,
+        roseQuartzGlass,
+        obsidianMonoGlass,
+        swissEditorial,
+        clinicalCalm
     ]
 }
 
