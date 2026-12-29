@@ -122,8 +122,8 @@ public struct WidgetBackground: Codable, Sendable, Hashable {
         WidgetBackground(type: .gradient, hex: nil, startHex: startHex, endHex: endHex, direction: direction)
     }
 
-    public static let system = WidgetBackground(type: .system, hex: nil)
-    public static let liquidGlass = WidgetBackground(type: .liquidGlass, hex: nil)
+    public static let system = WidgetBackground(type: .system, hex: nil, direction: nil)
+    public static let liquidGlass = WidgetBackground(type: .liquidGlass, hex: nil, direction: nil)
 }
 
 /// Remote JSON data source and optional offline sample JSON for live previews.
