@@ -1,6 +1,11 @@
 import SwiftUI
 import FichaCore
 import WidgetKit
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 private enum StudioMode: String, CaseIterable, Identifiable {
     case visual
@@ -29,6 +34,7 @@ struct WidgetEditorView: View {
     @State private var previewBackdrop: BuilderPreviewBackdrop = .wallpaper
     @State private var statusMessage: String?
     @State private var showingExportSheet = false
+    @State private var copiedExportJSON = false
     @State private var showingSchemaHelp = false
     @State private var showingDocumentInspector = false
     @State private var showingNodeInspector = false
@@ -351,8 +357,9 @@ struct WidgetEditorView: View {
             .toolbar {
                 #if os(iOS) && compiler(>=6.4)
                 if #available(iOS 27.0, *) {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItemGroup(placement: .topBarLeading) {
                         exportShareLink
+                        exportCopyButton
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done", systemImage: "checkmark") { showingExportSheet = false }
@@ -365,6 +372,7 @@ struct WidgetEditorView: View {
                 exportSheetFallbackToolbar
                 #endif
             }
+            .onDisappear { copiedExportJSON = false }
         }
         .formPresentationSizing()
     }
@@ -410,12 +418,14 @@ struct WidgetEditorView: View {
     @ToolbarContentBuilder
     private var exportSheetFallbackToolbar: some ToolbarContent {
         #if os(iOS)
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItemGroup(placement: .topBarLeading) {
             exportShareLink
+            exportCopyButton
         }
         #else
-        ToolbarItem(placement: .cancellationAction) {
+        ToolbarItemGroup(placement: .cancellationAction) {
             exportShareLink
+            exportCopyButton
         }
         #endif
         ToolbarItem(placement: .confirmationAction) {
@@ -428,6 +438,25 @@ struct WidgetEditorView: View {
         ShareLink(item: builder.jsonText, subject: Text(builder.document.name)) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
+    }
+
+    private var exportCopyButton: some View {
+        Button(
+            copiedExportJSON ? "Copied" : "Copy",
+            systemImage: copiedExportJSON ? "checkmark" : "doc.on.doc"
+        ) {
+            copyExportJSONToPasteboard()
+        }
+    }
+
+    private func copyExportJSONToPasteboard() {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = builder.jsonText
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(builder.jsonText, forType: .string)
+        #endif
+        copiedExportJSON = true
     }
 
     // MARK: - JSON Editing
