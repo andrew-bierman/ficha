@@ -280,7 +280,10 @@ public enum FichaTimelinePlanner {
             entries += cadence.dates.map { date in
                 FichaTimelineEntrySpec(date: date, data: current.data, relevance: relevance)
             }
-            if let staleDate = cadence.staleDate {
+            // Every reload of a widget with a remote data source is a request to that service, so those keep
+            // the configured interval and hold their last entry until then.
+            let fetchesRemotely = document.dataSource?.url.flatMap(FichaURLPolicy.remoteURL(from:)) != nil
+            if let staleDate = cadence.staleDate, !fetchesRemotely {
                 let earliestRefresh = now.addingTimeInterval(TimeInterval(minimumRefreshMinutes * 60))
                 nextRefresh = min(nextRefresh, max(staleDate, earliestRefresh))
             }

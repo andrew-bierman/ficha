@@ -137,6 +137,16 @@ final class FichaTimelineCadenceTests: XCTestCase {
         XCTAssertEqual(result.nextRefresh, date(10, 42))
     }
 
+    func testRemoteDataSourceKeepsItsConfiguredReloadWhenEntriesRunOut() {
+        var document = textDocument("{{date.time}} {{temp}}", refreshMinutes: 1440)
+        document.dataSource = WidgetDataSource(url: "https://api.example.com/data.json")
+        let now = date(9, 41, 23)
+        let result = plan(document, data: ["temp": "72"], now: now)
+
+        XCTAssertEqual(result.entries.count, 1 + FichaTimelinePlanner.maxCadenceEntries)
+        XCTAssertEqual(result.nextRefresh, now.addingTimeInterval(1440 * 60))
+    }
+
     func testTokenOnlyInFamilyLayoutStillTicks() {
         let document = WidgetDocument(
             name: "Override",
