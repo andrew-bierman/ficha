@@ -95,29 +95,7 @@ public struct FichaTemplateEngine: Sendable {
             return Date(timeIntervalSince1970: seconds)
         }
 
-        let isoFractional = ISO8601DateFormatter()
-        isoFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = isoFractional.date(from: rendered) {
-            return date
-        }
-
-        let isoStandard = ISO8601DateFormatter()
-        isoStandard.formatOptions = [.withInternetDateTime]
-        if let date = isoStandard.date(from: rendered) {
-            return date
-        }
-
-        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
-            let formatter = DateFormatter()
-            formatter.calendar = Calendar(identifier: .gregorian)
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = format
-            if let date = formatter.date(from: rendered) {
-                return date
-            }
-        }
-
-        return nil
+        return FormatterCache.shared.parseDate(rendered)
     }
 
     /// Builds multi-entry timeline items when `document.entriesPath` points to an array in `data`.
@@ -271,11 +249,7 @@ public struct FichaTemplateEngine: Sendable {
     }
 
     private func resolveCountdownDays(to isoDate: String, from now: Date) -> String? {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        guard let target = formatter.date(from: isoDate) else { return nil }
+        guard let target = FormatterCache.shared.parseGregorianDate(isoDate, format: "yyyy-MM-dd") else { return nil }
         let startOfNow = Calendar.current.startOfDay(for: now)
         let startOfTarget = Calendar.current.startOfDay(for: target)
         let days = Calendar.current.dateComponents([.day], from: startOfNow, to: startOfTarget).day ?? 0
@@ -283,17 +257,26 @@ public struct FichaTemplateEngine: Sendable {
     }
 
     private func lookup(keyPath: String, in root: Any) -> Any? {
-        let normalized = keyPath
-            .replacingOccurrences(of: "[", with: ".")
-            .replacingOccurrences(of: "]", with: "")
-        let segments = normalized.split(separator: ".").map(String.init)
         var current: Any = root
+        var index = keyPath.startIndex
 
-        for segment in segments {
+        while index < keyPath.endIndex {
+            while index < keyPath.endIndex && (keyPath[index] == "." || keyPath[index] == "[" || keyPath[index] == "]") {
+                index = keyPath.index(after: index)
+            }
+            guard index < keyPath.endIndex else { break }
+
+            var end = index
+            while end < keyPath.endIndex && keyPath[end] != "." && keyPath[end] != "[" && keyPath[end] != "]" {
+                end = keyPath.index(after: end)
+            }
+            let segment = String(keyPath[index..<end])
+            index = end
+
             if let dict = current as? [String: Any], let next = dict[segment] {
                 current = next
-            } else if let array = current as? [Any], let index = Int(segment), array.indices.contains(index) {
-                current = array[index]
+            } else if let array = current as? [Any], let arrayIndex = Int(segment), array.indices.contains(arrayIndex) {
+                current = array[arrayIndex]
             } else {
                 return nil
             }
@@ -327,9 +310,83 @@ public struct FichaTemplateEngine: Sendable {
     }
 
     private static func formatDate(_ date: Date, format: String) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = format
+        FormatterCache.shared.formatDisplayDate(date, format: format)
+    }
+}
+
+/// Thread-safe cache of `ISO8601DateFormatter` and `DateFormatter` instances so repeated
+/// template rendering and timeline evaluation avoid costly formatter allocations.
+private final class FormatterCache: @unchecked Sendable {
+    static let shared = FormatterCache()
+
+    private let lock = NSLock()
+    private let posixLocale = Locale(identifier: "en_US_POSIX")
+    private let gregorianCalendar = Calendar(identifier: .gregorian)
+
+    private lazy var isoFractional: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    private lazy var isoStandard: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+
+    private var gregorianParseFormatters: [String: DateFormatter] = [:]
+    private var displayFormatters: [String: DateFormatter] = [:]
+
+    func parseDate(_ raw: String) -> Date? {
+        lock.lock()
+        defer { lock.unlock() }
+
+        if let date = isoFractional.date(from: raw) {
+            return date
+        }
+        if let date = isoStandard.date(from: raw) {
+            return date
+        }
+        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
+            if let date = gregorianFormatterLocked(for: format).date(from: raw) {
+                return date
+            }
+        }
+        return nil
+    }
+
+    func parseGregorianDate(_ raw: String, format: String) -> Date? {
+        lock.lock()
+        defer { lock.unlock() }
+        return gregorianFormatterLocked(for: format).date(from: raw)
+    }
+
+    func formatDisplayDate(_ date: Date, format: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        let formatter: DateFormatter
+        if let cached = displayFormatters[format] {
+            formatter = cached
+        } else {
+            let created = DateFormatter()
+            created.locale = posixLocale
+            created.dateFormat = format
+            displayFormatters[format] = created
+            formatter = created
+        }
         return formatter.string(from: date)
+    }
+
+    private func gregorianFormatterLocked(for format: String) -> DateFormatter {
+        if let cached = gregorianParseFormatters[format] {
+            return cached
+        }
+        let created = DateFormatter()
+        created.calendar = gregorianCalendar
+        created.locale = posixLocale
+        created.dateFormat = format
+        gregorianParseFormatters[format] = created
+        return created
     }
 }
