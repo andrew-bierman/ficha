@@ -180,4 +180,26 @@ final class FichaThemeTests: XCTestCase {
         XCTAssertEqual(imported, custom)
         XCTAssertEqual(reloadedStore.customThemes, [custom])
     }
+
+    @MainActor
+    func testThemeStoreImportRejectsInvalidJSONAndInvalidTheme() throws {
+        let suiteName = "ficha.theme.invalid.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = FichaThemeStore(defaults: defaults)
+        XCTAssertThrowsError(try store.importJSON("{not valid json"))
+
+        let invalidTheme = WidgetTheme(
+            name: "   ",
+            background: .solid("not-a-hex"),
+            accentHex: "bad",
+            foregroundHex: "#FFFFFF"
+        )
+        let invalidJSON = try store.exportJSON(invalidTheme)
+        XCTAssertThrowsError(try store.importJSON(invalidJSON)) { error in
+            XCTAssertTrue(error is FichaValidationError)
+        }
+        XCTAssertTrue(store.customThemes.isEmpty)
+    }
 }
