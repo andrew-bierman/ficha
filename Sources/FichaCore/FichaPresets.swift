@@ -5521,10 +5521,10 @@ public enum FichaPresets {
             .medium: glassFocusMediumRoot,
             .accessoryCircular: WidgetNode(
                 type: .gauge,
+                label: "Focus",
                 value: 3,
                 minValue: 0,
                 maxValue: 5,
-                label: "Focus",
                 gaugeStyle: .circular,
                 modifiers: WidgetNodeModifiers(accentable: true)
             ),
@@ -5620,7 +5620,7 @@ public enum FichaPresets {
                     ]
                 ),
                 WidgetNode(type: .text, text: "{{temp}}", modifiers: WidgetNodeModifiers(font: .style("largeTitle"), weight: .bold, design: .rounded, monospacedDigit: true)),
-                WidgetNode(type: .gauge, value: 5, minValue: 0, maxValue: 11, label: "UV {{uv}}", gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#F59E0B"))
+                WidgetNode(type: .gauge, label: "UV {{uv}}", value: 5, minValue: 0, maxValue: 11, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#F59E0B"))
             ],
             modifiers: WidgetNodeModifiers(padding: 14)
         )
