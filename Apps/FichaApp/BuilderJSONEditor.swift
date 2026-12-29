@@ -69,8 +69,8 @@ struct BuilderJSONEditor: View {
                         .font(.caption)
                         .foregroundStyle(.green)
                 } else {
-                    ForEach(Array(validationErrors.enumerated()), id: \.offset) { _, error in
-                        Label(error.localizedDescription, systemImage: "exclamationmark.triangle.fill")
+                    ForEach(validationErrors.indices, id: \.self) { index in
+                        Label(validationErrors[index].localizedDescription, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
