@@ -200,7 +200,7 @@ final class FichaValidatorTests: XCTestCase {
             if case .valueOutOfRange(let detail) = error { return detail }
             return nil
         }
-        XCTAssertEqual(outOfRangeDescriptions.count, 7, "Got: \(outOfRangeDescriptions)")
+        XCTAssertEqual(outOfRangeDescriptions.count, 8, "Got: \(outOfRangeDescriptions)")
     }
 
     func testFamilyLayoutsAreValidated() {
