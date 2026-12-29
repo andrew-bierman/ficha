@@ -60,6 +60,7 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
     let onAddOverride: (WidgetFamilyKind) -> Void
     let onRemoveOverride: (WidgetFamilyKind) -> Void
     private let previewContent: (WidgetFamilyKind) -> PreviewContent
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
         document: WidgetDocument,
@@ -105,31 +106,15 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
 
     private var controls: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                Picker("Preview Family", selection: $previewFamily) {
-                    ForEach(WidgetFamilyKind.allCases) { family in
-                        Text(family.displayName).tag(family)
-                    }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    familyPicker
+                    Spacer(minLength: 0)
+                    overrideButton
                 }
-                .pickerStyle(.menu)
-                .accessibilityLabel(Text("Preview family"))
-
-                Spacer(minLength: 0)
-
-                if hasOverride {
-                    Button("Remove Override", systemImage: "trash") {
-                        onRemoveOverride(overrideFamily)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .accessibilityLabel(Text("Remove \(overrideFamily.displayName) override"))
-                } else if canAddOverride {
-                    Button("Override Family", systemImage: "plus") {
-                        onAddOverride(overrideFamily)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .accessibilityLabel(Text("Add \(overrideFamily.displayName) override"))
+                VStack(alignment: .leading, spacing: 6) {
+                    familyPicker
+                    overrideButton
                 }
             }
 
@@ -169,7 +154,7 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
         } label: {
             Label(option.displayName, systemImage: option.systemImage)
                 .font(.caption2.weight(isSelected ? .semibold : .regular))
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
@@ -179,6 +164,35 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text("\(option.displayName) backdrop"))
         .accessibilityAddTraits(isSelected ? .isSelected : AccessibilityTraits())
+    }
+
+    private var familyPicker: some View {
+        Picker("Preview Family", selection: $previewFamily) {
+            ForEach(WidgetFamilyKind.allCases) { family in
+                Text(family.displayName).tag(family)
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityLabel(Text("Preview family"))
+    }
+
+    @ViewBuilder
+    private var overrideButton: some View {
+        if hasOverride {
+            Button("Remove Override", systemImage: "trash") {
+                onRemoveOverride(overrideFamily)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .accessibilityLabel(Text("Remove \(overrideFamily.displayName) override"))
+        } else if canAddOverride {
+            Button("Override Family", systemImage: "plus") {
+                onAddOverride(overrideFamily)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .accessibilityLabel(Text("Add \(overrideFamily.displayName) override"))
+        }
     }
 
     private var previewSurface: some View {
