@@ -2,13 +2,8 @@ name: TestFlight Release
 
 on:
   push:
-    branches: [main]
-    paths:
-      - 'Apps/**'
-      - 'Sources/**'
-      - 'Package.swift'
-      - 'project.yml'
-      - '.github/workflows/testflight.yml'
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       platform:
@@ -16,13 +11,17 @@ on:
         type: choice
         default: both
         options: [both, ios, macos]
+      force_upload:
+        description: Bypass 60m upload cooldown and already-uploaded guards
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: ficha-testflight-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   resolve-build-number:
@@ -116,6 +115,9 @@ jobs:
       export_options_plist: Apps/FichaApp/ExportOptions-AppStore.plist
       team_id: 666HGMV2LU
       runner: xcode-27
+      bundle_id: com.biermancollective.ficha.app
+      cooldown_minutes: 60
+      force_upload: ${{ inputs.force_upload == true }}
       pre_archive_cmd: |
         set -euo pipefail
         XCODE_APP=""
@@ -168,6 +170,9 @@ jobs:
       export_options_plist: Apps/FichaApp/ExportOptions-AppStore.plist
       team_id: 666HGMV2LU
       runner: xcode-27
+      bundle_id: com.biermancollective.ficha.app
+      cooldown_minutes: 60
+      force_upload: ${{ inputs.force_upload == true }}
       pre_archive_cmd: |
         set -euo pipefail
         XCODE_APP=""
