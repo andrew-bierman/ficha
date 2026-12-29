@@ -77,7 +77,7 @@ struct GalleryView: View {
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .modifier(LiquidGlassCapsuleModifier())
                         .padding(.bottom, 12)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .accessibilityAddTraits(.isStaticText)
@@ -99,13 +99,15 @@ struct GalleryView: View {
     private var filterBar: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    categoryChip(for: nil)
-                    ForEach(catalogCategories) { category in
-                        categoryChip(for: category)
+                if #available(iOS 26.0, macOS 26.0, *) {
+                    GlassEffectContainer(spacing: 8) {
+                        categoryChipRow
                     }
+                    .padding(.horizontal, 1)
+                } else {
+                    categoryChipRow
+                        .padding(.horizontal, 1)
                 }
-                .padding(.horizontal, 1)
             }
             .accessibilityLabel(Text("Preset categories"))
 
@@ -117,6 +119,15 @@ struct GalleryView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityLabel(Text("Widget family filter"))
+        }
+    }
+
+    private var categoryChipRow: some View {
+        HStack(spacing: 8) {
+            categoryChip(for: nil)
+            ForEach(catalogCategories) { category in
+                categoryChip(for: category)
+            }
         }
     }
 
@@ -132,10 +143,7 @@ struct GalleryView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
-                .background(
-                    isSelected ? Color.accentColor : Color.secondary.opacity(0.14),
-                    in: Capsule()
-                )
+                .modifier(LiquidGlassChipModifier(isSelected: isSelected))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

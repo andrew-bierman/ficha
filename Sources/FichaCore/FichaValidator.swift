@@ -163,7 +163,7 @@ public struct FichaValidator: Sendable {
             if let end = document.background.endHex, !Color.isValidHex(end) {
                 errors.append(.invalidHexColor(end))
             }
-        case .system:
+        case .system, .liquidGlass:
             break
         }
 

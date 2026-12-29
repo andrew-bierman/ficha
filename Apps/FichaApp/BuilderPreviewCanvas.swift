@@ -142,12 +142,23 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
             .labelsHidden()
             .accessibilityLabel(Text("Preview color scheme"))
 
-            HStack(spacing: 6) {
-                ForEach(BuilderPreviewBackdrop.allCases) { option in
-                    backdropChip(option)
+            if #available(iOS 26.0, macOS 26.0, *) {
+                GlassEffectContainer(spacing: 6) {
+                    backdropChipRow
                 }
+                .accessibilityLabel(Text("Preview backdrop"))
+            } else {
+                backdropChipRow
+                    .accessibilityLabel(Text("Preview backdrop"))
             }
-            .accessibilityLabel(Text("Preview backdrop"))
+        }
+    }
+
+    private var backdropChipRow: some View {
+        HStack(spacing: 6) {
+            ForEach(BuilderPreviewBackdrop.allCases) { option in
+                backdropChip(option)
+            }
         }
     }
 
@@ -163,14 +174,7 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
                 .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                .background(
-                    isSelected ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.12),
-                    in: Capsule()
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(isSelected ? Color.accentColor.opacity(0.7) : Color.clear, lineWidth: 1)
-                )
+                .modifier(LiquidGlassBackdropChipModifier(isSelected: isSelected))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("\(option.displayName) backdrop"))

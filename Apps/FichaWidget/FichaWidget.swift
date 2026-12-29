@@ -98,10 +98,11 @@ struct FichaWidgetEntryView: View {
             family: resolvedFamily,
             data: entry.data,
             images: entry.images,
-            now: entry.date
+            now: entry.date,
+            showsBackground: false
         )
         .containerBackground(for: .widget) {
-            Color.clear
+            FichaDocumentBackgroundView(document: entry.document, family: resolvedFamily)
         }
     }
 
