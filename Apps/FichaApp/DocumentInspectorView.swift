@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import FichaCore
 
@@ -45,6 +46,22 @@ struct DocumentInspectorView: View {
                         hex: accentBinding,
                         fallback: document.accentHex
                     )
+                    if document.theme == nil,
+                       document.background.type == .solid || document.background.type == .gradient {
+                        let customContrast = FichaThemeContrastAuditor.audit(
+                            WidgetTheme(
+                                name: document.name,
+                                background: document.background,
+                                accentHex: document.accentHex
+                            )
+                        )
+                        LabeledContent("Accent Contrast") {
+                            contrastLabel(
+                                grade: customContrast.accentGrade,
+                                ratio: customContrast.minimumAccentContrast
+                            )
+                        }
+                    }
                 }
                 Section("Deep Link") {
                     TextField("widgetURL", text: optionalBinding(\.widgetURL), prompt: Text("myapp://widget"))
@@ -152,6 +169,13 @@ struct DocumentInspectorView: View {
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                     }
+                }
+                let themeContrast = FichaThemeContrastAuditor.audit(activeTheme)
+                LabeledContent("Readability") {
+                    contrastLabel(
+                        grade: themeContrast.foregroundGrade,
+                        ratio: themeContrast.minimumForegroundContrast
+                    )
                 }
                 if let design = activeTheme.fontDesign {
                     LabeledContent("Font Design", value: design.rawValue.capitalized)
@@ -310,6 +334,37 @@ struct DocumentInspectorView: View {
                 InspectorNumberField(title: "Score", value: relevanceScoreBinding, placeholder: "50")
                 InspectorIntField(title: "Duration (minutes)", value: relevanceDurationBinding, placeholder: "60")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func contrastLabel(grade: FichaContrastGrade, ratio: Double?) -> some View {
+        let ratioText = ratio.map { String(format: "%.1f:1", $0) }
+        switch grade {
+        case .aaa:
+            Label(ratioText.map { "WCAG AAA · \($0)" } ?? "WCAG AAA", systemImage: "checkmark.seal.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.green)
+                .monospacedDigit()
+        case .aa:
+            Label(ratioText.map { "WCAG AA · \($0)" } ?? "WCAG AA", systemImage: "checkmark.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.green)
+                .monospacedDigit()
+        case .aaLarge:
+            Label(ratioText.map { "Large Text · \($0)" } ?? "Large Text", systemImage: "exclamationmark.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.orange)
+                .monospacedDigit()
+        case .low:
+            Label(ratioText.map { "Low Contrast · \($0)" } ?? "Low Contrast", systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.red)
+                .monospacedDigit()
+        case .dynamic:
+            Label("Adaptive Surface", systemImage: "sparkles")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
         }
     }
 }
