@@ -103,6 +103,15 @@ struct ContentView: View {
         .sidebarAdaptableTabViewStyle()
         .preferredColorScheme(screenshotColorScheme)
         .onAppear {
+            #if os(macOS)
+            if screenshotConfig.isEnabled {
+                // Mac App Store screenshot size; see scripts/capture-mac-screenshots.sh.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    NSApp.activate()
+                    NSApp.windows.first?.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 900), display: true)
+                }
+            }
+            #endif
             if activeWidgetID == nil, !screenshotConfig.showsWidgetList {
                 activeWidgetID = screenshotConfig.matchingDocument(in: store.documents)?.id
                     ?? store.documents.first?.id
