@@ -552,10 +552,72 @@ public enum FichaPresets {
             category: .lockScreenStandBy,
             subtitle: "Accentable Liquid Glass executive StandBy and Lock Screen strip with next meeting, weather, and unread badge",
             tags: ["liquid glass", "lock screen", "standby", "executive", "agenda", "accentable", "accessory"]
+        ),
+
+        // MARK: Liquid Glass Atelier Expansion (10)
+        PresetCatalogEntry(
+            document: glassMorningBriefing,
+            category: .clocksTime,
+            subtitle: "Live greeting, clock, day-elapsed ring, weather pill, and top schedule across small through desktop extra large and Lock Screen",
+            tags: ["liquid glass", "morning", "briefing", "greeting", "clock", "agenda", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassYearProgressEditorial,
+            category: .countdownsProgress,
+            subtitle: "Widgetsmith-style editorial Liquid Glass day, month, and year percentages with live progress rings across Home & Lock Screen",
+            tags: ["liquid glass", "year", "month", "day", "percent", "editorial", "rings", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassRoBiometricsVitals,
+            category: .interactiveHabits,
+            subtitle: "Ro-class clinical Liquid Glass VO2 Max, resting heart rate, SpO2, 7-day HRV trend, and check-in toggle",
+            tags: ["liquid glass", "biometrics", "vitals", "vo2", "spo2", "hrv", "health", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassInteractiveReadingLog,
+            category: .interactiveHabits,
+            subtitle: "Interactive Liquid Glass daily reading page tracker with +/- buttons, goal progress bar, and 7-day bar chart",
+            tags: ["liquid glass", "reading", "books", "pages", "tracker", "interactive", "chart", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassPodcastNowPlaying,
+            category: .quotesNotesPhotos,
+            subtitle: "Liquid Glass podcast studio card with episode artwork, chapter progress bar, and interactive bookmark toggle",
+            tags: ["liquid glass", "podcast", "audio", "media", "episode", "artwork", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassSolarMoonPhase,
+            category: .weatherEnvironment,
+            subtitle: "Liquid Glass lunar illumination ring, moon phase, sunrise/sunset arc, daylight duration, and blue hour times",
+            tags: ["liquid glass", "moon", "lunar", "solar", "sunrise", "sunset", "astronomy", "weather", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassCryptoMultiChainPulse,
+            category: .financeMarkets,
+            subtitle: "Liquid Glass digital asset desk with BTC/ETH/SOL/LINK prices, dominance, gas readout, and 7-day trajectory",
+            tags: ["liquid glass", "crypto", "bitcoin", "ethereum", "markets", "finance", "sparkline", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassServerClusterTelemetry,
+            category: .developerDashboards,
+            subtitle: "Liquid Glass cluster uptime, p50/p95/p99 latency badges, pod capacity gauge, and throughput area chart",
+            tags: ["liquid glass", "cluster", "server", "devops", "latency", "uptime", "telemetry", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassFocusQuickDock,
+            category: .quickLaunchers,
+            subtitle: "Liquid Glass deep-link studio command dock with live greeting header and interactive focus-mode toggle",
+            tags: ["liquid glass", "dock", "launcher", "shortcuts", "focus", "greeting", "interactive", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassStandByChronograph,
+            category: .lockScreenStandBy,
+            subtitle: "Accentable Liquid Glass StandBy chronograph with live greeting, day-elapsed ring, alarm, and desktop display",
+            tags: ["liquid glass", "standby", "chronograph", "lock screen", "greeting", "alarm", "accentable", "accessory"]
         )
     ]
 
-    /// Flat list of all 75 preset documents (preserves `FichaPresets.all` API and storage seeding).
+    /// Flat list of all 85 preset documents (preserves `FichaPresets.all` API and storage seeding).
     public static let all: [WidgetDocument] = catalog.map(\.document)
 
     public static func entries(for category: PresetCategory) -> [PresetCatalogEntry] {
