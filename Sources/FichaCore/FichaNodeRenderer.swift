@@ -3,11 +3,6 @@ import SwiftUI
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 /// Renders a complete `WidgetDocument` including its background, accent, and recursive `root` node.
 /// Shared by both `FichaApp` (live previews) and `FichaWidget` (WidgetKit extension) for 100% identical rendering.
@@ -127,7 +122,7 @@ public struct FichaNodeRenderer: View {
     /// Child-index path of this node relative to the rendered root.
     private let path: [Int]
 
-    private let engine = FichaTemplateEngine()
+    private static let engine = FichaTemplateEngine()
 
     public init(
         node: WidgetNode,
@@ -182,13 +177,14 @@ public struct FichaNodeRenderer: View {
     private var coreView: some View {
         switch node.type {
         case .vstack:
+            let children = node.children ?? []
             VStack(
                 alignment: node.alignment?.horizontalAlignment ?? .center,
                 spacing: node.spacing.map { CGFloat(min(max($0, 0), 200)) }
             ) {
-                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { index, child in
+                ForEach(children.indices, id: \.self) { index in
                     FichaNodeRenderer(
-                        node: child,
+                        node: children[index],
                         accentHex: accentHex,
                         data: data,
                         images: images,
@@ -201,13 +197,14 @@ public struct FichaNodeRenderer: View {
             }
 
         case .hstack:
+            let children = node.children ?? []
             HStack(
                 alignment: node.alignment?.verticalAlignment ?? .center,
                 spacing: node.spacing.map { CGFloat(min(max($0, 0), 200)) }
             ) {
-                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { index, child in
+                ForEach(children.indices, id: \.self) { index in
                     FichaNodeRenderer(
-                        node: child,
+                        node: children[index],
                         accentHex: accentHex,
                         data: data,
                         images: images,
@@ -220,10 +217,11 @@ public struct FichaNodeRenderer: View {
             }
 
         case .zstack:
+            let children = node.children ?? []
             ZStack(alignment: node.alignment?.zAlignment ?? .center) {
-                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { index, child in
+                ForEach(children.indices, id: \.self) { index in
                     FichaNodeRenderer(
-                        node: child,
+                        node: children[index],
                         accentHex: accentHex,
                         data: data,
                         images: images,
@@ -236,13 +234,14 @@ public struct FichaNodeRenderer: View {
             }
 
         case .grid:
+            let children = node.children ?? []
             let columnCount = min(max(1, node.columns ?? 2), FichaValidator.maxGridColumns)
             let spacing = CGFloat(min(max(node.spacing ?? 8, 0), 200))
             let gridColumns = Array(repeating: GridItem(.flexible(), spacing: spacing), count: columnCount)
             LazyVGrid(columns: gridColumns, alignment: node.alignment?.horizontalAlignment ?? .center, spacing: spacing) {
-                ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { index, child in
+                ForEach(children.indices, id: \.self) { index in
                     FichaNodeRenderer(
-                        node: child,
+                        node: children[index],
                         accentHex: accentHex,
                         data: data,
                         images: images,
@@ -262,28 +261,29 @@ public struct FichaNodeRenderer: View {
                 .overlay(Color.white.opacity(0.14))
 
         case .text:
-            let rendered = engine.render(node.text ?? "", data: data, now: now)
+            let rendered = Self.engine.render(node.text ?? "", data: data, now: now)
             Text(rendered)
                 .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
 
         case .liveDate:
-            let target = node.targetDate.flatMap { engine.resolveDate($0, data: data, now: now) } ?? now
+            let target = node.targetDate.flatMap { Self.engine.resolveDate($0, data: data, now: now) } ?? now
             let style = (node.dateStyle ?? .timer).swiftUIStyle
             Text(target, style: style)
                 .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
 
         case .symbol:
             Image(systemName: node.systemName ?? "sparkles")
-                .accessibilityLabel(Text(engine.render(node.label ?? "", data: data, now: now)))
+                .accessibilityLabel(Text(Self.engine.render(node.label ?? "", data: data, now: now)))
                 .accessibilityHidden((node.label ?? "").isEmpty)
 
         case .image:
-            let resolvedURL = engine.render(node.imageURL ?? "", data: data, now: now)
+            let resolvedURL = Self.engine.render(node.imageURL ?? "", data: data, now: now)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let mode = (node.contentMode ?? .fit).swiftUIMode
-            let imageLabel = engine.render(node.label ?? "", data: data, now: now)
+            let imageLabel = Self.engine.render(node.label ?? "", data: data, now: now)
             Group {
-                if let imageData = images[resolvedURL], let platformImage = makePlatformImage(from: imageData) {
+                if let imageData = images[resolvedURL],
+                   let platformImage = FichaImageDecodeCache.shared.image(for: imageData, key: resolvedURL) {
                     platformImage
                         .resizable()
                         .aspectRatio(contentMode: mode)
@@ -300,14 +300,14 @@ public struct FichaNodeRenderer: View {
             let maxVal = max(node.maxValue ?? 1, minVal + 0.0001)
             let resolvedValue: Double = {
                 if let template = node.valueTemplate,
-                   let parsed = engine.resolveDouble(template: template, data: data, now: now) {
+                   let parsed = Self.engine.resolveDouble(template: template, data: data, now: now) {
                     return parsed
                 }
                 return node.value ?? 0
             }()
             let clamped = min(max(resolvedValue, minVal), maxVal)
             let tint = Color(hex: node.modifiers?.foregroundHex ?? accentHex) ?? .accentColor
-            let labelText = engine.render(node.label ?? "", data: data, now: now)
+            let labelText = Self.engine.render(node.label ?? "", data: data, now: now)
             let percent = Int(round(((clamped - minVal) / (maxVal - minVal)) * 100))
             let gaugeStyle = node.gaugeStyle ?? .linear
 
@@ -348,7 +348,7 @@ public struct FichaNodeRenderer: View {
             }
 
         case .badge:
-            let rendered = engine.render(node.text ?? "", data: data, now: now)
+            let rendered = Self.engine.render(node.text ?? "", data: data, now: now)
             HStack(spacing: 4) {
                 if let systemName = node.systemName, !systemName.isEmpty {
                     Image(systemName: systemName)
@@ -392,9 +392,9 @@ public struct FichaNodeRenderer: View {
             Button(intent: FichaActionIntent(action: action, fallbackStateKey: node.stateKey)) {
                 if let children = node.children, !children.isEmpty {
                     HStack(spacing: CGFloat(min(max(node.spacing ?? 6, 0), 200))) {
-                        ForEach(Array(children.enumerated()), id: \.offset) { index, child in
+                        ForEach(children.indices, id: \.self) { index in
                             FichaNodeRenderer(
-                                node: child,
+                                node: children[index],
                                 accentHex: accentHex,
                                 data: data,
                                 images: images,
@@ -406,7 +406,7 @@ public struct FichaNodeRenderer: View {
                         }
                     }
                 } else {
-                    let title = engine.render(node.label ?? node.text ?? "Action", data: data, now: now)
+                    let title = Self.engine.render(node.label ?? node.text ?? "Action", data: data, now: now)
                     HStack(spacing: 4) {
                         if let systemName = node.systemName, !systemName.isEmpty {
                             Image(systemName: systemName)
@@ -423,7 +423,7 @@ public struct FichaNodeRenderer: View {
             let key = node.stateKey ?? node.action?.stateKey ?? "default"
             let defaultOn = (node.value ?? 0) != 0
             let isOn = FichaStateStore.shared.bool(forKey: key, defaultValue: defaultOn)
-            let title = engine.render(node.label ?? node.text ?? "", data: data, now: now)
+            let title = Self.engine.render(node.label ?? node.text ?? "", data: data, now: now)
             Toggle(isOn: isOn, intent: FichaToggleIntent(stateKey: key, webhookURL: node.action?.webhookURL, defaultOn: defaultOn)) {
                 HStack(spacing: 4) {
                     if let systemName = node.systemName, !systemName.isEmpty {
@@ -453,7 +453,7 @@ public struct FichaNodeRenderer: View {
 
     private func resolvedSeries() -> [Double] {
         if let key = node.valuesKey,
-           let dynamic = engine.resolveDoubleArray(keyPath: key, data: data),
+           let dynamic = Self.engine.resolveDoubleArray(keyPath: key, data: data),
            !dynamic.isEmpty {
             return dynamic
         }
@@ -462,7 +462,7 @@ public struct FichaNodeRenderer: View {
 
     private func resolvedLabels(count: Int) -> [String] {
         if let key = node.labelsKey,
-           let dynamic = engine.resolveStringArray(keyPath: key, data: data),
+           let dynamic = Self.engine.resolveStringArray(keyPath: key, data: data),
            dynamic.count >= count {
             return Array(dynamic.prefix(count))
         }
@@ -470,17 +470,5 @@ public struct FichaNodeRenderer: View {
             return Array(staticLabels.prefix(count))
         }
         return (0..<count).map { "\($0 + 1)" }
-    }
-
-    private func makePlatformImage(from data: Data) -> Image? {
-        #if canImport(UIKit)
-        guard let uiImage = UIImage(data: data) else { return nil }
-        return Image(uiImage: uiImage)
-        #elseif canImport(AppKit)
-        guard let nsImage = NSImage(data: data) else { return nil }
-        return Image(nsImage: nsImage)
-        #else
-        return nil
-        #endif
     }
 }

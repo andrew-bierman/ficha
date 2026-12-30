@@ -1,5 +1,10 @@
 import SwiftUI
 import FichaCore
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// Sheet-ready, context-aware inspector for the selected `WidgetNode`: type-specific content
 /// controls (template tokens, SF Symbols, gauge/chart/liveDate/action fields) plus shared modifiers.
@@ -10,7 +15,9 @@ struct NodeInspectorView: View {
     var onChange: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSymbolPicker = false
+    @State private var copiedNodeID = false
 
     let textStyleNames = [
         "largeTitle", "title", "title2", "title3", "headline",
@@ -39,19 +46,25 @@ struct NodeInspectorView: View {
                 }
 
                 Section("Link") {
-                    TextField("url", text: bindOptionalText(\.url), prompt: Text("myapp://detail"))
+                    TextField("URL", text: bindOptionalText(\.url), prompt: Text("myapp://detail"))
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
                         #endif
+                        .accessibilityLabel(Text("Link URL"))
+                        .accessibilityHint(Text("Optional deep link opened when tapping this node"))
                 }
 
                 textStyleSection
                 appearanceSection
                 borderFrameSection
+                identitySection
             }
             .formStyle(.grouped)
+            #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
+            #endif
             .navigationTitle("\(typeDisplayName) Inspector")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -67,6 +80,7 @@ struct NodeInspectorView: View {
                 SFSymbolPicker(selection: bindOptionalText(\.systemName))
                     .formPresentationSizing()
             }
+            .onDisappear { copiedNodeID = false }
         }
     }
 
@@ -91,6 +105,7 @@ struct NodeInspectorView: View {
         case .spacer:
             Section("Spacer") {
                 InspectorNumberField(title: "Min Length", value: bind(\.spacing), placeholder: "0")
+                    .accessibilityLabel(Text("Minimum Length"))
             }
 
         case .divider:
@@ -117,7 +132,7 @@ struct NodeInspectorView: View {
                         Text(liveDateStyleTitle(style)).tag(style)
                     }
                 }
-                templateField("Target Date", keyPath: \.targetDate, prompt: "2026-12-31T00:00:00Z")
+                templateField("Target Date", keyPath: \.targetDate, prompt: "2026-12-31T00:00:00Z", inputStyle: .code)
                 Text("Accepts ISO-8601, yyyy-MM-dd, epoch seconds, or a {{token}}.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -126,19 +141,29 @@ struct NodeInspectorView: View {
         case .symbol:
             Section("Symbol") {
                 symbolNameField("SF Symbol")
-                templateField("Label", keyPath: \.label, prompt: "Accessibility label")
+                templateField(
+                    "Label",
+                    keyPath: \.label,
+                    prompt: "Accessibility label",
+                    accessibilityHint: "Spoken by VoiceOver for this symbol in the widget"
+                )
             }
 
         case .image:
             Section("Image") {
-                templateField("Image URL", keyPath: \.imageURL, prompt: "https://example.com/image.png")
+                templateField("Image URL", keyPath: \.imageURL, prompt: "https://example.com/image.png", inputStyle: .url)
                 symbolNameField("Placeholder Symbol")
                 Picker("Content Mode", selection: bindEnum(\.contentMode, default: .fit)) {
                     ForEach(WidgetImageContentMode.allCases, id: \.self) { mode in
                         Text(mode.rawValue.capitalized).tag(mode)
                     }
                 }
-                templateField("Label", keyPath: \.label, prompt: "Accessibility label")
+                templateField(
+                    "Label",
+                    keyPath: \.label,
+                    prompt: "Accessibility label",
+                    accessibilityHint: "Spoken by VoiceOver for this image in the widget"
+                )
             }
 
         case .badge:
@@ -155,9 +180,11 @@ struct NodeInspectorView: View {
                     }
                 }
                 InspectorNumberField(title: "Value", value: bind(\.value), placeholder: "0.5")
-                templateField("Value Template", keyPath: \.valueTemplate, prompt: "{{state.level}}")
+                templateField("Value Template", keyPath: \.valueTemplate, prompt: "{{state.level}}", inputStyle: .code)
                 InspectorNumberField(title: "Min Value", value: bind(\.minValue), placeholder: "0")
+                    .accessibilityLabel(Text("Minimum Value"))
                 InspectorNumberField(title: "Max Value", value: bind(\.maxValue), placeholder: "1")
+                    .accessibilityLabel(Text("Maximum Value"))
                 templateField("Label", keyPath: \.label, prompt: "Progress")
             }
 
@@ -168,7 +195,9 @@ struct NodeInspectorView: View {
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     #endif
+                    .accessibilityHint(Text("Dot-separated JSON key path for an array of numbers"))
                 InspectorSeriesField(title: "Values", values: bind(\.values))
+                    .accessibilityHint(Text("Comma-separated numbers"))
             }
 
         case .chart:
@@ -183,13 +212,17 @@ struct NodeInspectorView: View {
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     #endif
+                    .accessibilityHint(Text("Dot-separated JSON key path for an array of numbers"))
                 TextField("Labels Key", text: bindOptionalText(\.labelsKey), prompt: Text("metrics.days"))
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     #endif
+                    .accessibilityHint(Text("Dot-separated JSON key path for an array of category labels"))
                 InspectorSeriesField(title: "Values", values: bind(\.values))
+                    .accessibilityHint(Text("Comma-separated numbers"))
                 InspectorStringListField(title: "Labels", values: bind(\.labels))
+                    .accessibilityHint(Text("Comma-separated labels"))
                 Toggle("Show Axes", isOn: bindFlag(\.showAxes))
             }
 
@@ -224,6 +257,40 @@ struct NodeInspectorView: View {
         }
     }
 
+    private var identitySection: some View {
+        Section("Node") {
+            LabeledContent("Type", value: typeDisplayName)
+            LabeledContent("ID") {
+                HStack(spacing: 6) {
+                    Text(node.id)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Button(
+                        copiedNodeID ? "Copied" : "Copy ID",
+                        systemImage: copiedNodeID ? "checkmark" : "doc.on.doc"
+                    ) {
+                        copyNodeID()
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(copiedNodeID ? "Copied node ID" : "Copy node ID"))
+                }
+            }
+        }
+    }
+
+    private func copyNodeID() {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = node.id
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(node.id, forType: .string)
+        #endif
+        copiedNodeID = true
+    }
+
     private var alignmentPicker: some View {
         Picker("Alignment", selection: bindEnum(\.alignment, default: .center)) {
             ForEach(WidgetAlignment.allCases, id: \.self) { alignment in
@@ -234,33 +301,88 @@ struct NodeInspectorView: View {
 
     // MARK: Field helpers
 
+    private enum TemplateInputStyle {
+        case text
+        case code
+        case url
+    }
+
     private func templateField(
         _ title: String,
         keyPath: WritableKeyPath<WidgetNode, String?>,
-        prompt: String = ""
+        prompt: String = "",
+        inputStyle: TemplateInputStyle = .text,
+        accessibilityHint: String? = nil
     ) -> some View {
-        HStack(spacing: 8) {
-            TextField(title, text: bindOptionalText(keyPath), prompt: Text(prompt))
-                .autocorrectionDisabled()
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            templateTextField(
+                title,
+                keyPath: keyPath,
+                prompt: prompt,
+                inputStyle: inputStyle,
+                accessibilityHint: accessibilityHint
+            )
             TemplateTokenMenu(sampleJSON: sampleJSON) { token in
                 appendToken(token, to: keyPath)
             }
+            .accessibilityLabel(Text("Insert template token into \(title)"))
         }
     }
 
+    private func templateTextField(
+        _ title: String,
+        keyPath: WritableKeyPath<WidgetNode, String?>,
+        prompt: String,
+        inputStyle: TemplateInputStyle,
+        accessibilityHint: String?
+    ) -> some View {
+        TextField(title, text: bindOptionalText(keyPath), prompt: Text(prompt))
+            .autocorrectionDisabled()
+            #if os(iOS)
+            .textInputAutocapitalization(
+                inputStyle == .text ? TextInputAutocapitalization.sentences : TextInputAutocapitalization.never
+            )
+            .keyboardType(inputStyle == .url ? .URL : .default)
+            #endif
+            .accessibilityHint(accessibilityHint.map(Text.init) ?? Text(""))
+    }
+
     private func symbolNameField(_ title: String) -> some View {
-        HStack(spacing: 8) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        let currentSymbol = node.systemName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return layout {
             TextField(title, text: bindOptionalText(\.systemName), prompt: Text("star.fill"))
                 .autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
+            symbolBrowseButton(title: title, currentSymbol: currentSymbol)
+        }
+    }
+
+    @ViewBuilder
+    private func symbolBrowseButton(title: String, currentSymbol: String) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Button("Browse Symbols", systemImage: "square.grid.2x2") {
+                showingSymbolPicker = true
+            }
+            .labelStyle(.titleAndIcon)
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text("Browse SF Symbols for \(title)"))
+            .accessibilityValue(Text(currentSymbol.isEmpty ? "None selected" : currentSymbol))
+        } else {
             Button("Browse Symbols", systemImage: "square.grid.2x2") {
                 showingSymbolPicker = true
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .accessibilityLabel(Text("Browse SF Symbols"))
+            .accessibilityLabel(Text("Browse SF Symbols for \(title)"))
+            .accessibilityValue(Text(currentSymbol.isEmpty ? "None selected" : currentSymbol))
         }
     }
 

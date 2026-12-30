@@ -7,6 +7,8 @@ public struct FichaTemplateEngine: Sendable {
     /// Maximum number of points resolved for a sparkline/chart series.
     public static let maxSeriesPoints = 500
 
+    private static let posixLocale = Locale(identifier: "en_US_POSIX")
+
     public init() {}
 
     /// Renders `template` using raw JSON `Data` if provided.
@@ -23,12 +25,14 @@ public struct FichaTemplateEngine: Sendable {
 
     /// Renders `template` using a decoded JSON dictionary and current `Date`.
     public func render(_ template: String, data: [String: Any] = [:], now: Date = Date()) -> String {
-        guard template.contains("{{") else { return template }
+        guard let firstOpen = template.range(of: "{{") else { return template }
 
         var output = ""
+        output.reserveCapacity(template.utf8.count)
         var searchStart = template.startIndex
+        var nextOpen: Range<String.Index>? = firstOpen
 
-        while let openRange = template.range(of: "{{", range: searchStart..<template.endIndex) {
+        while let openRange = nextOpen {
             output.append(contentsOf: template[searchStart..<openRange.lowerBound])
 
             guard let closeRange = template.range(of: "}}", range: openRange.upperBound..<template.endIndex) else {
@@ -36,12 +40,10 @@ public struct FichaTemplateEngine: Sendable {
                 return output
             }
 
-            let rawToken = String(template[openRange.upperBound..<closeRange.lowerBound])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-
-            let resolved = resolveToken(rawToken, data: data, now: now)
-            output.append(resolved)
+            let rawToken = template[openRange.upperBound..<closeRange.lowerBound]
+            output.append(resolveToken(rawToken, data: data, now: now))
             searchStart = closeRange.upperBound
+            nextOpen = template.range(of: "{{", range: searchStart..<template.endIndex)
         }
 
         output.append(contentsOf: template[searchStart..<template.endIndex])
@@ -50,7 +52,7 @@ public struct FichaTemplateEngine: Sendable {
 
     /// Resolves a numeric array from `data` using a dot-separated key path (for sparklines & charts).
     public func resolveDoubleArray(keyPath: String, data: [String: Any]) -> [Double]? {
-        guard let raw = lookup(keyPath: keyPath, in: data) as? [Any] else { return nil }
+        guard let raw = lookup(keyPath: Substring(keyPath), in: data) as? [Any] else { return nil }
         var result: [Double] = []
         result.reserveCapacity(min(raw.count, Self.maxSeriesPoints))
         for item in raw.prefix(Self.maxSeriesPoints) {
@@ -68,7 +70,7 @@ public struct FichaTemplateEngine: Sendable {
 
     /// Resolves a string array from `data` using a dot-separated key path (for chart axis labels).
     public func resolveStringArray(keyPath: String, data: [String: Any]) -> [String]? {
-        guard let raw = lookup(keyPath: keyPath, in: data) else { return nil }
+        guard let raw = lookup(keyPath: Substring(keyPath), in: data) else { return nil }
         if let strings = raw as? [String] { return Array(strings.prefix(Self.maxSeriesPoints)) }
         if let items = raw as? [Any] { return items.prefix(Self.maxSeriesPoints).map { stringify($0) ?? "" } }
         return nil
@@ -106,13 +108,16 @@ public struct FichaTemplateEngine: Sendable {
     ) -> [(date: Date, data: [String: Any])] {
         guard let entriesPath = document.entriesPath?.trimmingCharacters(in: .whitespacesAndNewlines),
               !entriesPath.isEmpty,
-              let rawArray = lookup(keyPath: entriesPath, in: data) as? [[String: Any]],
+              let rawArray = lookup(keyPath: Substring(entriesPath), in: data) as? [[String: Any]],
               !rawArray.isEmpty else {
             return [(date: now, data: data)]
         }
 
         let stepSeconds = TimeInterval(max(5, document.refreshMinutes) * 60)
+        let cappedCount = min(rawArray.count, Self.maxTimelineEntries)
         var entries: [(date: Date, data: [String: Any])] = []
+        entries.reserveCapacity(cappedCount + 1)
+        var isAlreadySorted = true
 
         for (index, item) in rawArray.prefix(Self.maxTimelineEntries).enumerated() {
             var merged = data
@@ -131,15 +136,23 @@ public struct FichaTemplateEngine: Sendable {
                 entryDate = now.addingTimeInterval(TimeInterval(index) * stepSeconds)
             }
 
+            if let previousDate = entries.last?.date, entryDate < previousDate {
+                isAlreadySorted = false
+            }
             entries.append((date: entryDate, data: merged))
         }
 
-        // Stable sort: break date ties by original index so equal-date entries keep array order.
-        var sorted = entries.enumerated()
-            .sorted { lhs, rhs in
-                lhs.element.date == rhs.element.date ? lhs.offset < rhs.offset : lhs.element.date < rhs.element.date
-            }
-            .map(\.element)
+        // Stable sort only when out of chronological order; common pre-sorted payloads skip O(N log N).
+        var sorted: [(date: Date, data: [String: Any])]
+        if isAlreadySorted {
+            sorted = entries
+        } else {
+            sorted = entries.enumerated()
+                .sorted { lhs, rhs in
+                    lhs.element.date == rhs.element.date ? lhs.offset < rhs.offset : lhs.element.date < rhs.element.date
+                }
+                .map(\.element)
+        }
 
         // WidgetKit needs an entry that is valid *now*; if every entry is in the future the widget would
         // render blank until the first one, so show the first entry's data immediately.
@@ -149,96 +162,79 @@ public struct FichaTemplateEngine: Sendable {
         return sorted
     }
 
-    private func resolveToken(_ rawToken: String, data: [String: Any], now: Date) -> String {
-        let parts = rawToken.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
-        let keyPath = String(parts[0]).trimmingCharacters(in: .whitespacesAndNewlines)
-        let fallback = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines) : "—"
+    private func resolveToken(_ rawToken: Substring, data: [String: Any], now: Date) -> String {
+        let keySlice: Substring
+        let fallbackSlice: Substring?
+        if let pipeIndex = rawToken.firstIndex(of: "|") {
+            keySlice = Self.trimWhitespace(rawToken[..<pipeIndex])
+            fallbackSlice = Self.trimWhitespace(rawToken[rawToken.index(after: pipeIndex)...])
+        } else {
+            keySlice = Self.trimWhitespace(rawToken)
+            fallbackSlice = nil
+        }
 
-        if let builtIn = resolveBuiltIn(keyPath, now: now) {
+        if let builtIn = resolveBuiltIn(keySlice, now: now) {
             return builtIn
         }
 
-        if let value = lookup(keyPath: keyPath, in: data), let text = stringify(value) {
+        if let value = lookup(keyPath: keySlice, in: data), let text = stringify(value) {
             return text
         }
 
-        return fallback
+        return fallbackSlice.map(String.init) ?? "—"
     }
 
-    private func resolveBuiltIn(_ keyPath: String, now: Date) -> String? {
-        switch keyPath {
-        case "date.time":
-            return Self.formatDate(now, format: "HH:mm")
-        case "date.time12":
-            return Self.formatDate(now, format: "h:mm a")
-        case "date.day":
-            return Self.formatDate(now, format: "d")
-        case "date.weekday":
-            return Self.formatDate(now, format: "EEEE")
-        case "date.weekdayShort":
-            return Self.formatDate(now, format: "EEE")
-        case "date.short":
-            return Self.formatDate(now, format: "MMM d")
-        case "date.month":
-            return Self.formatDate(now, format: "MMMM")
-        case "date.year":
-            return Self.formatDate(now, format: "yyyy")
-        case "date.iso":
-            return Self.formatDate(now, format: "yyyy-MM-dd")
-        case "date.dayProgress":
-            return Self.formatProgress(dayProgress(for: now))
-        case "date.monthProgress":
-            return Self.formatProgress(monthProgress(for: now))
-        case "date.yearProgress":
-            return Self.formatProgress(yearProgress(for: now))
-        default:
-            if keyPath.hasPrefix("countdown.") {
-                let targetString = String(keyPath.dropFirst("countdown.".count))
-                return resolveCountdownDays(to: targetString, from: now)
+    private func resolveBuiltIn(_ keyPath: Substring, now: Date) -> String? {
+        if keyPath.hasPrefix("date.") {
+            switch keyPath {
+            case "date.time":
+                return Self.formatDate(now, format: "HH:mm")
+            case "date.time12":
+                return Self.formatDate(now, format: "h:mm a")
+            case "date.day":
+                return Self.formatDate(now, format: "d")
+            case "date.weekday":
+                return Self.formatDate(now, format: "EEEE")
+            case "date.weekdayShort":
+                return Self.formatDate(now, format: "EEE")
+            case "date.short":
+                return Self.formatDate(now, format: "MMM d")
+            case "date.month":
+                return Self.formatDate(now, format: "MMMM")
+            case "date.year":
+                return Self.formatDate(now, format: "yyyy")
+            case "date.iso":
+                return Self.formatDate(now, format: "yyyy-MM-dd")
+            case "date.dayProgress":
+                return Self.formatProgress(FormatterCache.shared.dayProgress(for: now))
+            case "date.monthProgress":
+                return Self.formatProgress(FormatterCache.shared.monthProgress(for: now))
+            case "date.yearProgress":
+                return Self.formatProgress(FormatterCache.shared.yearProgress(for: now))
+            case "date.dayPercent":
+                return "\(Int((FormatterCache.shared.dayProgress(for: now) * 100).rounded()))%"
+            case "date.monthPercent":
+                return "\(Int((FormatterCache.shared.monthProgress(for: now) * 100).rounded()))%"
+            case "date.yearPercent":
+                return "\(Int((FormatterCache.shared.yearProgress(for: now) * 100).rounded()))%"
+            case "date.greeting":
+                return FormatterCache.shared.greeting(for: now)
+            default:
+                return nil
             }
-            return nil
         }
-    }
-
-    /// Local-time Gregorian calendar matching `DateFormatter`'s default time zone for the other date tokens.
-    private func progressCalendar() -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone.current
-        return calendar
-    }
-
-    private func fractionOfDay(for now: Date, calendar: Calendar) -> Double {
-        let components = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: now)
-        let seconds = Double((components.hour ?? 0) * 3600 + (components.minute ?? 0) * 60 + (components.second ?? 0))
-        let nanos = Double(components.nanosecond ?? 0) / 1_000_000_000
-        return min(max((seconds + nanos) / 86_400, 0), 1)
-    }
-
-    private func dayProgress(for now: Date) -> Double {
-        fractionOfDay(for: now, calendar: progressCalendar())
-    }
-
-    private func monthProgress(for now: Date) -> Double {
-        let calendar = progressCalendar()
-        let day = calendar.component(.day, from: now)
-        let daysInMonth = calendar.range(of: .day, in: .month, for: now)?.count ?? 31
-        let elapsed = (Double(day - 1) + fractionOfDay(for: now, calendar: calendar)) / Double(daysInMonth)
-        return min(max(elapsed, 0), 1)
-    }
-
-    private func yearProgress(for now: Date) -> Double {
-        let calendar = progressCalendar()
-        let dayOfYear = calendar.ordinality(of: .day, in: .year, for: now) ?? 1
-        let daysInYear = calendar.range(of: .day, in: .year, for: now)?.count ?? 365
-        let elapsed = (Double(dayOfYear - 1) + fractionOfDay(for: now, calendar: calendar)) / Double(daysInYear)
-        return min(max(elapsed, 0), 1)
+        if keyPath.hasPrefix("countdown.") {
+            let targetString = String(keyPath.dropFirst("countdown.".count))
+            return resolveCountdownDays(to: targetString, from: now)
+        }
+        return nil
     }
 
     /// Formats a 0...1 progress as a compact locale-independent decimal (e.g. `0.5`, `0.4063`, `1`).
     private static func formatProgress(_ value: Double) -> String {
         guard value.isFinite else { return "0" }
         let clamped = min(max(value, 0), 1)
-        var text = String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), clamped)
+        var text = String(format: "%.4f", locale: posixLocale, clamped)
         while text.hasSuffix("0") {
             text.removeLast()
         }
@@ -256,7 +252,27 @@ public struct FichaTemplateEngine: Sendable {
         return "\(days)"
     }
 
-    private func lookup(keyPath: String, in root: Any) -> Any? {
+    private func lookup(keyPath: Substring, in root: Any) -> Any? {
+        guard !keyPath.isEmpty else { return root }
+
+        // Fast path for flat single-segment keys (e.g. `price`, `temp`, `city`).
+        var hasDelimiter = false
+        for byte in keyPath.utf8 {
+            if byte == 0x2E || byte == 0x5B || byte == 0x5D { // '.', '[', ']'
+                hasDelimiter = true
+                break
+            }
+        }
+        if !hasDelimiter {
+            if let dict = root as? [String: Any] {
+                return dict[String(keyPath)]
+            }
+            if let array = root as? [Any], let arrayIndex = Int(keyPath), array.indices.contains(arrayIndex) {
+                return array[arrayIndex]
+            }
+            return nil
+        }
+
         var current: Any = root
         var index = keyPath.startIndex
 
@@ -270,18 +286,32 @@ public struct FichaTemplateEngine: Sendable {
             while end < keyPath.endIndex && keyPath[end] != "." && keyPath[end] != "[" && keyPath[end] != "]" {
                 end = keyPath.index(after: end)
             }
-            let segment = String(keyPath[index..<end])
+            let segmentSlice = keyPath[index..<end]
             index = end
 
-            if let dict = current as? [String: Any], let next = dict[segment] {
+            if let dict = current as? [String: Any], let next = dict[String(segmentSlice)] {
                 current = next
-            } else if let array = current as? [Any], let arrayIndex = Int(segment), array.indices.contains(arrayIndex) {
+            } else if let array = current as? [Any], let arrayIndex = Int(segmentSlice), array.indices.contains(arrayIndex) {
                 current = array[arrayIndex]
             } else {
                 return nil
             }
         }
         return current
+    }
+
+    private static func trimWhitespace(_ slice: Substring) -> Substring {
+        var start = slice.startIndex
+        while start < slice.endIndex, slice[start].isWhitespace || slice[start].isNewline {
+            start = slice.index(after: start)
+        }
+        var end = slice.endIndex
+        while end > start {
+            let prev = slice.index(before: end)
+            if !slice[prev].isWhitespace && !slice[prev].isNewline { break }
+            end = prev
+        }
+        return slice[start..<end]
     }
 
     /// Converts a scalar JSON value to display text. Returns `nil` for `null`, arrays and objects
@@ -314,14 +344,21 @@ public struct FichaTemplateEngine: Sendable {
     }
 }
 
-/// Thread-safe cache of `ISO8601DateFormatter` and `DateFormatter` instances so repeated
-/// template rendering and timeline evaluation avoid costly formatter allocations.
+/// Thread-safe cache of `ISO8601DateFormatter`, `DateFormatter`, and `Calendar` instances so
+/// repeated template rendering and timeline evaluation avoid costly formatter/calendar allocations.
 private final class FormatterCache: @unchecked Sendable {
     static let shared = FormatterCache()
+
+    private static let fallbackFormats = ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"]
 
     private let lock = NSLock()
     private let posixLocale = Locale(identifier: "en_US_POSIX")
     private let gregorianCalendar = Calendar(identifier: .gregorian)
+    private var localGregorianCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        return calendar
+    }()
 
     private lazy var isoFractional: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
@@ -342,13 +379,25 @@ private final class FormatterCache: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        if let date = isoFractional.date(from: raw) {
-            return date
+        let utf8 = raw.utf8
+        // Fast path for plain `yyyy-MM-dd` strings without time components.
+        if utf8.count == 10, !utf8.contains(0x54), !utf8.contains(0x74), !utf8.contains(0x20) {
+            if let date = gregorianFormatterLocked(for: "yyyy-MM-dd").date(from: raw) {
+                return date
+            }
         }
-        if let date = isoStandard.date(from: raw) {
-            return date
+
+        let hasTimeSeparator = utf8.contains(0x54) || utf8.contains(0x74) // 'T' or 't'
+        if hasTimeSeparator {
+            if utf8.contains(0x2E), let date = isoFractional.date(from: raw) {
+                return date
+            }
+            if let date = isoStandard.date(from: raw) {
+                return date
+            }
         }
-        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
+
+        for format in Self.fallbackFormats {
             if let date = gregorianFormatterLocked(for: format).date(from: raw) {
                 return date
             }
@@ -376,6 +425,61 @@ private final class FormatterCache: @unchecked Sendable {
             formatter = created
         }
         return formatter.string(from: date)
+    }
+
+    func dayProgress(for now: Date) -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return fractionOfDayLocked(for: now, calendar: progressCalendarLocked())
+    }
+
+    func monthProgress(for now: Date) -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        let calendar = progressCalendarLocked()
+        let day = calendar.component(.day, from: now)
+        let daysInMonth = calendar.range(of: .day, in: .month, for: now)?.count ?? 31
+        let elapsed = (Double(day - 1) + fractionOfDayLocked(for: now, calendar: calendar)) / Double(daysInMonth)
+        return min(max(elapsed, 0), 1)
+    }
+
+    func yearProgress(for now: Date) -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        let calendar = progressCalendarLocked()
+        let dayOfYear = calendar.ordinality(of: .day, in: .year, for: now) ?? 1
+        let daysInYear = calendar.range(of: .day, in: .year, for: now)?.count ?? 365
+        let elapsed = (Double(dayOfYear - 1) + fractionOfDayLocked(for: now, calendar: calendar)) / Double(daysInYear)
+        return min(max(elapsed, 0), 1)
+    }
+
+    func greeting(for now: Date) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        let hour = progressCalendarLocked().component(.hour, from: now)
+        switch hour {
+        case 5..<12:
+            return "Good Morning"
+        case 12..<17:
+            return "Good Afternoon"
+        default:
+            return "Good Evening"
+        }
+    }
+
+    private func progressCalendarLocked() -> Calendar {
+        let currentTZ = TimeZone.current
+        if localGregorianCalendar.timeZone != currentTZ {
+            localGregorianCalendar.timeZone = currentTZ
+        }
+        return localGregorianCalendar
+    }
+
+    private func fractionOfDayLocked(for now: Date, calendar: Calendar) -> Double {
+        let components = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: now)
+        let seconds = Double((components.hour ?? 0) * 3600 + (components.minute ?? 0) * 60 + (components.second ?? 0))
+        let nanos = Double(components.nanosecond ?? 0) / 1_000_000_000
+        return min(max((seconds + nanos) / 86_400, 0), 1)
     }
 
     private func gregorianFormatterLocked(for format: String) -> DateFormatter {

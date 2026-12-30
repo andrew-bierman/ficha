@@ -172,4 +172,24 @@ final class FichaTemplateEngineTests: XCTestCase {
         XCTAssertEqual(results.count, 24)
         XCTAssertTrue(results.allSatisfy { $0 })
     }
+
+    func testPercentAndGreetingBuiltInTokens() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+
+        let morning = calendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 9, minute: 0))!
+        let afternoon = calendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 14, minute: 30))!
+        let evening = calendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 21, minute: 0))!
+
+        XCTAssertEqual(engine.render("{{date.greeting}}", now: morning), "Good Morning")
+        XCTAssertEqual(engine.render("{{date.greeting}}", now: afternoon), "Good Afternoon")
+        XCTAssertEqual(engine.render("{{date.greeting}}", now: evening), "Good Evening")
+
+        let dayPct = engine.render("{{date.dayPercent}}", now: morning)
+        let monthPct = engine.render("{{date.monthPercent}}", now: morning)
+        let yearPct = engine.render("{{date.yearPercent}}", now: morning)
+        XCTAssertTrue(dayPct.hasSuffix("%"))
+        XCTAssertTrue(monthPct.hasSuffix("%"))
+        XCTAssertTrue(yearPct.hasSuffix("%"))
+    }
 }

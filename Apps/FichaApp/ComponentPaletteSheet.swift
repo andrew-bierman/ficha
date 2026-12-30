@@ -34,9 +34,19 @@ enum ComponentPaletteCatalog {
     static let categories: [PaletteCategory] = PaletteCategory.allCases
 
     /// All 17 `WidgetNodeType` primitives, grouped into Layout (6), Content (6), Data Viz (3), Interactive (2).
-    static var allNodeTypes: [WidgetNodeType] {
-        categories.flatMap(\.nodeTypes)
-    }
+    static let allNodeTypes: [WidgetNodeType] = categories.flatMap(\.nodeTypes)
+
+    /// Precomputed lowercase search haystack per node type so keystrokes avoid temporary `[String]` arrays.
+    static let searchableTextByType: [WidgetNodeType: String] = {
+        var index: [WidgetNodeType: String] = [:]
+        index.reserveCapacity(allNodeTypes.count)
+        for category in categories {
+            for type in category.nodeTypes {
+                index[type] = "\(displayName(for: type)) \(summary(for: type)) \(type.rawValue) \(category.title)".lowercased()
+            }
+        }
+        return index
+    }()
 
     static func displayName(for type: WidgetNodeType) -> String {
         switch type {
@@ -230,20 +240,18 @@ struct ComponentPaletteSheet: View {
     let onSelect: (WidgetNode) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     @State private var searchText = ""
+    @State private var selectedCategory: PaletteCategory? = nil
 
     private var sections: [FilteredPaletteSection] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return ComponentPaletteCatalog.categories.compactMap { category in
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let categoriesToScan = selectedCategory.map { [$0] } ?? ComponentPaletteCatalog.categories
+        return categoriesToScan.compactMap { category in
             let types = category.nodeTypes.filter { type in
                 guard !query.isEmpty else { return true }
-                let haystack = [
-                    ComponentPaletteCatalog.displayName(for: type),
-                    ComponentPaletteCatalog.summary(for: type),
-                    type.rawValue,
-                    category.title
-                ]
-                return haystack.contains { $0.localizedCaseInsensitiveContains(query) }
+                return ComponentPaletteCatalog.searchableTextByType[type]?.contains(query) ?? false
             }
             return types.isEmpty ? nil : FilteredPaletteSection(category: category, types: types)
         }
@@ -252,20 +260,48 @@ struct ComponentPaletteSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    categoryFilterBar
+                        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                        .listRowBackground(Color.clear)
+                }
+
                 if sections.isEmpty {
                     ContentUnavailableView {
                         Label("No Components Found", systemImage: "magnifyingglass")
                     } description: {
                         Text("Try another component name, such as text, gauge, or button.")
+                    } actions: {
+                        if !searchText.isEmpty || selectedCategory != nil {
+                            Button("Clear Filters", systemImage: "xmark.circle") {
+                                searchText = ""
+                                selectedCategory = nil
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
                     }
                 } else {
                     ForEach(sections) { section in
                         Section {
                             ForEach(section.types, id: \.self) { type in
-                                row(for: type)
+                                PaletteRow(
+                                    type: type,
+                                    isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+                                    iconWidth: iconWidth
+                                ) {
+                                    onSelect(ComponentPaletteCatalog.defaultNode(for: type))
+                                    dismiss()
+                                }
+                                .equatable()
                             }
                         } header: {
-                            Text(section.category.title)
+                            HStack {
+                                Text(section.category.title)
+                                Spacer()
+                                Text("\(section.types.count)")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -273,27 +309,71 @@ struct ComponentPaletteSheet: View {
             .navigationTitle("Add Component")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             #endif
             .searchable(text: $searchText, prompt: "Search components")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done", systemImage: "checkmark") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
             }
             .duoDisableVerticalToolbar()
         }
     }
 
-    private func row(for type: WidgetNodeType) -> some View {
-        Button {
-            onSelect(ComponentPaletteCatalog.defaultNode(for: type))
-            dismiss()
-        } label: {
-            HStack(spacing: 12) {
+    private var categoryFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                categoryChip(title: "All", isSelected: selectedCategory == nil) {
+                    selectedCategory = nil
+                }
+                ForEach(ComponentPaletteCatalog.categories) { category in
+                    categoryChip(title: category.title, isSelected: selectedCategory == category) {
+                        selectedCategory = category
+                    }
+                }
+            }
+        }
+    }
+
+    private func categoryChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.14))
+            )
+            .foregroundStyle(isSelected ? .white : .primary)
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct PaletteRow: View, Equatable {
+    let type: WidgetNodeType
+    let isAccessibilitySize: Bool
+    let iconWidth: CGFloat
+    let onSelect: () -> Void
+
+    nonisolated static func == (lhs: PaletteRow, rhs: PaletteRow) -> Bool {
+        lhs.type == rhs.type
+            && lhs.isAccessibilitySize == rhs.isAccessibilitySize
+            && lhs.iconWidth == rhs.iconWidth
+    }
+
+    var body: some View {
+        let layout = isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        Button(action: onSelect) {
+            layout {
                 Image(systemName: ComponentPaletteCatalog.systemImage(for: type))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.tint)
-                    .frame(width: 24)
+                    .frame(width: isAccessibilitySize ? nil : iconWidth, alignment: .center)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ComponentPaletteCatalog.displayName(for: type))
                         .font(.body.weight(.medium))
@@ -302,8 +382,8 @@ struct ComponentPaletteSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 2)
             .contentShape(Rectangle())
         }

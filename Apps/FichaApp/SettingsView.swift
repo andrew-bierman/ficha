@@ -4,8 +4,10 @@ import WidgetKit
 
 struct SettingsView: View {
     @Bindable var store: FichaStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var themeStore = FichaThemeStore()
     @State private var restoredBanner = false
+    @State private var restoreAnnouncementCount = 0
 
     var body: some View {
         NavigationStack {
@@ -13,54 +15,148 @@ struct SettingsView: View {
                 Section("Presets & Storage") {
                     LabeledContent("Saved Widgets", value: "\(store.documents.count)")
                     LabeledContent("Custom Themes", value: "\(themeStore.customThemes.count)")
-                    LabeledContent("App Group", value: FichaStore.appGroupID)
-                        .textSelection(.enabled)
-
                     if !FichaStore.isAppGroupAvailable {
                         Label(
                             "The App Group container is unavailable, so widgets cannot see widgets saved in the app. Check the App Groups entitlement and signing.",
                             systemImage: "exclamationmark.triangle.fill"
                         )
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(.orange)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(
+                            Text("Warning: The App Group container is unavailable, so widgets cannot see widgets saved in the app. Check the App Groups entitlement and signing.")
+                        )
                     }
 
-                    Button("Restore Default Presets") {
+                    Button("Restore Default Presets", systemImage: "arrow.counterclockwise") {
                         store.restorePresets()
                         WidgetCenter.shared.reloadAllTimelines()
                         restoredBanner = true
+                        restoreAnnouncementCount += 1
                     }
+                    .accessibilityHint(Text("Adds any missing starter presets without removing existing widgets."))
 
                     if restoredBanner {
                         Label("Default presets restored.", systemImage: "checkmark.circle.fill")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(.green)
-                            .task {
-                                try? await Task.sleep(for: .seconds(3))
-                                restoredBanner = false
-                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isStaticText)
                     }
                 }
 
+                Section("Add a Widget to Your Device") {
+                    #if os(macOS)
+                    Text("Control-click the desktop, choose Edit Widgets, search for Ficha, and drag a size onto the desktop. Control-click the widget and choose Edit to pick a saved design.")
+                    #else
+                    Text("Touch and hold the Home Screen, choose to add a widget, search for Ficha, and pick a size. Touch and hold the new widget and choose Edit Widget to pick a saved design.")
+                    #endif
+                }
+
                 Section("Template Tokens") {
-                    LabeledContent("{{date.time}}", value: "24h time (HH:mm)")
-                    LabeledContent("{{date.time12}}", value: "12h time (h:mm a)")
-                    LabeledContent("{{date.short}}", value: "Short date (Dec 26)")
-                    LabeledContent("{{date.weekday}}", value: "Full weekday")
-                    LabeledContent("{{key.path|fallback}}", value: "JSON key + fallback")
-                    LabeledContent("{{countdown.2026-12-31}}", value: "Days until a date")
-                    LabeledContent("{{state.myKey}}", value: "Interactive widget state")
+                    SettingsTokenRow(
+                        token: "{{date.time}}",
+                        description: "24h time (HH:mm)",
+                        spokenDescription: "24-hour time, hours and minutes"
+                    )
+                    SettingsTokenRow(
+                        token: "{{date.time12}}",
+                        description: "12h time (h:mm a)",
+                        spokenDescription: "12-hour time with AM or PM"
+                    )
+                    SettingsTokenRow(
+                        token: "{{date.short}}",
+                        description: "Short date (Dec 26)",
+                        spokenDescription: "Short date, such as December 26"
+                    )
+                    SettingsTokenRow(
+                        token: "{{date.weekday}}",
+                        description: "Full weekday",
+                        spokenDescription: "Full weekday name"
+                    )
+                    SettingsTokenRow(
+                        token: "{{key.path|fallback}}",
+                        description: "JSON key + fallback",
+                        spokenDescription: "JSON key path with fallback value"
+                    )
+                    SettingsTokenRow(
+                        token: "{{countdown.2026-12-31}}",
+                        description: "Days until a date",
+                        spokenDescription: "Days remaining until a date"
+                    )
+                    SettingsTokenRow(
+                        token: "{{state.myKey}}",
+                        description: "Interactive widget state",
+                        spokenDescription: "Interactive widget state value"
+                    )
                 }
 
                 Section("About Ficha") {
                     LabeledContent("License", value: "GPL-3.0-or-later (Free & Open Source)")
                     LabeledContent("Renderer", value: "Native SwiftUI + WidgetKit")
+                    if let privacy = URL(string: "https://biermancollective.com/privacy-policy") {
+                        Link(destination: privacy) {
+                            Label("Privacy Policy", systemImage: "hand.raised")
+                        }
+                    }
+                    if let support = URL(string: "https://github.com/andrew-bierman/ficha/issues") {
+                        Link(destination: support) {
+                            Label("Support", systemImage: "questionmark.circle")
+                        }
+                    }
                 }
             }
             .formStyle(.grouped)
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
             .navigationTitle("Settings")
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: restoredBanner)
+            .task(id: restoreAnnouncementCount) {
+                guard restoreAnnouncementCount > 0 else { return }
+                AccessibilityNotification.Announcement("Default presets restored.").post()
+                try? await Task.sleep(for: .seconds(3))
+                if !Task.isCancelled {
+                    restoredBanner = false
+                }
+            }
+            .onAppear {
+                themeStore = FichaThemeStore()
+            }
+        }
+    }
+}
+
+private struct SettingsTokenRow: View {
+    let token: String
+    let description: String
+    let spokenDescription: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(token)
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+                Text(description)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 2)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text("\(token): \(spokenDescription)"))
+        } else {
+            LabeledContent {
+                Text(description)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            } label: {
+                Text(token)
+                    .font(.callout.monospaced())
+                    .textSelection(.enabled)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text("\(token): \(spokenDescription)"))
         }
     }
 }

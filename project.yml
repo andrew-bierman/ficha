@@ -25,6 +25,10 @@ targets:
       - path: Apps/FichaApp
     entitlements:
       path: Apps/FichaApp/FichaApp.entitlements
+      # `xcodegen generate` rewrites this file from these properties; without them it writes an empty dict.
+      properties:
+        com.apple.security.application-groups:
+          - group.com.biermancollective.ficha.shared
     dependencies:
       - package: FichaCore
         product: FichaCore
@@ -56,9 +60,15 @@ targets:
       - path: Apps/FichaWidget
     entitlements:
       path: Apps/FichaWidget/FichaWidget.entitlements
+      # `xcodegen generate` rewrites this file from these properties; without them it writes an empty dict.
+      properties:
+        com.apple.security.application-groups:
+          - group.com.biermancollective.ficha.shared
     info:
       path: Apps/FichaWidget/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:
