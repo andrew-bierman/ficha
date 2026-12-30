@@ -75,26 +75,38 @@ public struct FichaValidator: Sendable {
     public static let maxSampleJSONBytes = 64 * 1024
     public static let maxSeriesValues = 500
 
-    private static let isoDecoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return decoder
-    }()
+    private final class LockedDecoder: @unchecked Sendable {
+        private let lock = NSLock()
+        private let decoder: JSONDecoder = {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            return decoder
+        }()
+
+        func decodeDocument(from data: Data) throws -> WidgetDocument {
+            lock.lock()
+            defer { lock.unlock() }
+            return try decoder.decode(WidgetDocument.self, from: data)
+        }
+    }
+
+    private static let isoDecoder = LockedDecoder()
 
     public init() {}
 
     /// Decodes and validates a raw JSON string into a `WidgetDocument`.
     public func validateJSON(_ jsonString: String) -> Result<WidgetDocument, FichaValidationFailure> {
+        let utf8ByteCount = jsonString.utf8.count
+        if utf8ByteCount > Self.maxInputBytes {
+            return .failure(FichaValidationFailure([.inputTooLarge(bytes: utf8ByteCount, limit: Self.maxInputBytes)]))
+        }
+
         guard let data = jsonString.data(using: .utf8) else {
             return .failure(FichaValidationFailure([.invalidJSON("Unable to encode string as UTF-8.")]))
         }
 
-        if data.count > Self.maxInputBytes {
-            return .failure(FichaValidationFailure([.inputTooLarge(bytes: data.count, limit: Self.maxInputBytes)]))
-        }
-
         do {
-            let document = try Self.isoDecoder.decode(WidgetDocument.self, from: data)
+            let document = try Self.isoDecoder.decodeDocument(from: data)
             let errors = validate(document)
             return errors.isEmpty ? .success(document) : .failure(FichaValidationFailure(errors))
         } catch let DecodingError.dataCorrupted(context) {
@@ -250,8 +262,11 @@ public struct FichaValidator: Sendable {
             validateRemoteURL(webhookURL, errors: &errors)
         }
 
-        for key in [node.stateKey, node.action?.stateKey].compactMap({ $0 }) where FichaStateStore.sanitizedKey(key) == nil {
-            errors.append(.invalidStateKey(key))
+        if let stateKey = node.stateKey, FichaStateStore.sanitizedKey(stateKey) == nil {
+            errors.append(.invalidStateKey(stateKey))
+        }
+        if let actionStateKey = node.action?.stateKey, FichaStateStore.sanitizedKey(actionStateKey) == nil {
+            errors.append(.invalidStateKey(actionStateKey))
         }
 
         validateNumbers(of: node, errors: &errors)
