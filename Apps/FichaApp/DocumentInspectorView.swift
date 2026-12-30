@@ -32,9 +32,11 @@ struct DocumentInspectorView: View {
     }
 
     var body: some View {
+        let quality = FichaCatalogQualityAnalyzer.analyze(document)
         NavigationStack {
             Form {
                 identitySection
+                widgetKitReadinessSection(quality: quality)
                 themeSection
                 backgroundSection
                 Section("Accent") {
@@ -88,6 +90,42 @@ struct DocumentInspectorView: View {
         }
     }
 
+    private func widgetKitReadinessSection(quality: FichaDocumentQualityScore) -> some View {
+        let capabilities: [String] = [
+            quality.isLiquidGlass ? "Liquid Glass" : nil,
+            quality.isInteractive ? "Interactive" : nil,
+            quality.isMultiFamily ? "Multi-Family" : nil
+        ].compactMap { $0 }
+
+        return Section("WidgetKit & Sizing") {
+            LabeledContent("Supported Sizes") {
+                Text(quality.supportedFamilies.map(\.displayName).joined(separator: ", "))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            LabeledContent("Capabilities") {
+                Text(capabilities.isEmpty ? "Standard" : capabilities.joined(separator: " · "))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            LabeledContent("Health") {
+                if quality.isProductionReady {
+                    Label("Production Ready", systemImage: "checkmark.shield.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.green)
+                } else {
+                    Label(
+                        "\(quality.validationErrorCount) schema · \(quality.auditErrorCount) errors · \(quality.auditWarningCount) warnings",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle((quality.validationErrorCount + quality.auditErrorCount) > 0 ? .red : .orange)
+                    .monospacedDigit()
+                }
+            }
+        }
+    }
+
     private var themeSection: some View {
         Section("Theme") {
             Picker("Preset Theme", selection: themeSelectionBinding) {
@@ -97,7 +135,24 @@ struct DocumentInspectorView: View {
                 }
             }
             if let activeTheme = document.theme {
-                LabeledContent("Foreground", value: activeTheme.foregroundHex ?? "Inherited")
+                LabeledContent("Surface", value: backgroundKindTitle(activeTheme.background.type))
+                LabeledContent("Palette") {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color(hex: activeTheme.accentHex) ?? .accentColor)
+                            .frame(width: 14, height: 14)
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
+                        if let fg = activeTheme.foregroundHex {
+                            Circle()
+                                .fill(Color(hex: fg) ?? .primary)
+                                .frame(width: 14, height: 14)
+                                .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
+                        }
+                        Text(activeTheme.accentHex)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 if let design = activeTheme.fontDesign {
                     LabeledContent("Font Design", value: design.rawValue.capitalized)
                 }

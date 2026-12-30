@@ -10,11 +10,31 @@ struct SettingsView: View {
     @State private var restoreAnnouncementCount = 0
 
     var body: some View {
+        let auditReport = FichaLayoutAuditor().auditReport(store.documents)
+        let glassPresetCount = FichaCatalogIndex.shared.liquidGlassIDs.count
         NavigationStack {
             Form {
                 Section("Presets & Storage") {
                     LabeledContent("Saved Widgets", value: "\(store.documents.count)")
-                    LabeledContent("Custom Themes", value: "\(themeStore.customThemes.count)")
+                    LabeledContent("Built-in Presets", value: "\(FichaPresets.all.count) (\(glassPresetCount) Liquid Glass)")
+                    LabeledContent("Curated Themes", value: "\(FichaThemes.all.count) premade · \(themeStore.customThemes.count) custom")
+                    if auditReport.totalDocuments > 0 {
+                        LabeledContent("Sizing Health") {
+                            if auditReport.errorCount == 0 && auditReport.warningCount == 0 {
+                                Label("All \(auditReport.totalDocuments) clean", systemImage: "checkmark.shield.fill")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.green)
+                            } else {
+                                Label(
+                                    "\(auditReport.cleanDocuments)/\(auditReport.totalDocuments) clean · \(auditReport.errorCount)E \(auditReport.warningCount)W",
+                                    systemImage: "exclamationmark.triangle.fill"
+                                )
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(auditReport.errorCount > 0 ? .red : .orange)
+                                .monospacedDigit()
+                            }
+                        }
+                    }
                     if !FichaStore.isAppGroupAvailable {
                         Label(
                             "The App Group container is unavailable, so widgets cannot see widgets saved in the app. Check the App Groups entitlement and signing.",
@@ -73,6 +93,21 @@ struct SettingsView: View {
                         token: "{{date.weekday}}",
                         description: "Full weekday",
                         spokenDescription: "Full weekday name"
+                    )
+                    SettingsTokenRow(
+                        token: "{{date.greeting}}",
+                        description: "Time-of-day greeting",
+                        spokenDescription: "Greeting based on current time of day"
+                    )
+                    SettingsTokenRow(
+                        token: "{{date.dayPercent}}",
+                        description: "Elapsed day percent",
+                        spokenDescription: "Percentage of the current day elapsed"
+                    )
+                    SettingsTokenRow(
+                        token: "{{date.yearPercent}}",
+                        description: "Elapsed year percent",
+                        spokenDescription: "Percentage of the current year elapsed"
                     )
                     SettingsTokenRow(
                         token: "{{key.path|fallback}}",
