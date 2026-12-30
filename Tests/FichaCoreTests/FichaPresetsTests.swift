@@ -2,7 +2,7 @@ import XCTest
 @testable import FichaCore
 
 final class FichaPresetsTests: XCTestCase {
-    private let expectedPresetCount = 85
+    private let expectedPresetCount = 100
 
     func testAllPresetsValidateAndRoundTripJSON() throws {
         XCTAssertEqual(FichaPresets.all.count, expectedPresetCount)
@@ -68,15 +68,15 @@ final class FichaPresetsTests: XCTestCase {
     func testEveryCategoryIsPopulatedWithExpectedDistribution() {
         XCTAssertEqual(PresetCategory.allCases.count, 9)
         let expected: [PresetCategory: Int] = [
-            .clocksTime: 10,
-            .countdownsProgress: 10,
-            .interactiveHabits: 15,
-            .quickLaunchers: 8,
-            .developerDashboards: 11,
-            .weatherEnvironment: 9,
-            .financeMarkets: 7,
-            .quotesNotesPhotos: 8,
-            .lockScreenStandBy: 7
+            .clocksTime: 12,
+            .countdownsProgress: 12,
+            .interactiveHabits: 17,
+            .quickLaunchers: 9,
+            .developerDashboards: 13,
+            .weatherEnvironment: 11,
+            .financeMarkets: 9,
+            .quotesNotesPhotos: 9,
+            .lockScreenStandBy: 8
         ]
 
         for category in PresetCategory.allCases {
@@ -278,7 +278,7 @@ final class FichaPresetsTests: XCTestCase {
 
     func testLiquidGlassPresetsHaveGlassSurfacesAndFamilyLayouts() {
         let glassPresets = FichaPresets.all.filter { $0.background.type == .liquidGlass }
-        XCTAssertEqual(glassPresets.count, 35, "Catalog should ship 35 multi-family Liquid Glass presets")
+        XCTAssertEqual(glassPresets.count, 50, "Catalog should ship 50 multi-family Liquid Glass presets")
 
         // Every category in the gallery should have at least one Liquid Glass preset.
         let glassCategories = Set(
