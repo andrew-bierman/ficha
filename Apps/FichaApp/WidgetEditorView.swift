@@ -180,7 +180,10 @@ struct WidgetEditorView: View {
         .frame(maxWidth: .infinity)
         .navigationTitle(document.name.isEmpty ? "Edit Widget" : document.name)
         .duoPrefersToolbarItemsCompression()
-        .onChange(of: hasUnsavedChanges, initial: true) { _, value in onUnsavedChangesChange(value) }
+        // Invalid JSON never reaches `builder.document`, but the typed text is still lost with the editor.
+        .onChange(of: hasUnsavedChanges || !builder.jsonErrors.isEmpty, initial: true) { _, value in
+            onUnsavedChangesChange(value)
+        }
         .toolbar {
             editorToolbarContent
         }

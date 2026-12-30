@@ -25,14 +25,15 @@ struct ContentView: View {
     @State private var selectedTab: AppTab
     /// Shared document selection between My Widgets, Gallery Customize, and the Customizer tab.
     @State private var activeWidgetID: UUID?
-    /// The widget whose Customizer draft differs from the saved copy.
-    @State private var unsavedEditorID: UUID?
+    /// The widgets whose Customizer and My Widgets drafts differ from the saved copy.
+    @State private var unsavedCustomizerID: UUID?
+    @State private var unsavedDetailID: UUID?
     @State private var deepLinkPrompt: DeepLinkPrompt?
 
     /// A widget tap that needs the user's say-so before it takes effect.
     private enum DeepLinkPrompt {
         case openURL(URL)
-        case discardEdits(opening: UUID)
+        case discardEdits(opening: UUID, editor: AppTab)
     }
 
     enum AppTab: Hashable {
@@ -75,7 +76,9 @@ struct ContentView: View {
             }
             .tag(AppTab.gallery)
 
-            MyWidgetsView(store: store, selectedID: $activeWidgetID)
+            MyWidgetsView(store: store, selectedID: $activeWidgetID) { id, hasUnsavedChanges in
+                unsavedDetailID = hasUnsavedChanges ? id : nil
+            }
                 .tabItem {
                     Label("My Widgets", systemImage: "rectangle.stack.fill")
                 }
@@ -85,7 +88,7 @@ struct ContentView: View {
                 if let customizerDocument {
                     // `.id` rebuilds the editor when the selected document changes; its draft state is seeded once in `init`.
                     WidgetEditorView(store: store, document: customizerDocument) { hasUnsavedChanges in
-                        unsavedEditorID = hasUnsavedChanges ? customizerDocument.id : nil
+                        unsavedCustomizerID = hasUnsavedChanges ? customizerDocument.id : nil
                     }
                         .id(customizerDocument.id)
                 } else {
@@ -139,9 +142,9 @@ struct ContentView: View {
             case .openURL(let destination):
                 Button("Open") { openURL(destination) }
                 Button("Cancel", role: .cancel) {}
-            case .discardEdits(let id):
+            case .discardEdits(let id, let editor):
                 Button("Discard Changes", role: .destructive) { edit(id) }
-                Button("Keep Editing", role: .cancel) { selectedTab = .customizer }
+                Button("Keep Editing", role: .cancel) { selectedTab = editor }
             }
         } message: { prompt in
             switch prompt {
@@ -166,9 +169,9 @@ struct ContentView: View {
                 selectedTab = .gallery
                 return
             }
-            // Changing the document rebuilds the editor, which would drop its draft.
-            if let unsavedEditorID, unsavedEditorID == customizerDocument?.id, unsavedEditorID != id {
-                deepLinkPrompt = .discardEdits(opening: id)
+            // Changing the selection rebuilds both editors, which would drop their drafts.
+            if let editor = editorLosingDraft(opening: id) {
+                deepLinkPrompt = .discardEdits(opening: id, editor: editor)
             } else {
                 edit(id)
             }
@@ -188,6 +191,17 @@ struct ContentView: View {
         case .ignore:
             break
         }
+    }
+
+    /// The tab whose unsaved draft would be lost by opening the widget with `id`.
+    private func editorLosingDraft(opening id: UUID) -> AppTab? {
+        if let unsavedCustomizerID, unsavedCustomizerID == customizerDocument?.id, unsavedCustomizerID != id {
+            return .customizer
+        }
+        if let unsavedDetailID, unsavedDetailID == activeWidgetID, unsavedDetailID != id {
+            return .myWidgets
+        }
+        return nil
     }
 
     private func edit(_ id: UUID) {
