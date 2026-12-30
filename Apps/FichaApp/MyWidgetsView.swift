@@ -14,7 +14,33 @@ struct MyWidgetsView: View {
     @State private var showingImportSheet = false
     @State private var importJSONText = ""
     @State private var importError: String?
+    @State private var searchText = ""
+    @State private var familyFilter: WidgetFamilyKind?
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
+
+    private var trimmedQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var availableFamilies: [WidgetFamilyKind] {
+        let present = Set(store.documents.map(\.family))
+        return WidgetFamilyKind.allCases.filter { present.contains($0) }
+    }
+
+    private var filteredDocuments: [WidgetDocument] {
+        store.documents.filter { doc in
+            if let familyFilter, doc.family != familyFilter {
+                return false
+            }
+            guard !trimmedQuery.isEmpty else { return true }
+            if doc.name.localizedCaseInsensitiveContains(trimmedQuery) { return true }
+            if doc.family.displayName.localizedCaseInsensitiveContains(trimmedQuery) { return true }
+            if let themeName = doc.theme?.name, themeName.localizedCaseInsensitiveContains(trimmedQuery) {
+                return true
+            }
+            return false
+        }
+    }
 
     init(store: FichaStore, selectedID: Binding<UUID?>) {
         self._store = Bindable(wrappedValue: store)
@@ -61,7 +87,7 @@ struct MyWidgetsView: View {
 
     private var sidebar: some View {
         List(selection: $selectedID) {
-            ForEach(store.documents) { doc in
+            ForEach(filteredDocuments) { doc in
                 WidgetRow(document: doc)
                     .tag(doc.id)
                     .contextMenu {
@@ -74,9 +100,11 @@ struct MyWidgetsView: View {
                     }
             }
             .onDelete { offsets in
-                delete(ids: offsets.map { store.documents[$0].id })
+                let visible = filteredDocuments
+                delete(ids: offsets.map { visible[$0].id })
             }
         }
+        .searchable(text: $searchText, prompt: "Search widgets")
         #if os(macOS)
         .onDeleteCommand {
             if let selectedID { delete(ids: [selectedID]) }
@@ -97,9 +125,52 @@ struct MyWidgetsView: View {
                         AccessibilityNotification.Announcement("Default presets restored.").post()
                     }
                 }
+            } else if filteredDocuments.isEmpty {
+                ContentUnavailableView {
+                    Label("No Matching Widgets", systemImage: "magnifyingglass")
+                } description: {
+                    Text("No widgets match your current search or family filter.")
+                } actions: {
+                    Button("Clear Filters") {
+                        searchText = ""
+                        familyFilter = nil
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
             }
         }
         .toolbar {
+            ToolbarItem(placement: .automatic) {
+                if availableFamilies.count > 1 {
+                    Menu {
+                        Button {
+                            familyFilter = nil
+                        } label: {
+                            Label("All Sizes", systemImage: familyFilter == nil ? "checkmark" : "square.grid.2x2")
+                        }
+                        Divider()
+                        ForEach(availableFamilies) { family in
+                            Button {
+                                familyFilter = family
+                            } label: {
+                                Label(
+                                    family.displayName,
+                                    systemImage: familyFilter == family ? "checkmark" : "rectangle"
+                                )
+                            }
+                        }
+                    } label: {
+                        Label(
+                            familyFilter?.displayName ?? "Filter",
+                            systemImage: familyFilter == nil
+                                ? "line.3.horizontal.decrease.circle"
+                                : "line.3.horizontal.decrease.circle.fill"
+                        )
+                    }
+                    .accessibilityLabel("Filter by widget size")
+                    .accessibilityValue(familyFilter?.displayName ?? "All Sizes")
+                }
+            }
             #if os(iOS) && compiler(>=6.4)
             if #available(iOS 27.0, *) {
                 ToolbarItem(placement: .topBarPinnedTrailing) {
