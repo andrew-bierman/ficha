@@ -233,6 +233,7 @@ extension DocumentInspectorView {
     @MainActor
     func testFetch() async {
         isFetching = true
+        lastFetchedSampleJSON = nil
         defer { isFetching = false }
         let source = document.dataSource ?? WidgetDataSource()
         let data = await FichaDataFetcher().fetchData(for: source, allowNetwork: true)
@@ -242,8 +243,40 @@ extension DocumentInspectorView {
         } else {
             let preview = keys.prefix(6).joined(separator: ", ")
             fetchStatus = "Loaded \(keys.count) key(s): \(preview)"
+            if JSONSerialization.isValidJSONObject(data),
+               let encoded = try? JSONSerialization.data(withJSONObject: data, options: [.prettyPrinted, .sortedKeys]),
+               encoded.count <= FichaValidator.maxSampleJSONBytes {
+                lastFetchedSampleJSON = String(decoding: encoded, as: UTF8.self)
+            }
             onFetchResult(data)
         }
+    }
+
+    func applyFetchedSampleJSON() {
+        guard let json = lastFetchedSampleJSON else { return }
+        var source = document.dataSource ?? WidgetDataSource()
+        source.sampleJSON = json
+        commitDataSource(source)
+        onSampleJSONChange(json)
+        lastFetchedSampleJSON = nil
+        fetchStatus = "Saved fetched payload as offline Sample JSON."
+    }
+
+    func formatSampleJSON() {
+        guard let raw = document.dataSource?.sampleJSON,
+              let data = raw.data(using: .utf8),
+              let parsed = try? JSONSerialization.jsonObject(with: data),
+              JSONSerialization.isValidJSONObject(parsed),
+              let pretty = try? JSONSerialization.data(withJSONObject: parsed, options: [.prettyPrinted, .sortedKeys]) else {
+            fetchStatus = "Sample JSON could not be formatted — check JSON syntax."
+            return
+        }
+        let formatted = String(decoding: pretty, as: UTF8.self)
+        var source = document.dataSource ?? WidgetDataSource()
+        source.sampleJSON = formatted
+        commitDataSource(source)
+        onSampleJSONChange(formatted)
+        fetchStatus = "Formatted Sample JSON."
     }
 
     // MARK: Labels
