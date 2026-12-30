@@ -1,5 +1,10 @@
 import SwiftUI
 import FichaCore
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// Sheet-ready, context-aware inspector for the selected `WidgetNode`: type-specific content
 /// controls (template tokens, SF Symbols, gauge/chart/liveDate/action fields) plus shared modifiers.
@@ -12,6 +17,7 @@ struct NodeInspectorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSymbolPicker = false
+    @State private var copiedNodeID = false
 
     let textStyleNames = [
         "largeTitle", "title", "title2", "title3", "headline",
@@ -53,6 +59,7 @@ struct NodeInspectorView: View {
                 textStyleSection
                 appearanceSection
                 borderFrameSection
+                identitySection
             }
             .formStyle(.grouped)
             #if os(iOS)
@@ -73,6 +80,7 @@ struct NodeInspectorView: View {
                 SFSymbolPicker(selection: bindOptionalText(\.systemName))
                     .formPresentationSizing()
             }
+            .onDisappear { copiedNodeID = false }
         }
     }
 
@@ -247,6 +255,40 @@ struct NodeInspectorView: View {
                 Toggle("Default On", isOn: defaultOnBinding)
             }
         }
+    }
+
+    private var identitySection: some View {
+        Section("Node") {
+            LabeledContent("Type", value: typeDisplayName)
+            LabeledContent("ID") {
+                HStack(spacing: 6) {
+                    Text(node.id)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Button(
+                        copiedNodeID ? "Copied" : "Copy ID",
+                        systemImage: copiedNodeID ? "checkmark" : "doc.on.doc"
+                    ) {
+                        copyNodeID()
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(copiedNodeID ? "Copied node ID" : "Copy node ID"))
+                }
+            }
+        }
+    }
+
+    private func copyNodeID() {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = node.id
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(node.id, forType: .string)
+        #endif
+        copiedNodeID = true
     }
 
     private var alignmentPicker: some View {
