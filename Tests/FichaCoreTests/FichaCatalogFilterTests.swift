@@ -8,10 +8,14 @@ final class FichaCatalogFilterTests: XCTestCase {
         XCTAssertEqual(index.countByCategory.values.reduce(0, +), FichaPresets.catalog.count)
         XCTAssertGreaterThanOrEqual(index.liquidGlassIDs.count, 15)
         XCTAssertFalse(index.interactiveIDs.isEmpty)
+        XCTAssertGreaterThanOrEqual(index.multiFamilyIDs.count, 60)
+        XCTAssertEqual(index.familyCountByID.count, FichaPresets.catalog.count)
 
         XCTAssertTrue(index.liquidGlassIDs.contains(FichaPresets.glassSystemPulse.id))
         XCTAssertTrue(index.interactiveIDs.contains(FichaPresets.glassFocusDashboard.id))
         XCTAssertFalse(index.interactiveIDs.contains(FichaPresets.minimalClock.id))
+        XCTAssertTrue(index.multiFamilyIDs.contains(FichaPresets.glassSystemPulse.id))
+        XCTAssertFalse(index.multiFamilyIDs.contains(FichaPresets.minimalClock.id))
     }
 
     func testFamilyFilterCoversAllCasesIncludingExtraLargeAndLockScreen() {
@@ -87,5 +91,55 @@ final class FichaCatalogFilterTests: XCTestCase {
             interactiveOnly: true
         ).filter([customEntry])
         XCTAssertEqual(customMatches.map(\.id), [customDoc.id])
+    }
+
+    func testSortOrdersAndQuickStatsAcrossCatalog() {
+        let index = FichaCatalogIndex.shared
+
+        // Featured preserves exact catalog ordering.
+        let featured = FichaCatalogFilter(sortOrder: .featured).filter(FichaPresets.catalog, index: index)
+        XCTAssertEqual(featured.map(\.id), FichaPresets.catalog.map(\.id))
+
+        // Liquid Glass First places every Liquid Glass preset ahead of non-glass presets.
+        let glassFirst = FichaCatalogFilter(sortOrder: .liquidGlassFirst).filter(FichaPresets.catalog, index: index)
+        XCTAssertEqual(glassFirst.count, FichaPresets.catalog.count)
+        let firstNonGlass = glassFirst.firstIndex { !index.liquidGlassIDs.contains($0.id) }
+        if let firstNonGlass {
+            XCTAssertEqual(firstNonGlass, index.liquidGlassIDs.count)
+            XCTAssertTrue(glassFirst[firstNonGlass...].allSatisfy { !index.liquidGlassIDs.contains($0.id) })
+        }
+
+        // Most Flexible sorts non-increasing by supported family count.
+        var flexibleFilter = FichaCatalogFilter(sortOrder: .mostFlexible)
+        XCTAssertTrue(flexibleFilter.hasActiveFilters)
+        let mostFlexible = flexibleFilter.filter(FichaPresets.catalog, index: index)
+        for i in 1..<mostFlexible.count {
+            let prev = index.familyCountByID[mostFlexible[i - 1].id] ?? 1
+            let curr = index.familyCountByID[mostFlexible[i].id] ?? 1
+            XCTAssertGreaterThanOrEqual(prev, curr)
+        }
+        flexibleFilter.reset()
+        XCTAssertEqual(flexibleFilter.sortOrder, .featured)
+        XCTAssertFalse(flexibleFilter.hasActiveFilters)
+
+        // Alphabetical sorts case-insensitively by preset name.
+        let alphabetical = FichaCatalogFilter(sortOrder: .alphabetical).filter(FichaPresets.catalog, index: index)
+        for i in 1..<alphabetical.count {
+            XCTAssertNotEqual(
+                alphabetical[i - 1].name.localizedCaseInsensitiveCompare(alphabetical[i].name),
+                .orderedDescending
+            )
+        }
+
+        // Quick stats match catalog counts with and without precomputed index.
+        let statsIndexed = FichaCatalogFilter.quickStats(for: FichaPresets.catalog, index: index)
+        let statsDirect = FichaCatalogFilter.quickStats(for: FichaPresets.catalog, index: nil)
+        XCTAssertEqual(statsIndexed, statsDirect)
+        XCTAssertEqual(statsIndexed.total, FichaPresets.catalog.count)
+        XCTAssertEqual(statsIndexed.liquidGlass, index.liquidGlassIDs.count)
+        XCTAssertEqual(statsIndexed.interactive, index.interactiveIDs.count)
+        XCTAssertEqual(statsIndexed.multiFamily, index.multiFamilyIDs.count)
+        XCTAssertGreaterThan(statsIndexed.extraLarge, 0)
+        XCTAssertGreaterThan(statsIndexed.lockScreen, 0)
     }
 }
