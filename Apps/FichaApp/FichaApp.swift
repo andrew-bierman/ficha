@@ -44,7 +44,7 @@ struct ContentView: View {
         }
         self._selectedTab = State(initialValue: initialTab)
         let matched = screenshotConfig.matchingDocument(in: store.documents) ?? store.documents.first
-        self._activeWidgetID = State(initialValue: matched?.id)
+        self._activeWidgetID = State(initialValue: screenshotConfig.showsWidgetList ? nil : matched?.id)
     }
 
     var body: some View {
@@ -103,7 +103,7 @@ struct ContentView: View {
         .sidebarAdaptableTabViewStyle()
         .preferredColorScheme(screenshotColorScheme)
         .onAppear {
-            if activeWidgetID == nil {
+            if activeWidgetID == nil, !screenshotConfig.showsWidgetList {
                 activeWidgetID = screenshotConfig.matchingDocument(in: store.documents)?.id
                     ?? store.documents.first?.id
             }

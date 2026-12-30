@@ -15,13 +15,6 @@ struct SettingsView: View {
                 Section("Presets & Storage") {
                     LabeledContent("Saved Widgets", value: "\(store.documents.count)")
                     LabeledContent("Custom Themes", value: "\(themeStore.customThemes.count)")
-                    LabeledContent("App Group") {
-                        Text(FichaStore.appGroupID)
-                            .font(.callout.monospaced())
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-
                     if !FichaStore.isAppGroupAvailable {
                         Label(
                             "The App Group container is unavailable, so widgets cannot see widgets saved in the app. Check the App Groups entitlement and signing.",
@@ -50,6 +43,14 @@ struct SettingsView: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isStaticText)
                     }
+                }
+
+                Section("Add a Widget to Your Device") {
+                    #if os(macOS)
+                    Text("Control-click the desktop, choose Edit Widgets, search for Ficha, and drag a size onto the desktop. Control-click the widget and choose Edit to pick a saved design.")
+                    #else
+                    Text("Touch and hold the Home Screen, choose to add a widget, search for Ficha, and pick a size. Touch and hold the new widget and choose Edit Widget to pick a saved design.")
+                    #endif
                 }
 
                 Section("Template Tokens") {
@@ -93,6 +94,16 @@ struct SettingsView: View {
                 Section("About Ficha") {
                     LabeledContent("License", value: "GPL-3.0-or-later (Free & Open Source)")
                     LabeledContent("Renderer", value: "Native SwiftUI + WidgetKit")
+                    if let privacy = URL(string: "https://biermancollective.com/privacy-policy") {
+                        Link(destination: privacy) {
+                            Label("Privacy Policy", systemImage: "hand.raised")
+                        }
+                    }
+                    if let support = URL(string: "https://github.com/andrew-bierman/ficha/issues") {
+                        Link(destination: support) {
+                            Label("Support", systemImage: "questionmark.circle")
+                        }
+                    }
                 }
             }
             .formStyle(.grouped)
