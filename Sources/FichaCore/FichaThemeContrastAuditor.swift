@@ -74,16 +74,27 @@ public struct FichaThemeContrastReport: Codable, Equatable, Sendable {
 
 /// Evaluates WCAG 2.1 relative luminance and contrast ratios for `WidgetTheme` definitions.
 public enum FichaThemeContrastAuditor {
+    /// Precomputed WCAG 2.1 sRGB linearization lookup table for 8-bit channel values `0...255`.
+    private static let sRGBLinearLUT: [Double] = (0...255).map { byte in
+        let channel = Double(byte) / 255.0
+        return channel <= 0.04045 ? (channel / 12.92) : pow((channel + 0.055) / 1.055, 2.4)
+    }
+
     /// Computes WCAG 2.1 relative luminance in `[0, 1]` for a valid hex color string.
     public static func relativeLuminance(of hex: String) -> Double? {
         guard let components = Color.hexComponents(hex) else { return nil }
-        func linearize(_ channel: Double) -> Double {
-            channel <= 0.04045 ? (channel / 12.92) : pow((channel + 0.055) / 1.055, 2.4)
-        }
-        let r = linearize(components.red)
-        let g = linearize(components.green)
-        let b = linearize(components.blue)
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        let rIndex = min(255, max(0, Int((components.red * 255.0).rounded())))
+        let gIndex = min(255, max(0, Int((components.green * 255.0).rounded())))
+        let bIndex = min(255, max(0, Int((components.blue * 255.0).rounded())))
+        return 0.2126 * sRGBLinearLUT[rIndex]
+            + 0.7152 * sRGBLinearLUT[gIndex]
+            + 0.0722 * sRGBLinearLUT[bIndex]
+    }
+
+    private static func contrastRatio(luminance lhs: Double, and rhs: Double) -> Double {
+        let lighter = max(lhs, rhs)
+        let darker = min(lhs, rhs)
+        return (lighter + 0.05) / (darker + 0.05)
     }
 
     /// Computes WCAG 2.1 contrast ratio in `[1, 21]` between two hex colors.
@@ -92,9 +103,7 @@ public enum FichaThemeContrastAuditor {
               let l2 = relativeLuminance(of: rhsHex) else {
             return nil
         }
-        let lighter = max(l1, l2)
-        let darker = min(l1, l2)
-        return (lighter + 0.05) / (darker + 0.05)
+        return contrastRatio(luminance: l1, and: l2)
     }
 
     /// Maps a numeric contrast ratio onto a `FichaContrastGrade`.
@@ -106,14 +115,17 @@ public enum FichaThemeContrastAuditor {
         return .low
     }
 
-    /// Audits one `WidgetTheme` against its solid or gradient background endpoints.
+    /// Audits one `WidgetTheme` against its solid or gradient background endpoints without intermediate arrays.
     public static func audit(_ theme: WidgetTheme) -> FichaThemeContrastResult {
-        let backgroundHexes: [String]
+        let bgLum1: Double?
+        let bgLum2: Double?
         switch theme.background.type {
         case .solid:
-            backgroundHexes = [theme.background.hex ?? "#111827"]
+            bgLum1 = relativeLuminance(of: theme.background.hex ?? "#111827")
+            bgLum2 = nil
         case .gradient:
-            backgroundHexes = [theme.background.startHex, theme.background.endHex].compactMap { $0 }
+            bgLum1 = theme.background.startHex.flatMap(relativeLuminance(of:))
+            bgLum2 = theme.background.endHex.flatMap(relativeLuminance(of:))
         case .system, .liquidGlass:
             return FichaThemeContrastResult(
                 themeID: theme.id,
@@ -125,17 +137,23 @@ public enum FichaThemeContrastAuditor {
             )
         }
 
-        let foregroundRatios: [Double]
-        if let fg = theme.foregroundHex {
-            foregroundRatios = backgroundHexes.compactMap { contrastRatio(between: fg, and: $0) }
-        } else {
-            foregroundRatios = []
+        func minRatio(for colorLum: Double?) -> Double? {
+            guard let colorLum else { return nil }
+            var best: Double?
+            if let bgLum1 {
+                best = contrastRatio(luminance: colorLum, and: bgLum1)
+            }
+            if let bgLum2 {
+                let ratio = contrastRatio(luminance: colorLum, and: bgLum2)
+                best = best.map { min($0, ratio) } ?? ratio
+            }
+            return best
         }
 
-        let accentRatios = backgroundHexes.compactMap { contrastRatio(between: theme.accentHex, and: $0) }
-
-        let minFG = foregroundRatios.min()
-        let minAccent = accentRatios.min()
+        let fgLum = theme.foregroundHex.flatMap(relativeLuminance(of:))
+        let accentLum = relativeLuminance(of: theme.accentHex)
+        let minFG = minRatio(for: fgLum)
+        let minAccent = minRatio(for: accentLum)
 
         return FichaThemeContrastResult(
             themeID: theme.id,
@@ -149,10 +167,28 @@ public enum FichaThemeContrastAuditor {
 
     /// Audits a full list of `WidgetTheme` definitions and returns an aggregated `FichaThemeContrastReport`.
     public static func auditAll(_ themes: [WidgetTheme] = FichaThemes.all) -> FichaThemeContrastReport {
-        let results = themes.map(audit)
-        let dynamicCount = results.filter { $0.foregroundGrade == .dynamic }.count
-        let aaStaticCount = results.filter { $0.foregroundGrade == .aa || $0.foregroundGrade == .aaa }.count
-        let aaaStaticCount = results.filter { $0.foregroundGrade == .aaa }.count
+        var results: [FichaThemeContrastResult] = []
+        results.reserveCapacity(themes.count)
+        var dynamicCount = 0
+        var aaStaticCount = 0
+        var aaaStaticCount = 0
+
+        for theme in themes {
+            let result = audit(theme)
+            results.append(result)
+            switch result.foregroundGrade {
+            case .dynamic:
+                dynamicCount += 1
+            case .aaa:
+                aaaStaticCount += 1
+                aaStaticCount += 1
+            case .aa:
+                aaStaticCount += 1
+            case .aaLarge, .low:
+                break
+            }
+        }
+
         return FichaThemeContrastReport(
             totalThemes: results.count,
             dynamicThemes: dynamicCount,
