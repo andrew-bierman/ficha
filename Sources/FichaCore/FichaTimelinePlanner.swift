@@ -84,6 +84,10 @@ public enum FichaTimelinePlanner {
     /// Maximum number of pre-computed entries appended after the `now` entry to keep date tokens current.
     public static let maxCadenceEntries = 60
 
+    private static let templateEngine = FichaTemplateEngine()
+    private static let refreshStampWords = ["updated", "last update", "refreshed", "synced", "as of"]
+    private static let refreshStampSeparators = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
+
     /// Returns `true` when `document` natively targets `family` or provides an explicit `familyLayouts` entry for it.
     public static func supportsFamily(_ document: WidgetDocument, family: WidgetFamilyKind) -> Bool {
         document.family == family || document.familyLayouts?[family] != nil
@@ -103,8 +107,14 @@ public enum FichaTimelinePlanner {
 
     /// Concise subtitle for WidgetKit's configuration picker (e.g. `"Medium · +2 sizes"`).
     public static func entitySubtitle(for document: WidgetDocument) -> String {
-        let families = supportedFamilies(for: document)
-        let extraCount = max(0, families.count - 1)
+        let extraCount: Int
+        if let layouts = document.familyLayouts {
+            extraCount = layouts.keys.reduce(0) { count, family in
+                count + (family == document.family ? 0 : 1)
+            }
+        } else {
+            extraCount = 0
+        }
         guard extraCount > 0 else {
             return document.family.displayName
         }
@@ -142,15 +152,24 @@ public enum FichaTimelinePlanner {
         savedDocuments: [WidgetDocument],
         fallbackCatalog: [WidgetDocument] = FichaPresets.all
     ) -> [WidgetDocument] {
+        guard !identifiers.isEmpty else { return [] }
         let savedByID = Dictionary(savedDocuments.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let catalogByID = Dictionary(fallbackCatalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var catalogByID: [UUID: WidgetDocument]?
 
         var seen = Set<UUID>()
+        seen.reserveCapacity(identifiers.count)
         var matched: [WidgetDocument] = []
         matched.reserveCapacity(identifiers.count)
         for id in identifiers where seen.insert(id).inserted {
-            if let doc = savedByID[id] ?? catalogByID[id] {
+            if let doc = savedByID[id] {
                 matched.append(doc)
+            } else {
+                if catalogByID == nil {
+                    catalogByID = Dictionary(fallbackCatalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                }
+                if let doc = catalogByID?[id] {
+                    matched.append(doc)
+                }
             }
         }
         return matched
@@ -231,11 +250,18 @@ public enum FichaTimelinePlanner {
 
     /// Finest rate at which the built-in date tokens used anywhere in `document` (every family layout) change.
     public static func timeGranularity(for document: WidgetDocument) -> FichaTimeGranularity {
-        layoutNodes(of: document)
-            .flatMap(dateTemplates(in:))
-            .flatMap(templateTokens(in:))
-            .map { granularity(ofToken: $0.name) }
-            .max() ?? .fixed
+        var finest = FichaTimeGranularity.fixed
+        forEachLayoutNode(of: document) { node in
+            forEachDateTemplate(in: node) { template in
+                forEachTemplateToken(in: template) { name, _ in
+                    let candidate = granularity(ofToken: name)
+                    if candidate > finest {
+                        finest = candidate
+                    }
+                }
+            }
+        }
+        return finest
     }
 
     /// Produces a complete timeline plan with sorted entries, relevance metadata, and a safe next reload date.
@@ -249,7 +275,7 @@ public enum FichaTimelinePlanner {
         calendar: Calendar = .current
     ) -> FichaTimelinePlan {
         let relevance = resolveRelevance(for: document)
-        let mappedEntries = FichaTemplateEngine().resolveTimelineEntries(
+        let mappedEntries = templateEngine.resolveTimelineEntries(
             for: document,
             data: data,
             now: now
@@ -277,8 +303,9 @@ public enum FichaTimelinePlanner {
                 before: nextRefresh,
                 calendar: calendar
             )
-            entries += cadence.dates.map { date in
-                FichaTimelineEntrySpec(date: date, data: current.data, relevance: relevance)
+            entries.reserveCapacity(1 + cadence.dates.count)
+            for date in cadence.dates {
+                entries.append(FichaTimelineEntrySpec(date: date, data: current.data, relevance: relevance))
             }
             // Every reload of a widget with a remote data source is a request to that service, so those keep
             // the configured interval and hold their last entry until then.
@@ -299,6 +326,57 @@ public enum FichaTimelinePlanner {
 
     // MARK: - Date token cadence
 
+    private struct CadenceAnalysis {
+        var granularity: FichaTimeGranularity = .fixed
+        var showsRefreshStamp = false
+        var countsFromEntryDate = false
+        var dynamicImageURLs: [String] = []
+    }
+
+    /// Single-pass inspection of `document.root` and `familyLayouts` computing granularity,
+    /// refresh-stamp guard, liveDate guard, and dynamic image URLs without triple tree flattening.
+    private static func analyzeCadence(
+        for document: WidgetDocument,
+        data: [String: Any],
+        now: Date
+    ) -> CadenceAnalysis {
+        var analysis = CadenceAnalysis()
+        forEachLayoutNode(of: document) { node in
+            if !analysis.countsFromEntryDate,
+               countsFromEntryDate(node, data: data, now: now, engine: templateEngine) {
+                analysis.countsFromEntryDate = true
+            }
+
+            forEachDateTemplate(in: node) { template in
+                forEachTemplateToken(in: template) { name, precedingText in
+                    let candidate = granularity(ofToken: name)
+                    if candidate > analysis.granularity {
+                        analysis.granularity = candidate
+                    }
+                    if !analysis.showsRefreshStamp, candidate != .fixed {
+                        let prefix = precedingText.lowercased().trimmingCharacters(in: refreshStampSeparators)
+                        if refreshStampWords.contains(where: { prefix.hasSuffix($0) }) {
+                            analysis.showsRefreshStamp = true
+                        }
+                    }
+                }
+            }
+
+            if let imageURL = node.imageURL {
+                var hasTimeToken = false
+                forEachTemplateToken(in: imageURL) { name, _ in
+                    if granularity(ofToken: name) != .fixed {
+                        hasTimeToken = true
+                    }
+                }
+                if hasTimeToken {
+                    analysis.dynamicImageURLs.append(imageURL)
+                }
+            }
+        }
+        return analysis
+    }
+
     /// Boundaries strictly between `now` and `horizon` where date tokens change. `staleDate` is set when the
     /// entries stop before `horizon`, and is the first moment the last entry would show an outdated value.
     private static func cadenceDates(
@@ -308,28 +386,35 @@ public enum FichaTimelinePlanner {
         before horizon: Date,
         calendar: Calendar
     ) -> (dates: [Date], staleDate: Date?) {
-        let granularity = timeGranularity(for: document)
-        let engine = FichaTemplateEngine()
-        let nodes = layoutNodes(of: document)
-        guard granularity != .fixed,
-              !showsRefreshStamp(document),
-              !nodes.contains(where: { countsFromEntryDate($0, data: data, now: now, engine: engine) }) else {
+        let analysis = analyzeCadence(for: document, data: data, now: now)
+        guard analysis.granularity != .fixed,
+              !analysis.showsRefreshStamp,
+              !analysis.countsFromEntryDate else {
             return ([], nil)
         }
 
         // Images are prefetched once, keyed by the URL resolved at `now`. An entry whose URL resolves
         // differently would lose its image, so stop there and let the next reload fetch the new one.
-        let imageURLs = nodes
-            .compactMap(\.imageURL)
-            .filter { url in templateTokens(in: url).contains { Self.granularity(ofToken: $0.name) != .fixed } }
-        let prefetchedURLs = imageURLs.map { engine.render($0, data: data, now: now) }
+        let imageURLs = analysis.dynamicImageURLs
+        let prefetchedURLs = imageURLs.isEmpty ? [] : imageURLs.map { templateEngine.render($0, data: data, now: now) }
 
         var dates: [Date] = []
         var previous = now
-        while let next = nextBoundary(after: previous, granularity: granularity, calendar: calendar), next < horizon {
-            guard dates.count < maxCadenceEntries,
-                  imageURLs.map({ engine.render($0, data: data, now: next) }) == prefetchedURLs else {
+        while let next = nextBoundary(after: previous, granularity: analysis.granularity, calendar: calendar), next < horizon {
+            guard dates.count < maxCadenceEntries else {
                 return (dates, dates.isEmpty ? nil : next)
+            }
+            if !imageURLs.isEmpty {
+                var urlsMatch = true
+                for index in imageURLs.indices {
+                    if templateEngine.render(imageURLs[index], data: data, now: next) != prefetchedURLs[index] {
+                        urlsMatch = false
+                        break
+                    }
+                }
+                if !urlsMatch {
+                    return (dates, dates.isEmpty ? nil : next)
+                }
             }
             dates.append(next)
             previous = next
@@ -364,21 +449,6 @@ public enum FichaTimelinePlanner {
         return boundary.flatMap { $0 > date ? $0 : nil }
     }
 
-    /// `true` when a layout labels a date token as the refresh time (e.g. `"Updated {{date.time}}"`).
-    /// Every entry shares the payload loaded at `now`, so advancing such a stamp would misreport its age.
-    private static func showsRefreshStamp(_ document: WidgetDocument) -> Bool {
-        let stampWords = ["updated", "last update", "refreshed", "synced", "as of"]
-        let separators = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
-        return layoutNodes(of: document)
-            .flatMap(dateTemplates(in:))
-            .flatMap(templateTokens(in:))
-            .contains { token in
-                guard granularity(ofToken: token.name) != .fixed else { return false }
-                let prefix = token.precedingText.lowercased().trimmingCharacters(in: separators)
-                return stampWords.contains { prefix.hasSuffix($0) }
-            }
-    }
-
     /// `true` for a `liveDate` timer without a usable target. `FichaNodeRenderer` counts those from the entry
     /// date, so every extra entry would restart the count instead of letting it run on from the reload.
     private static func countsFromEntryDate(
@@ -396,7 +466,7 @@ public enum FichaTimelinePlanner {
         }
     }
 
-    private static func granularity(ofToken name: String) -> FichaTimeGranularity {
+    private static func granularity(ofToken name: Substring) -> FichaTimeGranularity {
         switch name {
         case "date.time", "date.time12":
             return .minute
@@ -412,41 +482,59 @@ public enum FichaTimelinePlanner {
         }
     }
 
-    /// Every node in `root` and all family layouts, flattened.
-    private static func layoutNodes(of document: WidgetDocument) -> [WidgetNode] {
-        var pending = [document.root]
+    /// Visits every node in `root` and all family layouts without allocating a flattened `[WidgetNode]` result array.
+    private static func forEachLayoutNode(of document: WidgetDocument, _ visit: (WidgetNode) -> Void) {
+        var stack: [WidgetNode] = [document.root]
         if let layouts = document.familyLayouts {
-            pending.append(contentsOf: layouts.values)
+            stack.reserveCapacity(1 + layouts.count)
+            stack.append(contentsOf: layouts.values)
         }
-        var nodes: [WidgetNode] = []
-        while let node = pending.popLast() {
-            nodes.append(node)
-            pending.append(contentsOf: node.children ?? [])
+        while let node = stack.popLast() {
+            visit(node)
+            if let children = node.children, !children.isEmpty {
+                stack.append(contentsOf: children)
+            }
         }
-        return nodes
     }
 
-    /// Node fields `FichaNodeRenderer` evaluates against the entry date. `imageURL` is left out because its
-    /// image is prefetched at reload time; `url` and `action` values are never rendered as templates.
-    private static func dateTemplates(in node: WidgetNode) -> [String] {
-        [node.text, node.label, node.valueTemplate, node.targetDate].compactMap { $0 }
+    /// Visits node fields `FichaNodeRenderer` evaluates against the entry date without allocating `[String]`.
+    private static func forEachDateTemplate(in node: WidgetNode, _ visit: (String) -> Void) {
+        if let text = node.text { visit(text) }
+        if let label = node.label { visit(label) }
+        if let valueTemplate = node.valueTemplate { visit(valueTemplate) }
+        if let targetDate = node.targetDate { visit(targetDate) }
     }
 
-    /// Extracts `{{token|fallback}}` names, using the same delimiters as `FichaTemplateEngine.render`,
-    /// along with the literal text between the previous token and this one.
-    private static func templateTokens(in template: String) -> [(name: String, precedingText: String)] {
-        var tokens: [(name: String, precedingText: String)] = []
+    /// Streams `{{token|fallback}}` names and preceding literal slices without allocating intermediate arrays.
+    private static func forEachTemplateToken(
+        in template: String,
+        _ visit: (_ name: Substring, _ precedingText: Substring) -> Void
+    ) {
+        guard let firstOpen = template.range(of: "{{") else { return }
         var searchStart = template.startIndex
-        while let open = template.range(of: "{{", range: searchStart..<template.endIndex),
+        var nextOpen: Range<String.Index>? = firstOpen
+        while let open = nextOpen,
               let close = template.range(of: "}}", range: open.upperBound..<template.endIndex) {
-            let name = template[open.upperBound..<close.lowerBound].prefix { $0 != "|" }
-            tokens.append((
-                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                precedingText: String(template[searchStart..<open.lowerBound])
-            ))
+            let inner = template[open.upperBound..<close.lowerBound]
+            let rawName = inner.firstIndex(of: "|").map { inner[..<$0] } ?? inner
+            visit(trimWhitespace(rawName), template[searchStart..<open.lowerBound])
             searchStart = close.upperBound
+            nextOpen = template.range(of: "{{", range: searchStart..<template.endIndex)
         }
-        return tokens
+    }
+
+    private static func trimWhitespace(_ slice: Substring) -> Substring {
+        var start = slice.startIndex
+        while start < slice.endIndex, slice[start].isWhitespace || slice[start].isNewline {
+            start = slice.index(after: start)
+        }
+        var end = slice.endIndex
+        while end > start {
+            let prev = slice.index(before: end)
+            if !slice[prev].isWhitespace && !slice[prev].isNewline { break }
+            end = prev
+        }
+        return slice[start..<end]
     }
 
     #if canImport(WidgetKit)
