@@ -159,63 +159,47 @@ extension WidgetEditorView {
             .disabled(!builder.jsonErrors.isEmpty)
             .accessibilityValue(hasUnsavedChanges ? "Unsaved changes" : "Saved")
         }
-        ToolbarItem(placement: .secondaryAction) {
+        ToolbarItemGroup(placement: .secondaryAction) {
             Button("Undo", systemImage: "arrow.uturn.backward") {
                 builder.undo()
             }
             .keyboardShortcut("z", modifiers: .command)
             .disabled(!builder.canUndo)
-        }
-        ToolbarItem(placement: .secondaryAction) {
             Button("Redo", systemImage: "arrow.uturn.forward") {
                 builder.redo()
             }
             .keyboardShortcut("z", modifiers: [.command, .shift])
             .disabled(!builder.canRedo)
-        }
-        ToolbarItem(placement: .secondaryAction) {
             Button("Add Component", systemImage: "plus.rectangle.on.rectangle") {
                 showingAddComponentSheet = true
             }
             .keyboardShortcut("a", modifiers: [.command, .shift])
-        }
-        ToolbarItem(placement: .secondaryAction) {
             Button("Export JSON", systemImage: "square.and.arrow.up") {
                 showingExportSheet = true
             }
             .keyboardShortcut("e", modifiers: .command)
-        }
-        ToolbarItem(placement: .secondaryAction) {
             Button("Document Inspector", systemImage: "slider.horizontal.3") {
                 showingDocumentInspector = true
             }
             .keyboardShortcut("i", modifiers: .command)
         }
-        ToolbarItem(placement: .secondaryAction) {
+        ToolbarItemGroup(placement: .secondaryAction) {
             Button("Refresh Preview", systemImage: "arrow.clockwise") {
                 Task { await refreshPreviewDataAndImages() }
             }
             .keyboardShortcut("r", modifiers: [.command, .shift])
-        }
-        ToolbarItem(placement: .secondaryAction) {
             Button("Revert Changes", systemImage: "arrow.uturn.backward.circle", role: .destructive) {
                 revertChanges()
             }
             .disabled(!hasUnsavedChanges)
-        }
-        ToolbarItem(placement: .secondaryAction) {
             Button("Visual Mode", systemImage: "rectangle.3.group") {
                 studioMode = .visual
             }
             .keyboardShortcut("1", modifiers: .command)
-        }
-        ToolbarItem(placement: .secondaryAction) {
             Button("JSON Mode", systemImage: "curlybraces") {
                 studioMode = .json
             }
             .keyboardShortcut("2", modifiers: .command)
-        }
-        ToolbarItem(placement: .secondaryAction) {
             Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
                 showingSchemaHelp = true
             }
