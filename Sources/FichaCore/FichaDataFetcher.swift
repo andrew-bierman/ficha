@@ -83,11 +83,14 @@ public struct FichaDataFetcher: Sendable {
         allowStaleCache: Bool
     ) async -> [String: Any]? {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: FichaNetwork.requestTimeout)
-        // Sorted so the forwarded subset, and with it the cache key, is the same on every reload.
-        for (key, value) in (headers ?? [:]).sorted(by: { $0.key < $1.key }).prefix(Self.maxHeaders) {
-            let name = key.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty, !Self.forbiddenHeaders.contains(name.lowercased()) else { continue }
-            request.setValue(value, forHTTPHeaderField: name)
+        if let headers, !headers.isEmpty {
+            // Sorted so the forwarded subset, and with it the cache key, is the same on every reload.
+            let entries = headers.count == 1 ? Array(headers) : headers.sorted(by: { $0.key < $1.key })
+            for (key, value) in entries.prefix(Self.maxHeaders) {
+                let name = key.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty, !Self.forbiddenHeaders.contains(name.lowercased()) else { continue }
+                request.setValue(value, forHTTPHeaderField: name)
+            }
         }
         let cacheKey = FichaPayloadCache.jsonKey(url: url, headers: request.allHTTPHeaderFields ?? [:])
 
@@ -132,8 +135,14 @@ public struct FichaDataFetcher: Sendable {
     /// Fetches both JSON data and any remote images referenced by `image` nodes in `document`.
     /// Static image URLs (without `{{...}}` templates) are prefetched concurrently with JSON data
     /// to cut end-to-end timeline refresh latency. Failed requests fall back to the last successful response.
+    /// - Parameters:
+    ///   - document: The widget document to fetch payload data and images for.
+    ///   - family: When provided (e.g. inside WidgetKit), restricts image prefetching to that family's
+    ///     resolved layout instead of downloading images from unused family overrides.
+    ///   - allowNetwork: Pass `false` for offline/preview snapshots using bundled `sampleJSON` only.
     public func fetchWidgetPayload(
         for document: WidgetDocument,
+        family: WidgetFamilyKind? = nil,
         allowNetwork: Bool = true
     ) async -> (data: [String: Any], images: [String: Data]) {
         guard allowNetwork else {
@@ -141,7 +150,7 @@ public struct FichaDataFetcher: Sendable {
             return (data, [:])
         }
 
-        let classified = Self.classifyImageURLs(for: document)
+        let classified = Self.classifyImageURLs(for: document, family: family)
         let allowedStatic = Self.allowedImageTargets(from: classified.staticURLs, limit: Self.maxPrefetchedImages)
 
         async let staticImages = fetchImageTargets(allowedStatic)
@@ -158,15 +167,18 @@ public struct FichaDataFetcher: Sendable {
         }
 
         let engine = FichaTemplateEngine()
-        let alreadyFetched = Set(allowedStatic.map(\.0))
+        var alreadyFetched: Set<String> = []
+        alreadyFetched.reserveCapacity(allowedStatic.count)
+        for (raw, _) in allowedStatic {
+            alreadyFetched.insert(raw)
+        }
         var dynamicURLs: Set<String> = []
         for raw in classified.templatedRawURLs {
             let resolved = engine.render(raw, data: data).trimmingCharacters(in: .whitespacesAndNewlines)
             if !resolved.isEmpty,
                resolved != "—",
                !alreadyFetched.contains(resolved),
-               let url = URL(string: resolved),
-               url.scheme != nil {
+               resolved.contains("://") {
                 dynamicURLs.insert(resolved)
             }
         }
@@ -182,21 +194,35 @@ public struct FichaDataFetcher: Sendable {
         return (data, images)
     }
 
-    /// Prefetches all remote `image` node URLs across `root` and `familyLayouts`.
-    public func prefetchImages(for document: WidgetDocument, data: [String: Any]) async -> [String: Data] {
+    /// Prefetches all remote `image` node URLs across `root` and `familyLayouts` (or only `family`'s resolved layout when specified).
+    public func prefetchImages(
+        for document: WidgetDocument,
+        data: [String: Any],
+        family: WidgetFamilyKind? = nil
+    ) async -> [String: Data] {
         let engine = FichaTemplateEngine()
         var urls: Set<String> = []
-        collectImageURLs(from: document.root, engine: engine, data: data, into: &urls)
-        for layout in document.familyLayouts?.values ?? Dictionary<WidgetFamilyKind, WidgetNode>().values {
-            collectImageURLs(from: layout, engine: engine, data: data, into: &urls)
+        if let family {
+            collectImageURLs(from: document.resolvedRoot(for: family), engine: engine, data: data, into: &urls)
+        } else {
+            collectImageURLs(from: document.root, engine: engine, data: data, into: &urls)
+            if let familyLayouts = document.familyLayouts {
+                for layout in familyLayouts.values {
+                    collectImageURLs(from: layout, engine: engine, data: data, into: &urls)
+                }
+            }
         }
 
         let allowed = Self.allowedImageTargets(from: urls, limit: Self.maxPrefetchedImages)
         return await fetchImageTargets(allowed)
     }
 
-    /// Separates literal `imageURL` values from template expressions (`{{...}}`) across `root` and `familyLayouts`.
-    static func classifyImageURLs(for document: WidgetDocument) -> (staticURLs: Set<String>, templatedRawURLs: [String]) {
+    /// Separates literal `imageURL` values from template expressions (`{{...}}`) across `root` and `familyLayouts`,
+    /// or only the resolved layout for `family` when specified.
+    static func classifyImageURLs(
+        for document: WidgetDocument,
+        family: WidgetFamilyKind? = nil
+    ) -> (staticURLs: Set<String>, templatedRawURLs: [String]) {
         var staticURLs: Set<String> = []
         var templatedRawURLs: [String] = []
         var seenTemplated: Set<String> = []
@@ -207,18 +233,26 @@ public struct FichaDataFetcher: Sendable {
                     if seenTemplated.insert(raw).inserted {
                         templatedRawURLs.append(raw)
                     }
-                } else if raw != "—", let url = URL(string: raw), url.scheme != nil {
+                } else if raw != "—", raw.contains("://") {
                     staticURLs.insert(raw)
                 }
             }
-            for child in node.children ?? [] {
-                visit(child)
+            if let children = node.children {
+                for child in children {
+                    visit(child)
+                }
             }
         }
 
-        visit(document.root)
-        for layout in document.familyLayouts?.values ?? Dictionary<WidgetFamilyKind, WidgetNode>().values {
-            visit(layout)
+        if let family {
+            visit(document.resolvedRoot(for: family))
+        } else {
+            visit(document.root)
+            if let familyLayouts = document.familyLayouts {
+                for layout in familyLayouts.values {
+                    visit(layout)
+                }
+            }
         }
         return (staticURLs, templatedRawURLs)
     }
@@ -226,11 +260,18 @@ public struct FichaDataFetcher: Sendable {
     private static func allowedImageTargets(from urls: Set<String>, limit: Int) -> [(String, URL)] {
         guard limit > 0, !urls.isEmpty else { return [] }
         // Deterministic order, bounded count, https-only, no private hosts.
-        return Array(
-            urls.sorted().compactMap { raw -> (String, URL)? in
-                FichaURLPolicy.remoteURL(from: raw).map { (raw, $0) }
-            }.prefix(limit)
-        )
+        let ordered = urls.count == 1 ? Array(urls) : urls.sorted()
+        var targets: [(String, URL)] = []
+        targets.reserveCapacity(min(limit, ordered.count))
+        for raw in ordered {
+            if let url = FichaURLPolicy.remoteURL(from: raw) {
+                targets.append((raw, url))
+                if targets.count == limit {
+                    break
+                }
+            }
+        }
+        return targets
     }
 
     /// Downloads `targets` concurrently, using the last successful download for any that fail.
@@ -238,9 +279,8 @@ public struct FichaDataFetcher: Sendable {
         guard !targets.isEmpty else { return [:] }
         let makeConfiguration = configurationFactory
         let payloadCache = self.payloadCache
-        defer { payloadCache?.prune() }
 
-        return await withTaskGroup(of: (String, Data?).self, returning: [String: Data].self) { group in
+        let (images, storedAny) = await withTaskGroup(of: (String, Data?, Bool).self, returning: ([String: Data], Bool).self) { group in
             for (urlString, url) in targets {
                 group.addTask {
                     let cacheKey = FichaPayloadCache.imageKey(url: url)
@@ -252,21 +292,29 @@ public struct FichaDataFetcher: Sendable {
                     )
                     guard let result = response.result, !result.data.isEmpty else {
                         let cached = Self.isRefusal(response.status) ? nil : payloadCache?.load(key: cacheKey)?.data
-                        return (urlString, cached)
+                        return (urlString, cached, false)
                     }
                     payloadCache?.store(result.data, for: cacheKey)
-                    return (urlString, result.data)
+                    return (urlString, result.data, true)
                 }
             }
 
             var result: [String: Data] = [:]
-            for await (key, imageData) in group {
+            result.reserveCapacity(targets.count)
+            var stored = false
+            for await (key, imageData, didStore) in group {
+                if didStore { stored = true }
                 if let imageData {
                     result[key] = imageData
                 }
             }
-            return result
+            return (result, stored)
         }
+
+        if storedAny {
+            payloadCache?.prune()
+        }
+        return images
     }
 
     private func collectImageURLs(
@@ -277,12 +325,14 @@ public struct FichaDataFetcher: Sendable {
     ) {
         if node.type == .image, let raw = node.imageURL, !raw.isEmpty {
             let resolved = engine.render(raw, data: data).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !resolved.isEmpty, resolved != "—", let url = URL(string: resolved), url.scheme != nil {
+            if !resolved.isEmpty, resolved != "—", resolved.contains("://") {
                 urls.insert(resolved)
             }
         }
-        for child in node.children ?? [] {
-            collectImageURLs(from: child, engine: engine, data: data, into: &urls)
+        if let children = node.children {
+            for child in children {
+                collectImageURLs(from: child, engine: engine, data: data, into: &urls)
+            }
         }
     }
 }

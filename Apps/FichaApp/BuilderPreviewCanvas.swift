@@ -66,6 +66,7 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
     private let previewContent: (WidgetFamilyKind) -> PreviewContent
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSizingAuditSheet = false
+    @State private var cachedAuditFindings: [FichaLayoutFinding]
 
     init(
         document: WidgetDocument,
@@ -87,6 +88,9 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
         self.onRemoveOverride = onRemoveOverride
         self.onApplyAutofix = onApplyAutofix
         self.previewContent = previewContent
+        self._cachedAuditFindings = State(
+            initialValue: Self.auditDocumentForPreview(document: document, previewFamily: previewFamily.wrappedValue)
+        )
     }
 
     private var overrideFamily: WidgetFamilyKind { previewFamily }
@@ -99,7 +103,10 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
         overrideFamily != document.family && !hasOverride
     }
 
-    private func auditDocumentForPreview() -> [FichaLayoutFinding] {
+    private static func auditDocumentForPreview(
+        document: WidgetDocument,
+        previewFamily: WidgetFamilyKind
+    ) -> [FichaLayoutFinding] {
         var target = document
         if previewFamily != document.family && document.familyLayouts?[previewFamily] == nil {
             var layouts = document.familyLayouts ?? [:]
@@ -110,7 +117,7 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
     }
 
     var body: some View {
-        let auditFindings = auditDocumentForPreview()
+        let auditFindings = cachedAuditFindings
         VStack(spacing: 8) {
             controls
             previewSurface
@@ -121,6 +128,12 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
         .padding(.top, 10)
         .padding(.bottom, 6)
         .background(.regularMaterial)
+        .onChange(of: document) { _, updated in
+            cachedAuditFindings = Self.auditDocumentForPreview(document: updated, previewFamily: previewFamily)
+        }
+        .onChange(of: previewFamily) { _, updatedFamily in
+            cachedAuditFindings = Self.auditDocumentForPreview(document: document, previewFamily: updatedFamily)
+        }
         .sheet(isPresented: $showingSizingAuditSheet) {
             BuilderSizingAuditSheet(
                 document: document,
@@ -245,10 +258,20 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
 
     private func sizingHealthRow(allFindings: [FichaLayoutFinding]) -> some View {
         let policy = FichaFamilySizingPolicy.policy(for: previewFamily)
-        let findings = allFindings.filter { $0.family == previewFamily }
-        let errorCount = findings.filter { $0.severity == .error }.count
-        let warningCount = findings.filter { $0.severity == .warning }.count
-        let otherCount = allFindings.count - findings.count
+        var errorCount = 0
+        var warningCount = 0
+        var otherCount = 0
+        for finding in allFindings {
+            if finding.family == previewFamily {
+                if finding.severity == .error {
+                    errorCount += 1
+                } else {
+                    warningCount += 1
+                }
+            } else {
+                otherCount += 1
+            }
+        }
 
         let badgeTitle: String
         let badgeSymbol: String
@@ -352,152 +375,6 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-        }
-    }
-}
-
-/// Sheet presenting the active `FichaFamilySizingPolicy` geometry limits alongside every
-/// live `FichaLayoutAuditor` finding for the edited widget document.
-private struct BuilderSizingAuditSheet: View {
-    let document: WidgetDocument
-    let activeFamily: WidgetFamilyKind
-    let allFindings: [FichaLayoutFinding]
-    let onApplyAutofix: ((WidgetDocument) -> Void)?
-    @Environment(\.dismiss) private var dismiss
-
-    private var activeFindings: [FichaLayoutFinding] {
-        allFindings.filter { $0.family == activeFamily }
-    }
-
-    private var otherFindings: [FichaLayoutFinding] {
-        allFindings.filter { $0.family != activeFamily }
-    }
-
-    var body: some View {
-        let policy = FichaFamilySizingPolicy.policy(for: activeFamily)
-        let autofixResult = FichaLayoutAutofixer.fix(document)
-        NavigationStack {
-            List {
-                if !autofixResult.appliedFixes.isEmpty {
-                    let fixCount = autofixResult.appliedFixes.count
-                    Section("Auto-Fix Available") {
-                        if let onApplyAutofix {
-                            Button(
-                                "Auto-Fix \(fixCount) Sizing \(fixCount == 1 ? "Issue" : "Issues")",
-                                systemImage: "wand.and.stars"
-                            ) {
-                                onApplyAutofix(autofixResult.document)
-                                dismiss()
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                        ForEach(Array(autofixResult.appliedFixes.prefix(6).enumerated()), id: \.offset) { _, action in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(action.family.displayName) · \(ruleDisplayName(action.rule))")
-                                    .font(.caption.weight(.semibold))
-                                Text(action.description)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 1)
-                        }
-                        if fixCount > 6 {
-                            Text("+\(fixCount - 6) additional auto-fixes")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-                Section("\(activeFamily.displayName) Sizing Policy") {
-                    LabeledContent("Canvas Size") {
-                        Text("\(Int(policy.previewSize.width)) × \(Int(policy.previewSize.height)) pt")
-                            .monospacedDigit()
-                    }
-                    LabeledContent("Root Padding") {
-                        Text("\(Int(policy.minRootPadding))–\(Int(policy.maxRootPadding)) pt")
-                            .monospacedDigit()
-                    }
-                    LabeledContent("Max Font Size") {
-                        Text("\(Int(policy.maxFontSize)) pt")
-                            .monospacedDigit()
-                    }
-                    LabeledContent("Max Grid Columns") {
-                        Text("\(policy.maxGridColumns)")
-                            .monospacedDigit()
-                    }
-                }
-
-                Section("\(activeFamily.displayName) Findings") {
-                    if activeFindings.isEmpty {
-                        Label("All sizing and layout checks passed for \(activeFamily.displayName).", systemImage: "checkmark.seal.fill")
-                            .foregroundStyle(.green)
-                    } else {
-                        ForEach(Array(activeFindings.enumerated()), id: \.offset) { _, finding in
-                            findingRow(finding)
-                        }
-                    }
-                }
-
-                if !otherFindings.isEmpty {
-                    Section("Other Family Overrides") {
-                        ForEach(Array(otherFindings.enumerated()), id: \.offset) { _, finding in
-                            findingRow(finding, showFamily: true)
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Sizing Audit")
-            .duoDisableVerticalToolbar()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", systemImage: "checkmark") {
-                        dismiss()
-                    }
-                }
-            }
-        }
-    }
-
-    private func findingRow(_ finding: FichaLayoutFinding, showFamily: Bool = false) -> some View {
-        let isError = finding.severity == .error
-        let pathText = finding.nodePath.isEmpty
-            ? "root"
-            : "root." + finding.nodePath.map(String.init).joined(separator: ".")
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: isError ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(isError ? .red : .orange)
-                Text(ruleDisplayName(finding.rule))
-                    .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 0)
-                Text(showFamily ? "\(finding.family.displayName) · \(pathText)" : pathText)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .monospaced()
-            }
-            Text(finding.message)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 2)
-    }
-
-    private func ruleDisplayName(_ rule: FichaLayoutRule) -> String {
-        switch rule {
-        case .edgePadding: "Edge Padding"
-        case .doubleRootPadding: "Double Root Padding"
-        case .frameOverflow: "Frame Overflow"
-        case .fontTooLarge: "Font Ceiling"
-        case .gridTooDense: "Grid Density"
-        case .badgeMissingText: "Badge Text"
-        case .gaugeInvalid: "Gauge Contract"
-        case .buttonAccidentalActionLabel: "Button Label"
-        case .liquidGlassUnpaddedSurface: "Liquid Glass Padding"
-        case .unresolvedSampleToken: "Unresolved Token"
-        case .chartInvalid: "Chart Series"
-        case .imageMissingURL: "Image URL"
-        case .actionMissingURL: "Webhook URL"
         }
     }
 }

@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 struct FichaNodeModifierApplier: ViewModifier {
     let modifiers: WidgetNodeModifiers?
