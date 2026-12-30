@@ -17,6 +17,7 @@ struct ThemeLibrarySheet: View {
     @State private var searchText = ""
     @State private var liquidGlassOnly = false
     @State private var statusBanner: String?
+    @State private var editingTheme: WidgetTheme?
     @State private var showingImportSheet = false
     @State private var importJSONText = ""
     @State private var importError: String?
@@ -121,6 +122,13 @@ struct ThemeLibrarySheet: View {
                     .keyboardShortcut(.defaultAction)
                 }
             }
+            .sheet(item: $editingTheme) { theme in
+                ThemeEditorSheet(theme: theme) { updated in
+                    themeStore.upsert(updated)
+                    statusBanner = "Saved \"\(updated.name)\""
+                }
+                .formPresentationSizing()
+            }
             .sheet(isPresented: $showingImportSheet) {
                 importThemeSheet
             }
@@ -134,7 +142,7 @@ struct ThemeLibrarySheet: View {
 
     private func themeRow(_ theme: WidgetTheme, isCustom: Bool) -> some View {
         let contrast = FichaThemeContrastAuditor.audit(theme)
-        return HStack(spacing: 12) {
+        let rowContent = HStack(spacing: 12) {
             themeSwatch(theme)
             VStack(alignment: .leading, spacing: 3) {
                 Text(theme.name)
@@ -151,9 +159,34 @@ struct ThemeLibrarySheet: View {
                 }
             }
             Spacer(minLength: 0)
+            if isCustom {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.vertical, 3)
+
+        return Group {
+            if isCustom {
+                Button {
+                    editingTheme = theme
+                } label: {
+                    rowContent
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                rowContent
+            }
+        }
         .contextMenu {
+            if isCustom {
+                Button("Edit Theme", systemImage: "slider.horizontal.3") {
+                    editingTheme = theme
+                }
+            }
             Button("Copy Theme JSON", systemImage: "doc.on.doc") {
                 copyThemeJSON(theme)
             }
@@ -318,7 +351,7 @@ struct ThemeLibrarySheet: View {
             cornerRadius: liquidGlass ? 20 : 16
         )
         themeStore.upsert(theme)
-        statusBanner = "Created \"\(theme.name)\""
+        editingTheme = theme
     }
 
     private func duplicateTheme(_ theme: WidgetTheme) {
