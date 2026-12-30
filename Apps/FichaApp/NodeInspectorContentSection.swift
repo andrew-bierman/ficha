@@ -309,7 +309,6 @@ extension NodeInspectorView {
         case .linear: "Linear"
         case .circular: "Circular"
         case .circularCapacity: "Circular Capacity"
-        case .linearCapacity: "Linear Capacity"
         }
     }
 
