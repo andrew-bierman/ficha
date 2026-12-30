@@ -3,14 +3,28 @@ import FichaCore
 
 /// A single flattened row in the builder's layer tree, addressed by child-index path.
 struct BuilderLayerRow: Identifiable {
+    let id: String
     let path: [Int]
     let node: WidgetNode
     let depth: Int
     let siblingIndex: Int
     let siblingCount: Int
+    let previewText: String
 
-    var id: String {
-        path.isEmpty ? "root" : path.map(String.init).joined(separator: ".")
+    init(
+        path: [Int],
+        node: WidgetNode,
+        depth: Int,
+        siblingIndex: Int,
+        siblingCount: Int
+    ) {
+        self.id = path.isEmpty ? "root" : path.map(String.init).joined(separator: ".")
+        self.path = path
+        self.node = node
+        self.depth = depth
+        self.siblingIndex = siblingIndex
+        self.siblingCount = siblingCount
+        self.previewText = BuilderLayerTree.previewText(for: node)
     }
 
     var isRoot: Bool { path.isEmpty }
@@ -84,23 +98,17 @@ struct BuilderLayerTree: View {
     /// Child-index paths whose descendants are currently hidden in the outline.
     @State private var collapsedPaths: Set<[Int]> = []
 
-    private var rows: [BuilderLayerRow] {
-        Self.flatten(root: root, collapsedPaths: collapsedPaths)
-    }
-
-    private var collapsiblePaths: [[Int]] {
-        Self.flatten(root: root).filter(\.hasChildren).map(\.path)
-    }
-
     private var selectedRow: BuilderLayerRow? {
         guard let selectedPath else { return nil }
         return Self.selectedRow(in: root, at: selectedPath)
     }
 
     var body: some View {
+        let visibleRows = Self.flatten(root: root, collapsedPaths: collapsedPaths)
+        let collapsible = Self.collapsiblePaths(in: root)
         Section {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(rows) { row in
+                ForEach(visibleRows) { row in
                     rowView(row)
                 }
             }
@@ -110,14 +118,20 @@ struct BuilderLayerTree: View {
         } header: {
             HStack {
                 Text("Layers")
+                Text("\(visibleRows.count)")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(.quaternary, in: Capsule())
                 Spacer()
-                if !collapsiblePaths.isEmpty {
-                    let allCollapsed = collapsedPaths.count >= collapsiblePaths.count
+                if !collapsible.isEmpty {
+                    let allCollapsed = collapsedPaths.count >= collapsible.count
                     Button(allCollapsed ? "Expand All" : "Collapse All") {
                         if allCollapsed {
                             collapsedPaths.removeAll()
                         } else {
-                            collapsedPaths = Set(collapsiblePaths)
+                            collapsedPaths = Set(collapsible)
                         }
                     }
                     .font(.caption)
@@ -133,6 +147,24 @@ struct BuilderLayerTree: View {
                 Text("Selected Layer")
             }
         }
+    }
+
+    /// Collects all container paths with children in a single pass without building `BuilderLayerRow` values.
+    static func collapsiblePaths(in root: WidgetNode) -> [[Int]] {
+        var paths: [[Int]] = []
+        var stack: [Int] = []
+        stack.reserveCapacity(8)
+        func visit(_ node: WidgetNode) {
+            guard let children = node.children, !children.isEmpty else { return }
+            paths.append(stack)
+            for (index, child) in children.enumerated() {
+                stack.append(index)
+                visit(child)
+                stack.removeLast()
+            }
+        }
+        visit(root)
+        return paths
     }
 
     /// Resolves `selectedPath` in O(depth) without flattening the entire tree.
@@ -161,29 +193,28 @@ struct BuilderLayerTree: View {
     /// Descendants of any path in `collapsedPaths` are omitted while the collapsed row remains visible.
     static func flatten(root: WidgetNode, collapsedPaths: Set<[Int]> = []) -> [BuilderLayerRow] {
         var rows: [BuilderLayerRow] = []
-        func append(_ node: WidgetNode, path: [Int], depth: Int, index: Int, count: Int) {
+        var pathStack: [Int] = []
+        pathStack.reserveCapacity(8)
+        func append(_ node: WidgetNode, index: Int, count: Int) {
+            let currentPath = pathStack
             rows.append(
                 BuilderLayerRow(
-                    path: path,
+                    path: currentPath,
                     node: node,
-                    depth: depth,
+                    depth: currentPath.count,
                     siblingIndex: index,
                     siblingCount: count
                 )
             )
-            guard !collapsedPaths.contains(path) else { return }
-            let children = node.children ?? []
+            guard !collapsedPaths.contains(currentPath),
+                  let children = node.children, !children.isEmpty else { return }
             for (childIndex, child) in children.enumerated() {
-                append(
-                    child,
-                    path: path + [childIndex],
-                    depth: depth + 1,
-                    index: childIndex,
-                    count: children.count
-                )
+                pathStack.append(childIndex)
+                append(child, index: childIndex, count: children.count)
+                pathStack.removeLast()
             }
         }
-        append(root, path: [], depth: 0, index: 0, count: 1)
+        append(root, index: 0, count: 1)
         return rows
     }
 
@@ -232,9 +263,8 @@ struct BuilderLayerTree: View {
                     Text(row.node.type.layerDisplayName)
                         .font(.caption.weight(isSelected ? .semibold : .regular))
                         .foregroundStyle(.primary)
-                    let summary = Self.previewText(for: row.node)
-                    if !summary.isEmpty {
-                        Text(summary)
+                    if !row.previewText.isEmpty {
+                        Text(row.previewText)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
@@ -254,7 +284,8 @@ struct BuilderLayerTree: View {
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                     }
-                    if let rowFindings = findingsByPath[row.path], !rowFindings.isEmpty {
+                    let rowFindings = findingsByPath[row.path]
+                    if let rowFindings, !rowFindings.isEmpty {
                         let hasError = rowFindings.contains { $0.severity == .error }
                         Image(systemName: hasError ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill")
                             .font(.caption2)
@@ -276,8 +307,47 @@ struct BuilderLayerTree: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .contextMenu {
+                if !row.isRoot {
+                    Button("Move Up", systemImage: "arrow.up") {
+                        onMoveUp(row.path)
+                    }
+                    .disabled(row.siblingIndex == 0)
+
+                    Button("Move Down", systemImage: "arrow.down") {
+                        onMoveDown(row.path)
+                    }
+                    .disabled(row.siblingIndex >= row.siblingCount - 1)
+
+                    Button("Duplicate", systemImage: "plus.square.on.square") {
+                        onDuplicate(row.path)
+                    }
+
+                    Menu("Wrap In", systemImage: "square.stack.3d.down.right") {
+                        Button("VStack", systemImage: "arrow.up.and.down") {
+                            onWrap(row.path, .vstack)
+                        }
+                        Button("HStack", systemImage: "arrow.left.and.right") {
+                            onWrap(row.path, .hstack)
+                        }
+                        Button("ZStack", systemImage: "square.on.square") {
+                            onWrap(row.path, .zstack)
+                        }
+                    }
+
+                    Divider()
+
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        onDelete(row.path)
+                    }
+                } else if row.hasChildren {
+                    Button(isCollapsed ? "Expand" : "Collapse", systemImage: isCollapsed ? "chevron.down" : "chevron.right") {
+                        toggleCollapsed(row.path)
+                    }
+                }
+            }
             .accessibilityLabel(Text(Self.accessibilityLabel(
-                for: row.node,
+                for: row,
                 isSelected: isSelected,
                 findingCount: findingsByPath[row.path]?.count ?? 0
             )))
@@ -288,8 +358,7 @@ struct BuilderLayerTree: View {
     @ViewBuilder
     private func nodeActions(for row: BuilderLayerRow) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            let summary = Self.previewText(for: row.node)
-            Text(summary.isEmpty ? row.node.type.layerDisplayName : "\(row.node.type.layerDisplayName) · \(summary)")
+            Text(row.previewText.isEmpty ? row.node.type.layerDisplayName : "\(row.node.type.layerDisplayName) · \(row.previewText)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
@@ -339,7 +408,7 @@ struct BuilderLayerTree: View {
         }
     }
 
-    static func previewText(for node: WidgetNode) -> String {
+    nonisolated static func previewText(for node: WidgetNode) -> String {
         func clean(_ raw: String?) -> String {
             guard let raw else { return "" }
             return raw
@@ -380,10 +449,10 @@ struct BuilderLayerTree: View {
         }
     }
 
-    private static func accessibilityLabel(for node: WidgetNode, isSelected: Bool, findingCount: Int = 0) -> String {
-        let summary = previewText(for: node)
-        var parts: [String] = [summary.isEmpty ? node.type.layerDisplayName : "\(node.type.layerDisplayName), \(summary)"]
-        if node.modifiers?.surface == .liquidGlass {
+    private static func accessibilityLabel(for row: BuilderLayerRow, isSelected: Bool, findingCount: Int = 0) -> String {
+        let summary = row.previewText
+        var parts: [String] = [summary.isEmpty ? row.node.type.layerDisplayName : "\(row.node.type.layerDisplayName), \(summary)"]
+        if row.node.modifiers?.surface == .liquidGlass {
             parts.append("Liquid Glass")
         }
         if findingCount > 0 {
