@@ -22,9 +22,9 @@ final class DataFetcherFamilyScopeTests: XCTestCase {
         return WidgetDocument(
             name: "Multi-Family Image Test",
             family: .small,
+            dataSource: WidgetDataSource(sampleJSON: #"{"title":"Hello"}"#),
             root: smallRoot,
-            familyLayouts: [.large: largeOverride],
-            dataSource: WidgetDataSource(sampleJSON: #"{"title":"Hello"}"#)
+            familyLayouts: [.large: largeOverride]
         )
     }
 
