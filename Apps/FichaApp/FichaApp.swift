@@ -1,13 +1,15 @@
 import SwiftUI
 import FichaCore
+import WidgetKit
 
 @main
 struct FichaApp: App {
     @State private var store = FichaStore()
+    @State private var requestedTab: ContentView.AppTab?
 
     var body: some Scene {
         WindowGroup {
-            ContentView(store: store)
+            ContentView(store: store, requestedTab: $requestedTab)
                 #if os(macOS)
                 .frame(minWidth: 720, minHeight: 520)
                 #endif
@@ -15,11 +17,47 @@ struct FichaApp: App {
         #if os(macOS)
         .defaultSize(width: 1100, height: 760)
         #endif
+        .commands {
+            CommandMenu("Ficha") {
+                Button("Preset Gallery", systemImage: "square.grid.2x2.fill") {
+                    requestedTab = .gallery
+                }
+                .keyboardShortcut("1", modifiers: [.command, .shift])
+
+                Button("My Widgets", systemImage: "rectangle.stack.fill") {
+                    requestedTab = .myWidgets
+                }
+                .keyboardShortcut("2", modifiers: [.command, .shift])
+
+                Button("Customizer", systemImage: "slider.horizontal.3") {
+                    requestedTab = .customizer
+                }
+                .keyboardShortcut("3", modifiers: [.command, .shift])
+
+                Button("Settings", systemImage: "gearshape.fill") {
+                    requestedTab = .settings
+                }
+                .keyboardShortcut("4", modifiers: [.command, .shift])
+
+                Divider()
+
+                Button("Reload All Widgets", systemImage: "arrow.clockwise") {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+                .keyboardShortcut("r", modifiers: [.command, .option])
+
+                Button("Restore Default Presets", systemImage: "arrow.counterclockwise") {
+                    store.restorePresets()
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+            }
+        }
     }
 }
 
 struct ContentView: View {
     @Bindable var store: FichaStore
+    @Binding private var requestedTab: AppTab?
     @Environment(\.openURL) private var openURL
     private let screenshotConfig: FichaScreenshotConfig
     @State private var selectedTab: AppTab
@@ -43,8 +81,13 @@ struct ContentView: View {
         case settings
     }
 
-    init(store: FichaStore, screenshotConfig: FichaScreenshotConfig = .current) {
+    init(
+        store: FichaStore,
+        screenshotConfig: FichaScreenshotConfig = .current,
+        requestedTab: Binding<AppTab?> = .constant(nil)
+    ) {
         self.store = store
+        self._requestedTab = requestedTab
         self.screenshotConfig = screenshotConfig
         let initialTab: AppTab
         switch screenshotConfig.initialTab {
@@ -131,6 +174,11 @@ struct ContentView: View {
                 activeWidgetID = screenshotConfig.matchingDocument(in: store.documents)?.id
                     ?? store.documents.first?.id
             }
+        }
+        .onChange(of: requestedTab) { _, target in
+            guard let target else { return }
+            selectedTab = target
+            requestedTab = nil
         }
         .onOpenURL { handleDeepLink($0) }
         .alert(
