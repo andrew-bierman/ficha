@@ -8,16 +8,22 @@ struct TemplateTokenMenu: View {
     let sampleJSON: String?
     let onInsert: (String) -> Void
 
+    @State private var cachedDeclaredKeys: [String]
+    @State private var cachedStateKeys: [String]
+
+    init(sampleJSON: String?, onInsert: @escaping (String) -> Void) {
+        self.sampleJSON = sampleJSON
+        self.onInsert = onInsert
+        self._cachedDeclaredKeys = State(initialValue: Self.flattenedKeys(from: sampleJSON))
+        self._cachedStateKeys = State(initialValue: Self.computeStateKeys(from: sampleJSON))
+    }
+
     /// Built-in tokens resolved by `FichaTemplateEngine` (backed by `FichaTemplateTokens`).
     static var dateTokens: [String] {
         FichaTemplateTokens.builtInTokenNames
     }
 
-    private var declaredKeys: [String] {
-        Self.flattenedKeys(from: sampleJSON)
-    }
-
-    private var stateKeys: [String] {
+    private static func computeStateKeys(from sampleJSON: String?) -> [String] {
         FichaTemplateTokens.stateKeys(
             from: sampleJSON,
             liveKeys: Array(FichaStateStore.shared.allValues().keys)
@@ -37,16 +43,16 @@ struct TemplateTokenMenu: View {
             }
 
             Section("State") {
-                ForEach(stateKeys, id: \.self) { key in
+                ForEach(cachedStateKeys, id: \.self) { key in
                     Button("{{state.\(key)}}") {
                         onInsert("{{state.\(key)}}")
                     }
                 }
             }
 
-            if !declaredKeys.isEmpty {
+            if !cachedDeclaredKeys.isEmpty {
                 Section("Sample Data") {
-                    ForEach(declaredKeys, id: \.self) { key in
+                    ForEach(cachedDeclaredKeys, id: \.self) { key in
                         Button("{{\(key)}}") {
                             onInsert("{{\(key)}}")
                         }
@@ -58,6 +64,10 @@ struct TemplateTokenMenu: View {
         }
         .accessibilityLabel(Text("Insert template token"))
         .accessibilityHint(Text("Insert a date, progress, greeting, state, or sample data token"))
+        .onChange(of: sampleJSON) { _, updated in
+            cachedDeclaredKeys = Self.flattenedKeys(from: updated)
+            cachedStateKeys = Self.computeStateKeys(from: updated)
+        }
     }
 
     /// Flattens a JSON payload into dot-separated scalar key paths understood by `FichaTemplateEngine`.
