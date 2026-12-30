@@ -321,7 +321,17 @@ struct DocumentInspectorView: View {
     }
 
     private var timelineSection: some View {
-        Section("Timeline & Smart Stack") {
+        let budget = FichaSmartStackAdvisor.analyze(document)
+        return Section("Timeline & Smart Stack") {
+            LabeledContent("Reload Budget") {
+                reloadBudgetLabel(budget)
+            }
+            if let tip = budget.recommendations.first {
+                Text(tip.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             TextField("entriesPath", text: optionalBinding(\.entriesPath), prompt: Text("items"))
                 .autocorrectionDisabled()
                 #if os(iOS)
@@ -334,6 +344,27 @@ struct DocumentInspectorView: View {
                 InspectorNumberField(title: "Score", value: relevanceScoreBinding, placeholder: "50")
                 InspectorIntField(title: "Duration (minutes)", value: relevanceDurationBinding, placeholder: "60")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func reloadBudgetLabel(_ advice: FichaSmartStackAdvice) -> some View {
+        switch advice.budgetHealth {
+        case .optimal:
+            Label("Optimal · \(advice.estimatedDailyReloads)/day", systemImage: "checkmark.shield.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.green)
+                .monospacedDigit()
+        case .moderate:
+            Label("Moderate · \(advice.estimatedDailyReloads)/day", systemImage: "clock.badge.exclamationmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.orange)
+                .monospacedDigit()
+        case .aggressive:
+            Label("Aggressive · \(advice.estimatedDailyReloads)/day", systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.red)
+                .monospacedDigit()
         }
     }
 
