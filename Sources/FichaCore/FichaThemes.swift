@@ -184,6 +184,96 @@ public enum FichaThemes {
         border: WidgetBorder(hex: "#E2E8F0", width: 1, cornerRadius: 20)
     )
 
+    public static let emeraldGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000017")!,
+        name: "Emerald Glass",
+        background: .liquidGlass,
+        accentHex: "#34D399",
+        foregroundHex: "#ECFDF5",
+        fontDesign: .rounded,
+        fontWeight: .semibold,
+        cornerRadius: 22
+    )
+
+    public static let cobaltGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000018")!,
+        name: "Cobalt Glass",
+        background: .liquidGlass,
+        accentHex: "#60A5FA",
+        foregroundHex: "#EFF6FF",
+        fontDesign: .rounded,
+        fontWeight: .semibold,
+        cornerRadius: 22
+    )
+
+    public static let violetPrismGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000019")!,
+        name: "Violet Prism Glass",
+        background: .liquidGlass,
+        accentHex: "#C084FC",
+        foregroundHex: "#FAF5FF",
+        fontDesign: .rounded,
+        fontWeight: .semibold,
+        cornerRadius: 22
+    )
+
+    public static let frostedAlabasterGlass = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000020")!,
+        name: "Frosted Alabaster Glass",
+        background: .liquidGlass,
+        accentHex: "#0284C7",
+        foregroundHex: "#0F172A",
+        fontDesign: .serif,
+        fontWeight: .medium,
+        cornerRadius: 22
+    )
+
+    public static let standByCrimson = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000021")!,
+        name: "StandBy Crimson",
+        background: .gradient("#050507", "#1C0609", direction: .topToBottom),
+        accentHex: "#EF4444",
+        foregroundHex: "#FCA5A5",
+        fontDesign: .rounded,
+        fontWeight: .bold,
+        cornerRadius: 22
+    )
+
+    public static let solarizedDusk = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000022")!,
+        name: "Solarized Dusk",
+        background: .gradient("#073642", "#002B36", direction: .topLeadingToBottomTrailing),
+        accentHex: "#2DD4BF",
+        foregroundHex: "#FDF6E3",
+        fontDesign: .monospaced,
+        fontWeight: .medium,
+        cornerRadius: 16
+    )
+
+    public static let botanicalSage = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000023")!,
+        name: "Botanical Sage",
+        background: .gradient("#ECFDF5", "#D1FAE5", direction: .topLeadingToBottomTrailing),
+        accentHex: "#047857",
+        foregroundHex: "#064E3B",
+        fontDesign: .serif,
+        fontWeight: .medium,
+        cornerRadius: 18,
+        border: WidgetBorder(hex: "#A7F3D0", width: 1, cornerRadius: 18)
+    )
+
+    public static let monolithCarbon = WidgetTheme(
+        id: UUID(uuidString: "10000000-0000-0000-0000-000000000024")!,
+        name: "Monolith Carbon",
+        background: .gradient("#09090B", "#18181B", direction: .topToBottom),
+        accentHex: "#A1A1AA",
+        foregroundHex: "#FAFAFA",
+        fontDesign: .default,
+        fontWeight: .semibold,
+        cornerRadius: 18,
+        border: WidgetBorder(hex: "#27272A", width: 1, cornerRadius: 18)
+    )
+
     public static let all: [WidgetTheme] = [
         midnightSlate,
         liquidGlass,
@@ -200,7 +290,15 @@ public enum FichaThemes {
         roseQuartzGlass,
         obsidianMonoGlass,
         swissEditorial,
-        clinicalCalm
+        clinicalCalm,
+        emeraldGlass,
+        cobaltGlass,
+        violetPrismGlass,
+        frostedAlabasterGlass,
+        standByCrimson,
+        solarizedDusk,
+        botanicalSage,
+        monolithCarbon
     ]
 }
 
