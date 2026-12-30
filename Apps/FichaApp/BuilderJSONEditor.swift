@@ -7,7 +7,7 @@ import AppKit
 #endif
 
 /// Monospaced JSON editor for the builder's JSON mode: live `FichaValidator` diagnostics,
-/// Format/Copy/Share actions, and an inline sample-data tester.
+/// Format/Minify/Copy/Paste/Share actions, byte-budget readout, and an inline sample-data tester.
 struct BuilderJSONEditor: View {
     @Binding var jsonText: String
     let validationErrors: [FichaValidationError]
@@ -17,27 +17,52 @@ struct BuilderJSONEditor: View {
     let onSampleJSONChange: (String) -> Void
     let onFormat: () -> Void
 
-    @State private var copied = false
+    @State private var copiedKind: CopyKind? = nil
+    @State private var copyFeedbackToken = 0
+    @State private var cachedSampleStatus: SampleStatus = .empty
 
-    private enum SampleStatus {
+    private enum CopyKind: Equatable {
+        case spec
+        case errors
+    }
+
+    private enum SampleStatus: Equatable {
         case empty
         case valid
         case invalid
     }
 
-    private var sampleStatus: SampleStatus {
-        let trimmed = sampleJSONText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return .empty }
-        guard let data = trimmed.data(using: .utf8),
-              (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else {
-            return .invalid
+    private var jsonByteCount: Int { jsonText.utf8.count }
+
+    private var jsonLineCount: Int {
+        guard !jsonText.isEmpty else { return 0 }
+        var lines = 1
+        for byte in jsonText.utf8 where byte == 0x0A {
+            lines += 1
         }
-        return .valid
+        return lines
+    }
+
+    private var budgetFraction: Double {
+        Double(jsonByteCount) / Double(FichaValidator.maxInputBytes)
+    }
+
+    private var budgetTint: Color {
+        if budgetFraction > 1.0 { return .red }
+        if budgetFraction > 0.8 { return .orange }
+        return .secondary
+    }
+
+    private var budgetSummary: String {
+        let kb = Double(jsonByteCount) / 1024.0
+        let maxKB = FichaValidator.maxInputBytes / 1024
+        let sizeText = kb < 10 ? String(format: "%.1f KB", kb) : "\(Int(kb.rounded())) KB"
+        return "\(jsonLineCount) lines · \(sizeText) / \(maxKB) KB"
     }
 
     var body: some View {
         Group {
-            Section("Declarative JSON Spec") {
+            Section {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
                         actionButtons
@@ -46,10 +71,10 @@ struct BuilderJSONEditor: View {
                         actionButtons
                     }
                 }
-                .task(id: copied) {
-                    guard copied else { return }
-                    try? await Task.sleep(for: .seconds(2))
-                    if !Task.isCancelled { copied = false }
+                .task(id: copyFeedbackToken) {
+                    guard copiedKind != nil else { return }
+                    try? await Task.sleep(for: .seconds(1.8))
+                    if !Task.isCancelled { copiedKind = nil }
                 }
 
                 TextEditor(text: $jsonText)
@@ -64,20 +89,53 @@ struct BuilderJSONEditor: View {
                         onJSONChange(newJSON)
                     }
 
-                if validationErrors.isEmpty {
-                    Label("Valid Ficha JSON spec", systemImage: "checkmark.circle.fill")
+                HStack {
+                    if validationErrors.isEmpty {
+                        Label("Valid Ficha JSON spec", systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    } else {
+                        Label(
+                            "\(validationErrors.count) validation \(validationErrors.count == 1 ? "issue" : "issues")",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.red)
+                    }
+                    Spacer()
+                    if !validationErrors.isEmpty {
+                        Button(
+                            copiedKind == .errors ? "Copied" : "Copy Issues",
+                            systemImage: copiedKind == .errors ? "checkmark" : "doc.on.doc"
+                        ) {
+                            let report = validationErrors
+                                .map(\.localizedDescription)
+                                .joined(separator: "\n")
+                            copyToPasteboard(report, kind: .errors)
+                        }
                         .font(.caption)
-                        .foregroundStyle(.green)
-                } else {
+                        .buttonStyle(.borderless)
+                    }
+                }
+
+                if !validationErrors.isEmpty {
                     ForEach(validationErrors.indices, id: \.self) { index in
                         Label(validationErrors[index].localizedDescription, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
                 }
+            } header: {
+                HStack {
+                    Text("Declarative JSON Spec")
+                    Spacer()
+                    Text(budgetSummary)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(budgetTint)
+                }
             }
 
-            Section("Sample Data Tester") {
+            Section {
                 TextEditor(text: $sampleJSONText)
                     .font(.system(.caption, design: .monospaced))
                     .frame(minHeight: 100)
@@ -86,24 +144,38 @@ struct BuilderJSONEditor: View {
                     .textInputAutocapitalization(.never)
                     #endif
                     .accessibilityLabel("Sample data JSON")
+                    .onAppear { cachedSampleStatus = Self.evaluateSampleStatus(sampleJSONText) }
                     .onChange(of: sampleJSONText) { _, newText in
+                        cachedSampleStatus = Self.evaluateSampleStatus(newText)
                         onSampleJSONChange(newText)
                     }
 
-                switch sampleStatus {
-                case .empty:
-                    Label("Leave empty to preview defaults", systemImage: "info.circle")
+                HStack {
+                    switch cachedSampleStatus {
+                    case .empty:
+                        Label("Leave empty to preview defaults", systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    case .valid:
+                        Label("Valid sample JSON", systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    case .invalid:
+                        Label("Sample data is not valid JSON", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    Spacer()
+                    if cachedSampleStatus == .valid {
+                        Button("Format", systemImage: "text.alignleft") {
+                            formatSampleJSON()
+                        }
                         .font(.caption)
-                        .foregroundStyle(.secondary)
-                case .valid:
-                    Label("Valid sample JSON", systemImage: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                case .invalid:
-                    Label("Sample data is not valid JSON", systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                        .buttonStyle(.borderless)
+                    }
                 }
+            } header: {
+                Text("Sample Data Tester")
             }
         }
     }
@@ -114,14 +186,27 @@ struct BuilderJSONEditor: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
 
-        Button {
-            copyJSON()
-        } label: {
-            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+        Button("Minify", systemImage: "arrow.down.right.and.arrow.up.left") {
+            minifyJSON()
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
         .disabled(jsonText.isEmpty)
+
+        Button {
+            copyToPasteboard(jsonText, kind: .spec)
+        } label: {
+            Label(copiedKind == .spec ? "Copied" : "Copy", systemImage: copiedKind == .spec ? "checkmark" : "doc.on.doc")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .disabled(jsonText.isEmpty)
+
+        Button("Paste", systemImage: "doc.on.clipboard") {
+            pasteJSON()
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
 
         ShareLink(item: jsonText, subject: Text(documentName)) {
             Label("Share", systemImage: "square.and.arrow.up")
@@ -131,19 +216,61 @@ struct BuilderJSONEditor: View {
         .controlSize(.small)
     }
 
-    private func copyJSON() {
+    private static func evaluateSampleStatus(_ text: String) -> SampleStatus {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .empty }
+        guard let data = trimmed.data(using: .utf8),
+              (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else {
+            return .invalid
+        }
+        return .valid
+    }
+
+    private func minifyJSON() {
+        guard let data = jsonText.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data),
+              let compact = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else {
+            return
+        }
+        let minified = String(decoding: compact, as: UTF8.self)
+        jsonText = minified
+        onJSONChange(minified)
+    }
+
+    private func formatSampleJSON() {
+        guard let data = sampleJSONText.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data),
+              let pretty = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) else {
+            return
+        }
+        let formatted = String(decoding: pretty, as: UTF8.self)
+        sampleJSONText = formatted
+        cachedSampleStatus = .valid
+        onSampleJSONChange(formatted)
+    }
+
+    private func pasteJSON() {
+        let pasted: String?
         #if canImport(UIKit)
-        UIPasteboard.general.string = jsonText
+        pasted = UIPasteboard.general.string
+        #elseif canImport(AppKit)
+        pasted = NSPasteboard.general.string(forType: .string)
+        #else
+        pasted = nil
+        #endif
+        guard let pasted, !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        jsonText = pasted
+        onJSONChange(pasted)
+    }
+
+    private func copyToPasteboard(_ text: String, kind: CopyKind) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
         #elseif canImport(AppKit)
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(jsonText, forType: .string)
+        NSPasteboard.general.setString(text, forType: .string)
         #endif
-        copied = true
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            if !Task.isCancelled {
-                copied = false
-            }
-        }
+        copiedKind = kind
+        copyFeedbackToken += 1
     }
 }
