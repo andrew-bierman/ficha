@@ -88,7 +88,7 @@ struct BuilderLayerTree: View {
 
     private var selectedRow: BuilderLayerRow? {
         guard let selectedPath else { return nil }
-        return Self.flatten(root: root).first { $0.path == selectedPath }
+        return Self.selectedRow(in: root, at: selectedPath)
     }
 
     var body: some View {
@@ -110,6 +110,28 @@ struct BuilderLayerTree: View {
                 Text("Selected Layer")
             }
         }
+    }
+
+    /// Resolves `selectedPath` in O(depth) without flattening the entire tree.
+    static func selectedRow(in root: WidgetNode, at path: [Int]) -> BuilderLayerRow? {
+        var current = root
+        var siblingIndex = 0
+        var siblingCount = 1
+        for index in path {
+            guard let children = current.children, children.indices.contains(index) else {
+                return nil
+            }
+            siblingIndex = index
+            siblingCount = children.count
+            current = children[index]
+        }
+        return BuilderLayerRow(
+            path: path,
+            node: current,
+            depth: path.count,
+            siblingIndex: siblingIndex,
+            siblingCount: siblingCount
+        )
     }
 
     /// Depth-first list of nodes with their child-index paths. The root node has path `[]`.
