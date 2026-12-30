@@ -135,32 +135,47 @@ public enum FichaSmartStackAdvisor {
             budgetHealth = .aggressive
         }
 
-        let families = FichaTimelinePlanner.supportedFamilies(for: document)
+        let supportedFamilyCount: Int
+        if let layouts = document.familyLayouts, !layouts.isEmpty {
+            supportedFamilyCount = layouts[document.family] == nil ? layouts.count + 1 : layouts.count
+        } else {
+            supportedFamilyCount = 1
+        }
         var hasLiveDate = false
         var usesClockTokens = false
 
+        func containsClockMarker(_ field: String?) -> Bool {
+            guard let field, field.contains("{{") else { return false }
+            return clockTokenMarkers.contains(where: { field.contains($0) })
+        }
+
         func inspect(_ node: WidgetNode) {
+            if hasLiveDate && usesClockTokens { return }
             if node.type == .liveDate {
                 hasLiveDate = true
             }
             if !usesClockTokens {
-                let textFields = [node.text, node.label, node.valueTemplate]
-                for field in textFields {
-                    guard let field, field.contains("{{") else { continue }
-                    if clockTokenMarkers.contains(where: { field.contains($0) }) {
-                        usesClockTokens = true
-                        break
-                    }
+                if containsClockMarker(node.text)
+                    || containsClockMarker(node.label)
+                    || containsClockMarker(node.valueTemplate) {
+                    usesClockTokens = true
                 }
             }
-            for child in node.children ?? [] {
-                inspect(child)
+            if hasLiveDate && usesClockTokens { return }
+            if let children = node.children {
+                for child in children {
+                    inspect(child)
+                    if hasLiveDate && usesClockTokens { return }
+                }
             }
         }
 
         inspect(document.root)
-        for (_, layoutRoot) in document.familyLayouts ?? [:] {
-            inspect(layoutRoot)
+        if !(hasLiveDate && usesClockTokens), let layouts = document.familyLayouts {
+            for layoutRoot in layouts.values {
+                inspect(layoutRoot)
+                if hasLiveDate && usesClockTokens { break }
+            }
         }
 
         let hasMultiEntry = !(document.entriesPath?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
@@ -217,14 +232,15 @@ public enum FichaSmartStackAdvisor {
             hasSmartStackRelevance: hasSmartStack,
             hasRemoteDataSource: hasRemoteData,
             usesClockTokens: usesClockTokens,
-            supportedFamilyCount: families.count,
+            supportedFamilyCount: supportedFamilyCount,
             recommendations: recommendations
         )
     }
 
-    /// Evaluates a full catalog of `WidgetDocument` specs and aggregates budget and Smart Stack stats.
+    /// Evaluates a full catalog of `WidgetDocument` specs and aggregates budget and Smart Stack stats in one pass.
     public static func analyzeCatalog(_ documents: [WidgetDocument] = FichaPresets.all) -> FichaSmartStackCatalogSummary {
-        let advices = documents.map(analyze)
+        var advices: [FichaSmartStackAdvice] = []
+        advices.reserveCapacity(documents.count)
         var optimal = 0
         var moderate = 0
         var aggressive = 0
@@ -233,7 +249,9 @@ public enum FichaSmartStackAdvisor {
         var liveDate = 0
         var totalReloads = 0
 
-        for advice in advices {
+        for document in documents {
+            let advice = analyze(document)
+            advices.append(advice)
             switch advice.budgetHealth {
             case .optimal: optimal += 1
             case .moderate: moderate += 1
