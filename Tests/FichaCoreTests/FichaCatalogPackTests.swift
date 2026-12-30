@@ -226,4 +226,21 @@ final class FichaCatalogPackTests: XCTestCase {
         XCTAssertEqual(docStore.documents.count, 1)
         XCTAssertEqual(themeStore.customThemes.count, 1)
     }
+
+    func testLooksLikePackJSONDistinguishesPacksFromSingleDocuments() throws {
+        let pack = FichaCatalogPackCodec.starterPack(name: "Probe Pack", liquidGlassOnly: true, exportedAt: fixedDate)
+        let packJSON = try codec.encode(pack)
+        XCTAssertTrue(FichaCatalogPackCodec.looksLikePackJSON(packJSON))
+        XCTAssertTrue(FichaCatalogPackCodec.looksLikePackJSON("{\"name\":\"Minimal\",\"documents\":[]}"))
+        XCTAssertTrue(FichaCatalogPackCodec.looksLikePackJSON("{\"schemaVersion\":1,\"name\":\"Empty\"}"))
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let singleDocData = try encoder.encode(FichaPresets.minimalClock)
+        let singleDocJSON = String(decoding: singleDocData, as: UTF8.self)
+        XCTAssertFalse(FichaCatalogPackCodec.looksLikePackJSON(singleDocJSON))
+        XCTAssertFalse(FichaCatalogPackCodec.looksLikePackJSON("[]"))
+        XCTAssertFalse(FichaCatalogPackCodec.looksLikePackJSON(""))
+        XCTAssertFalse(FichaCatalogPackCodec.looksLikePackJSON("{bad"))
+    }
 }
