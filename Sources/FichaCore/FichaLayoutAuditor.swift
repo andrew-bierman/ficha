@@ -1,184 +1,12 @@
 import Foundation
 import CoreGraphics
 
-/// Severity of a finding produced by `FichaLayoutAuditor`.
-public enum FichaLayoutSeverity: String, Codable, CaseIterable, Sendable, Hashable {
-    case error
-    case warning
-}
-
-/// Rules enforced by `FichaLayoutAuditor` to keep Home Screen, Lock Screen, and Liquid Glass
-/// widgets cleanly sized, readable, and visually crisp across every `WidgetFamilyKind`.
-public enum FichaLayoutRule: String, Codable, CaseIterable, Sendable, Hashable {
-    case edgePadding
-    case doubleRootPadding
-    case frameOverflow
-    case fontTooLarge
-    case gridTooDense
-    case badgeMissingText
-    case gaugeInvalid
-    case buttonAccidentalActionLabel
-    case liquidGlassUnpaddedSurface
-    case unresolvedSampleToken
-    case chartInvalid
-    case imageMissingURL
-    case actionMissingURL
-}
-
-/// Geometry and typographic bounds for one `WidgetFamilyKind`.
-public struct FichaFamilySizingPolicy: Equatable, Sendable {
-    public let family: WidgetFamilyKind
-    public let previewSize: CGSize
-    public let minRootPadding: Double
-    public let maxRootPadding: Double
-    public let maxFontSize: Double
-    public let maxGridColumns: Int
-
-    public init(
-        family: WidgetFamilyKind,
-        previewSize: CGSize,
-        minRootPadding: Double,
-        maxRootPadding: Double,
-        maxFontSize: Double,
-        maxGridColumns: Int
-    ) {
-        self.family = family
-        self.previewSize = previewSize
-        self.minRootPadding = minRootPadding
-        self.maxRootPadding = maxRootPadding
-        self.maxFontSize = maxFontSize
-        self.maxGridColumns = maxGridColumns
-    }
-
-    public static func policy(for family: WidgetFamilyKind) -> FichaFamilySizingPolicy {
-        switch family {
-        case .accessoryInline:
-            return FichaFamilySizingPolicy(
-                family: family,
-                previewSize: family.previewSize,
-                minRootPadding: 0,
-                maxRootPadding: 4,
-                maxFontSize: 16,
-                maxGridColumns: 2
-            )
-        case .accessoryCircular:
-            return FichaFamilySizingPolicy(
-                family: family,
-                previewSize: family.previewSize,
-                minRootPadding: 0,
-                maxRootPadding: 4,
-                maxFontSize: 24,
-                maxGridColumns: 2
-            )
-        case .accessoryRectangular:
-            return FichaFamilySizingPolicy(
-                family: family,
-                previewSize: family.previewSize,
-                minRootPadding: 0,
-                maxRootPadding: 4,
-                maxFontSize: 26,
-                maxGridColumns: 2
-            )
-        case .small:
-            return FichaFamilySizingPolicy(
-                family: family,
-                previewSize: family.previewSize,
-                minRootPadding: 8,
-                maxRootPadding: 24,
-                maxFontSize: 64,
-                maxGridColumns: 2
-            )
-        case .medium:
-            return FichaFamilySizingPolicy(
-                family: family,
-                previewSize: family.previewSize,
-                minRootPadding: 8,
-                maxRootPadding: 24,
-                maxFontSize: 56,
-                maxGridColumns: 4
-            )
-        case .large:
-            return FichaFamilySizingPolicy(
-                family: family,
-                previewSize: family.previewSize,
-                minRootPadding: 8,
-                maxRootPadding: 28,
-                maxFontSize: 72,
-                maxGridColumns: 4
-            )
-        case .extraLarge:
-            return FichaFamilySizingPolicy(
-                family: family,
-                previewSize: family.previewSize,
-                minRootPadding: 8,
-                maxRootPadding: 32,
-                maxFontSize: 128,
-                maxGridColumns: 6
-            )
-        }
-    }
-}
-
-/// One actionable layout, sizing, or surface-quality finding produced by `FichaLayoutAuditor`.
-public struct FichaLayoutFinding: Codable, Equatable, Sendable {
-    public let documentID: UUID
-    public let documentName: String
-    public let family: WidgetFamilyKind
-    public let rule: FichaLayoutRule
-    public let severity: FichaLayoutSeverity
-    public let nodePath: [Int]
-    public let message: String
-
-    public init(
-        documentID: UUID,
-        documentName: String,
-        family: WidgetFamilyKind,
-        rule: FichaLayoutRule,
-        severity: FichaLayoutSeverity,
-        nodePath: [Int],
-        message: String
-    ) {
-        self.documentID = documentID
-        self.documentName = documentName
-        self.family = family
-        self.rule = rule
-        self.severity = severity
-        self.nodePath = nodePath
-        self.message = message
-    }
-}
-
-/// Aggregated, serializable summary of a `FichaLayoutAuditor` run across one or more documents.
-public struct FichaLayoutAuditReport: Codable, Equatable, Sendable {
-    public let totalDocuments: Int
-    public let cleanDocuments: Int
-    public let errorCount: Int
-    public let warningCount: Int
-    public let findingsByRule: [String: Int]
-    public let findings: [FichaLayoutFinding]
-
-    public init(
-        totalDocuments: Int,
-        cleanDocuments: Int,
-        errorCount: Int,
-        warningCount: Int,
-        findingsByRule: [String: Int],
-        findings: [FichaLayoutFinding]
-    ) {
-        self.totalDocuments = totalDocuments
-        self.cleanDocuments = cleanDocuments
-        self.errorCount = errorCount
-        self.warningCount = warningCount
-        self.findingsByRule = findingsByRule
-        self.findings = findings
-    }
-}
-
 /// Audits `WidgetDocument` trees across every targeted `WidgetFamilyKind` for sizing overflow,
 /// Lock Screen padding mistakes, cramped grids, broken badge/button contracts, unpadded Liquid Glass
 /// surfaces, and unresolved offline `sampleJSON` tokens.
 public struct FichaLayoutAuditor: Sendable {
     private static let missingSentinel = "__FICHA_AUDIT_MISSING_TOKEN__"
+    private static let templateEngine = FichaTemplateEngine()
     private static let reportEncoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -193,11 +21,14 @@ public struct FichaLayoutAuditor: Sendable {
         let families = targetFamilies(for: document)
         let sampleData = sampleDataForAudit(of: document)
         let hasSampleSource = document.dataSource?.sampleJSON != nil
+        var pathStack: [Int] = []
+        pathStack.reserveCapacity(8)
 
         for family in families {
             let root = document.resolvedRoot(for: family)
             let policy = FichaFamilySizingPolicy.policy(for: family)
             auditRootPadding(root, document: document, family: family, policy: policy, findings: &findings)
+            pathStack.removeAll(keepingCapacity: true)
             inspectNode(
                 root,
                 document: document,
@@ -205,7 +36,7 @@ public struct FichaLayoutAuditor: Sendable {
                 policy: policy,
                 rootPadding: root.modifiers?.padding ?? 0,
                 ancestorPadding: 0,
-                path: [],
+                path: &pathStack,
                 sampleData: sampleData,
                 hasSampleSource: hasSampleSource,
                 findings: &findings
@@ -272,6 +103,7 @@ public struct FichaLayoutAuditor: Sendable {
     private func targetFamilies(for document: WidgetDocument) -> [WidgetFamilyKind] {
         var result: [WidgetFamilyKind] = [document.family]
         if let layouts = document.familyLayouts {
+            result.reserveCapacity(1 + layouts.count)
             for candidate in WidgetFamilyKind.allCases where candidate != document.family && layouts[candidate] != nil {
                 result.append(candidate)
             }
@@ -332,7 +164,7 @@ public struct FichaLayoutAuditor: Sendable {
         policy: FichaFamilySizingPolicy,
         rootPadding: Double,
         ancestorPadding: Double,
-        path: [Int],
+        path: inout [Int],
         sampleData: [String: Any],
         hasSampleSource: Bool,
         findings: inout [FichaLayoutFinding]
@@ -412,23 +244,20 @@ public struct FichaLayoutAuditor: Sendable {
         }
 
         // 5. Badge text contract (renderer renders `node.text`, NOT `node.label`)
-        if node.type == .badge {
-            let trimmedText = (node.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmedText.isEmpty {
-                let hasOrphanLabel = !(node.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                let detail = hasOrphanLabel
-                    ? "Badge sets `label` without `text`; FichaNodeRenderer renders `node.text` so the badge text will appear blank."
-                    : "Badge has empty `text`."
-                findings.append(FichaLayoutFinding(
-                    documentID: document.id,
-                    documentName: document.name,
-                    family: family,
-                    rule: .badgeMissingText,
-                    severity: .warning,
-                    nodePath: path,
-                    message: detail
-                ))
-            }
+        if node.type == .badge, Self.isBlank(node.text) {
+            let hasOrphanLabel = !Self.isBlank(node.label)
+            let detail = hasOrphanLabel
+                ? "Badge sets `label` without `text`; FichaNodeRenderer renders `node.text` so the badge text will appear blank."
+                : "Badge has empty `text`."
+            findings.append(FichaLayoutFinding(
+                documentID: document.id,
+                documentName: document.name,
+                family: family,
+                rule: .badgeMissingText,
+                severity: .warning,
+                nodePath: path,
+                message: detail
+            ))
         }
 
         // 6. Gauge contract
@@ -505,7 +334,7 @@ public struct FichaLayoutAuditor: Sendable {
 
         // 9. Chart & sparkline series contract
         if node.type == .chart || node.type == .sparkline {
-            let hasKey = !(node.valuesKey ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let hasKey = !Self.isBlank(node.valuesKey)
             let values = node.values ?? []
             if !hasKey && values.isEmpty {
                 findings.append(FichaLayoutFinding(
@@ -541,8 +370,7 @@ public struct FichaLayoutAuditor: Sendable {
         }
 
         // 10. Image node URL contract
-        if node.type == .image,
-           (node.imageURL ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if node.type == .image, Self.isBlank(node.imageURL) {
             findings.append(FichaLayoutFinding(
                 documentID: document.id,
                 documentName: document.name,
@@ -557,7 +385,7 @@ public struct FichaLayoutAuditor: Sendable {
         // 11. Webhook button action contract
         if node.type == .button,
            node.action?.type == .webhook,
-           (node.action?.webhookURL ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+           Self.isBlank(node.action?.webhookURL) {
             findings.append(FichaLayoutFinding(
                 documentID: document.id,
                 documentName: document.name,
@@ -581,20 +409,24 @@ public struct FichaLayoutAuditor: Sendable {
             )
         }
 
-        let nextAncestorPadding = ancestorPadding + nodePadding
-        for (index, child) in (node.children ?? []).enumerated() {
-            inspectNode(
-                child,
-                document: document,
-                family: family,
-                policy: policy,
-                rootPadding: rootPadding,
-                ancestorPadding: nextAncestorPadding,
-                path: path + [index],
-                sampleData: sampleData,
-                hasSampleSource: hasSampleSource,
-                findings: &findings
-            )
+        if let children = node.children, !children.isEmpty {
+            let nextAncestorPadding = ancestorPadding + nodePadding
+            for index in children.indices {
+                path.append(index)
+                inspectNode(
+                    children[index],
+                    document: document,
+                    family: family,
+                    policy: policy,
+                    rootPadding: rootPadding,
+                    ancestorPadding: nextAncestorPadding,
+                    path: &path,
+                    sampleData: sampleData,
+                    hasSampleSource: hasSampleSource,
+                    findings: &findings
+                )
+                path.removeLast()
+            }
         }
     }
 
@@ -606,43 +438,60 @@ public struct FichaLayoutAuditor: Sendable {
         sampleData: [String: Any],
         findings: inout [FichaLayoutFinding]
     ) {
-        let engine = FichaTemplateEngine()
-        let fields = [node.text, node.label, node.valueTemplate, node.targetDate, node.imageURL].compactMap { $0 }
-        for field in fields where field.contains("{{") {
-            for rawToken in extractTokens(from: field) {
-                if rawToken.contains("|") { continue }
-                let trimmed = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty
-                    || trimmed.hasPrefix("date.")
-                    || trimmed.hasPrefix("countdown.")
-                    || trimmed.hasPrefix("state.") {
-                    continue
-                }
-                let probed = engine.render("{{\(trimmed)|\(Self.missingSentinel)}}", data: sampleData)
-                if probed == Self.missingSentinel {
-                    findings.append(FichaLayoutFinding(
-                        documentID: document.id,
-                        documentName: document.name,
-                        family: family,
-                        rule: .unresolvedSampleToken,
-                        severity: .warning,
-                        nodePath: path,
-                        message: "Token '{{\(trimmed)}}' does not resolve in offline sampleJSON."
-                    ))
-                }
-            }
+        if let text = node.text {
+            auditTemplateField(text, document: document, family: family, path: path, sampleData: sampleData, findings: &findings)
+        }
+        if let label = node.label {
+            auditTemplateField(label, document: document, family: family, path: path, sampleData: sampleData, findings: &findings)
+        }
+        if let valueTemplate = node.valueTemplate {
+            auditTemplateField(valueTemplate, document: document, family: family, path: path, sampleData: sampleData, findings: &findings)
+        }
+        if let targetDate = node.targetDate {
+            auditTemplateField(targetDate, document: document, family: family, path: path, sampleData: sampleData, findings: &findings)
+        }
+        if let imageURL = node.imageURL {
+            auditTemplateField(imageURL, document: document, family: family, path: path, sampleData: sampleData, findings: &findings)
         }
     }
 
-    private func extractTokens(from template: String) -> [String] {
-        var tokens: [String] = []
-        var searchStart = template.startIndex
-        while let open = template.range(of: "{{", range: searchStart..<template.endIndex),
-              let close = template.range(of: "}}", range: open.upperBound..<template.endIndex) {
-            tokens.append(String(template[open.upperBound..<close.lowerBound]))
-            searchStart = close.upperBound
+    private func auditTemplateField(
+        _ field: String,
+        document: WidgetDocument,
+        family: WidgetFamilyKind,
+        path: [Int],
+        sampleData: [String: Any],
+        findings: inout [FichaLayoutFinding]
+    ) {
+        guard let firstOpen = field.range(of: "{{") else { return }
+        var nextOpen: Range<String.Index>? = firstOpen
+
+        while let open = nextOpen,
+              let close = field.range(of: "}}", range: open.upperBound..<field.endIndex) {
+            let rawToken = field[open.upperBound..<close.lowerBound]
+            nextOpen = field.range(of: "{{", range: close.upperBound..<field.endIndex)
+
+            if rawToken.contains("|") { continue }
+            let trimmed = Self.trimWhitespace(rawToken)
+            if trimmed.isEmpty
+                || trimmed.hasPrefix("date.")
+                || trimmed.hasPrefix("countdown.")
+                || trimmed.hasPrefix("state.") {
+                continue
+            }
+            let probed = Self.templateEngine.render("{{\(trimmed)|\(Self.missingSentinel)}}", data: sampleData)
+            if probed == Self.missingSentinel {
+                findings.append(FichaLayoutFinding(
+                    documentID: document.id,
+                    documentName: document.name,
+                    family: family,
+                    rule: .unresolvedSampleToken,
+                    severity: .warning,
+                    nodePath: path,
+                    message: "Token '{{\(trimmed)}}' does not resolve in offline sampleJSON."
+                ))
+            }
         }
-        return tokens
     }
 
     private func sampleDataForAudit(of document: WidgetDocument) -> [String: Any] {
@@ -669,5 +518,24 @@ public struct FichaLayoutAuditor: Sendable {
         default:
             return false
         }
+    }
+
+    private static func isBlank(_ string: String?) -> Bool {
+        guard let string else { return true }
+        return string.allSatisfy { $0.isWhitespace || $0.isNewline }
+    }
+
+    private static func trimWhitespace(_ slice: Substring) -> Substring {
+        var start = slice.startIndex
+        while start < slice.endIndex, slice[start].isWhitespace || slice[start].isNewline {
+            start = slice.index(after: start)
+        }
+        var end = slice.endIndex
+        while end > start {
+            let prev = slice.index(before: end)
+            if !slice[prev].isWhitespace && !slice[prev].isNewline { break }
+            end = prev
+        }
+        return slice[start..<end]
     }
 }
