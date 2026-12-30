@@ -20,10 +20,21 @@ struct FichaApp: App {
 
 struct ContentView: View {
     @Bindable var store: FichaStore
+    @Environment(\.openURL) private var openURL
     private let screenshotConfig: FichaScreenshotConfig
     @State private var selectedTab: AppTab
     /// Shared document selection between My Widgets, Gallery Customize, and the Customizer tab.
     @State private var activeWidgetID: UUID?
+    /// The widgets whose Customizer and My Widgets drafts differ from the saved copy.
+    @State private var unsavedCustomizerID: UUID?
+    @State private var unsavedDetailID: UUID?
+    @State private var deepLinkPrompt: DeepLinkPrompt?
+
+    /// A widget tap that needs the user's say-so before it takes effect.
+    private enum DeepLinkPrompt {
+        case openURL(URL)
+        case discardEdits(opening: UUID, editor: AppTab)
+    }
 
     enum AppTab: Hashable {
         case gallery
@@ -65,7 +76,9 @@ struct ContentView: View {
             }
             .tag(AppTab.gallery)
 
-            MyWidgetsView(store: store, selectedID: $activeWidgetID)
+            MyWidgetsView(store: store, selectedID: $activeWidgetID) { id, hasUnsavedChanges in
+                unsavedDetailID = hasUnsavedChanges ? id : nil
+            }
                 .tabItem {
                     Label("My Widgets", systemImage: "rectangle.stack.fill")
                 }
@@ -74,7 +87,9 @@ struct ContentView: View {
             NavigationStack {
                 if let customizerDocument {
                     // `.id` rebuilds the editor when the selected document changes; its draft state is seeded once in `init`.
-                    WidgetEditorView(store: store, document: customizerDocument)
+                    WidgetEditorView(store: store, document: customizerDocument) { hasUnsavedChanges in
+                        unsavedCustomizerID = hasUnsavedChanges ? customizerDocument.id : nil
+                    }
                         .id(customizerDocument.id)
                 } else {
                     ContentUnavailableView {
@@ -116,6 +131,88 @@ struct ContentView: View {
                 activeWidgetID = screenshotConfig.matchingDocument(in: store.documents)?.id
                     ?? store.documents.first?.id
             }
+        }
+        .onOpenURL { handleDeepLink($0) }
+        .alert(
+            deepLinkPromptTitle,
+            isPresented: Binding(get: { deepLinkPrompt != nil }, set: { if !$0 { deepLinkPrompt = nil } }),
+            presenting: deepLinkPrompt
+        ) { prompt in
+            switch prompt {
+            case .openURL(let destination):
+                Button("Open") { openURL(destination) }
+                Button("Cancel", role: .cancel) {}
+            case .discardEdits(let id, let editor):
+                Button("Discard Changes", role: .destructive) { edit(id) }
+                Button("Keep Editing", role: .cancel) { selectedTab = editor }
+            }
+        } message: { prompt in
+            switch prompt {
+            case .openURL(let destination):
+                Text(String(destination.absoluteString.prefix(200)))
+            case .discardEdits:
+                Text("Opening the tapped widget discards your unsaved edits.")
+            }
+        }
+        #if os(macOS)
+        // Route widget taps to the existing window instead of opening a new one per tap.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        #endif
+    }
+
+    /// Handles `widgetURL` and `Link` taps, which WidgetKit always delivers to the containing app.
+    private func handleDeepLink(_ url: URL) {
+        switch FichaDeepLink.route(url) {
+        case .editWidget(let id):
+            // The widget may show an unsaved fallback preset, or a document that has since been deleted.
+            guard store.document(id: id) != nil else {
+                selectedTab = .gallery
+                return
+            }
+            // Changing the selection rebuilds both editors, which would drop their drafts.
+            if let editor = editorLosingDraft(opening: id) {
+                deepLinkPrompt = .discardEdits(opening: id, editor: editor)
+            } else {
+                edit(id)
+            }
+        case .tab(let tab):
+            switch tab {
+            case .gallery: selectedTab = .gallery
+            case .myWidgets: selectedTab = .myWidgets
+            case .customizer: selectedTab = .customizer
+            case .settings: selectedTab = .settings
+            }
+        case .external(let destination):
+            if FichaDeepLink.requiresConfirmation(destination) {
+                deepLinkPrompt = .openURL(destination)
+            } else {
+                openURL(destination)
+            }
+        case .ignore:
+            break
+        }
+    }
+
+    /// The tab whose unsaved draft would be lost by opening the widget with `id`.
+    private func editorLosingDraft(opening id: UUID) -> AppTab? {
+        if let unsavedCustomizerID, unsavedCustomizerID == customizerDocument?.id, unsavedCustomizerID != id {
+            return .customizer
+        }
+        if let unsavedDetailID, unsavedDetailID == activeWidgetID, unsavedDetailID != id {
+            return .myWidgets
+        }
+        return nil
+    }
+
+    private func edit(_ id: UUID) {
+        activeWidgetID = id
+        selectedTab = .customizer
+    }
+
+    private var deepLinkPromptTitle: String {
+        switch deepLinkPrompt {
+        case .discardEdits: "Discard unsaved changes?"
+        case .openURL, nil: "Open this link?"
         }
     }
 

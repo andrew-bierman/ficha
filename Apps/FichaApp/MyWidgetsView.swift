@@ -8,6 +8,7 @@ struct MyWidgetsView: View {
     /// Selection is tracked by id (not by document value) so it survives edits, and is bound to the
     /// app-level `activeWidgetID` so Gallery Customize and the Customizer tab stay in sync.
     @Binding var selectedID: UUID?
+    private let onUnsavedChangesChange: (UUID, Bool) -> Void
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -50,9 +51,14 @@ struct MyWidgetsView: View {
         }
     }
 
-    init(store: FichaStore, selectedID: Binding<UUID?>) {
+    init(
+        store: FichaStore,
+        selectedID: Binding<UUID?>,
+        onUnsavedChangesChange: @escaping (UUID, Bool) -> Void = { _, _ in }
+    ) {
         self._store = Bindable(wrappedValue: store)
         self._selectedID = selectedID
+        self.onUnsavedChangesChange = onUnsavedChangesChange
     }
 
     var body: some View {
@@ -67,7 +73,9 @@ struct MyWidgetsView: View {
                 #endif
         } detail: {
             if let selectedID, let document = store.document(id: selectedID) {
-                WidgetEditorView(store: store, document: document)
+                WidgetEditorView(store: store, document: document) { hasUnsavedChanges in
+                    onUnsavedChangesChange(document.id, hasUnsavedChanges)
+                }
                     .id(document.id)
             } else {
                 ContentUnavailableView {
