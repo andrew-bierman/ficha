@@ -27,7 +27,17 @@
         "ipad-13": "APP_IPAD_PRO_3GEN_129"
       }
     },
-    "macos": {}
+    "macos": {
+      "metadata": {
+        "keywords": "desktop,notification center,clock,countdown,habit,tracker,dashboard,theme,studio,progress,json",
+        "promotional_text": "Design your own Mac desktop widgets with a live visual editor, or start from dozens of ready-to-use presets.",
+        "description": "Ficha lets you create and customize widgets for your Mac desktop and Notification Center.\n\n- Small, Medium, Large, and Extra Large widget sizes.\n- Dozens of ready-to-use presets across 9 categories: clocks, countdowns, daily habits, weather, finance, developer status, and more.\n- Live Visual Studio: edit layouts with instant previews, a layer tree, a component palette, and optional JSON editing for power users.\n- Interactive widgets: check off tasks, increment counters, and toggle state directly from the desktop.\n- Smart live data: automatic dates, countdowns, progress rings, and scheduled updates throughout the day.",
+        "review_notes": "No account or sign-in is needed. To test: open Ficha, pick a preset in Gallery and choose Use Preset (or edit it in Customizer). Then open the desktop widget gallery (right-click the desktop, Edit Widgets), add a Ficha widget, right-click it, choose Edit, and pick the saved design. Network access is only used by presets or designs that load live data or images from a URL."
+      },
+      "screenshots": {
+        "macos": "APP_DESKTOP"
+      }
+    }
   },
   "content_rights": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
   "screenshots_dir": "docs/app-store/screenshots"
