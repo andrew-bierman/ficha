@@ -181,4 +181,40 @@ final class FichaLayoutAuditorTests: XCTestCase {
             "Built-in catalog has blocking sizing errors: \(blockingErrors.map { "\($0.documentName) [\($0.family.rawValue)]: \($0.message)" })"
         )
     }
+
+    func testCatchesChartImageAndWebhookViolationsAndExportsJSONReport() throws {
+        let doc = WidgetDocument(
+            name: "Media & Chart Bugs",
+            family: .medium,
+            root: WidgetNode(
+                type: .vstack,
+                children: [
+                    WidgetNode(type: .chart, chartType: .bar),
+                    WidgetNode(type: .sparkline, values: [1.0, .nan]),
+                    WidgetNode(type: .image),
+                    WidgetNode(
+                        type: .button,
+                        systemName: "link",
+                        label: "Open",
+                        action: WidgetNodeAction(type: .webhook)
+                    )
+                ],
+                modifiers: WidgetNodeModifiers(padding: 14)
+            )
+        )
+
+        let report = auditor.auditReport([doc])
+        XCTAssertEqual(report.totalDocuments, 1)
+        XCTAssertEqual(report.cleanDocuments, 0)
+        XCTAssertEqual(report.errorCount, 2)
+        XCTAssertEqual(report.warningCount, 2)
+        XCTAssertEqual(report.findingsByRule[FichaLayoutRule.chartInvalid.rawValue], 2)
+        XCTAssertEqual(report.findingsByRule[FichaLayoutRule.imageMissingURL.rawValue], 1)
+        XCTAssertEqual(report.findingsByRule[FichaLayoutRule.actionMissingURL.rawValue], 1)
+
+        let json = try auditor.jsonReport([doc])
+        let data = try XCTUnwrap(json.data(using: .utf8))
+        let decoded = try JSONDecoder().decode(FichaLayoutAuditReport.self, from: data)
+        XCTAssertEqual(decoded, report)
+    }
 }

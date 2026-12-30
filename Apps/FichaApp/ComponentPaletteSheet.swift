@@ -230,6 +230,8 @@ struct ComponentPaletteSheet: View {
     let onSelect: (WidgetNode) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     @State private var searchText = ""
 
     private var sections: [FilteredPaletteSection] {
@@ -257,6 +259,13 @@ struct ComponentPaletteSheet: View {
                         Label("No Components Found", systemImage: "magnifyingglass")
                     } description: {
                         Text("Try another component name, such as text, gauge, or button.")
+                    } actions: {
+                        if !searchText.isEmpty {
+                            Button("Clear Search", systemImage: "xmark.circle") {
+                                searchText = ""
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
                     }
                 } else {
                     ForEach(sections) { section in
@@ -273,11 +282,13 @@ struct ComponentPaletteSheet: View {
             .navigationTitle("Add Component")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             #endif
             .searchable(text: $searchText, prompt: "Search components")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done", systemImage: "checkmark") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
                 }
             }
             .duoDisableVerticalToolbar()
@@ -285,15 +296,19 @@ struct ComponentPaletteSheet: View {
     }
 
     private func row(for type: WidgetNodeType) -> some View {
-        Button {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return Button {
             onSelect(ComponentPaletteCatalog.defaultNode(for: type))
             dismiss()
         } label: {
-            HStack(spacing: 12) {
+            layout {
                 Image(systemName: ComponentPaletteCatalog.systemImage(for: type))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.tint)
-                    .frame(width: 24)
+                    .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : iconWidth, alignment: .center)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ComponentPaletteCatalog.displayName(for: type))
                         .font(.body.weight(.medium))
@@ -302,8 +317,8 @@ struct ComponentPaletteSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 2)
             .contentShape(Rectangle())
         }

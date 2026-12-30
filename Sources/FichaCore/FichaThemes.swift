@@ -293,6 +293,14 @@ public enum WidgetThemeResolver {
 public final class FichaThemeStore {
     nonisolated static let storageKey = "ficha.widget.themes.v1"
 
+    private static let decoder = JSONDecoder()
+    private static let encoder = JSONEncoder()
+    private static let prettyEncoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return encoder
+    }()
+
     public private(set) var customThemes: [WidgetTheme] = []
     private let defaults: UserDefaults
 
@@ -316,8 +324,7 @@ public final class FichaThemeStore {
         guard let data = defaults.data(forKey: Self.storageKey) else {
             return []
         }
-        let decoder = JSONDecoder()
-        guard let decoded = try? decoder.decode([WidgetTheme].self, from: data) else {
+        guard let decoded = try? Self.decoder.decode([WidgetTheme].self, from: data) else {
             return []
         }
         self.customThemes = decoded
@@ -326,8 +333,7 @@ public final class FichaThemeStore {
 
     @discardableResult
     public func saveThemes(_ themes: [WidgetTheme]) -> Bool {
-        let encoder = JSONEncoder()
-        guard let data = try? encoder.encode(themes) else { return false }
+        guard let data = try? Self.encoder.encode(themes) else { return false }
         self.customThemes = themes
         defaults.set(data, forKey: Self.storageKey)
         return true
@@ -349,9 +355,7 @@ public final class FichaThemeStore {
     }
 
     public func exportJSON(_ theme: WidgetTheme) throws -> String {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(theme)
+        let data = try Self.prettyEncoder.encode(theme)
         return String(decoding: data, as: UTF8.self)
     }
 
@@ -359,7 +363,7 @@ public final class FichaThemeStore {
         guard let data = json.data(using: .utf8) else {
             throw FichaValidationError.invalidJSON("Unable to encode string as UTF-8.")
         }
-        let theme = try JSONDecoder().decode(WidgetTheme.self, from: data)
+        let theme = try Self.decoder.decode(WidgetTheme.self, from: data)
         let errors = FichaValidator().validateTheme(theme)
         if let firstError = errors.first {
             throw firstError

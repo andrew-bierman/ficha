@@ -211,4 +211,30 @@ final class FichaValidatorTests: XCTestCase {
         let errors = validator.validate(doc)
         XCTAssertTrue(errors.contains(.invalidGridColumns(99)))
     }
+
+    func testValidateJSONRejectsOversizedInputAndUnknownNodeType() {
+        let oversized = String(repeating: " ", count: FichaValidator.maxInputBytes + 1)
+        if case .failure(let failure) = validator.validateJSON(oversized) {
+            XCTAssertTrue(failure.errors.contains {
+                if case .inputTooLarge = $0 { return true }
+                return false
+            })
+        } else {
+            XCTFail("Expected inputTooLarge failure")
+        }
+
+        let unknownNodeJSON = """
+        {
+          "id": "11111111-1111-1111-1111-111111111199",
+          "name": "Bad Node",
+          "family": "small",
+          "root": { "id": "n1", "type": "nonExistentWidgetNode" }
+        }
+        """
+        if case .failure(let failure) = validator.validateJSON(unknownNodeJSON) {
+            XCTAssertTrue(failure.errors.contains(.unknownNodeType("nonExistentWidgetNode")))
+        } else {
+            XCTFail("Expected unknownNodeType failure")
+        }
+    }
 }

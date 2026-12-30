@@ -9,46 +9,56 @@ public struct FichaDataFetcher: Sendable {
     public static let maxHeaders = 10
     private static let forbiddenHeaders: Set<String> = ["host", "content-length", "connection", "transfer-encoding"]
 
+    /// Top-level payload key holding `fetchedAt` (ISO-8601) and `stale` for remote data, e.g. `{{ficha.fetchedAt}}`.
+    static let freshnessKey = "ficha"
+
+    /// Statuses that refuse this request (credentials revoked, resource gone), as opposed to a service that is
+    /// unwell or unreachable. The last successful response is not served for these.
+    private static let refusedStatuses: Set<Int> = [401, 403, 404, 410]
+
     private let stateStore: FichaStateStore
+    private let payloadCache: FichaPayloadCache?
     private let configurationFactory: (@Sendable () -> URLSessionConfiguration)?
 
     public init(stateStore: FichaStateStore = .shared) {
         self.stateStore = stateStore
+        self.payloadCache = FichaPayloadCache.shared
         self.configurationFactory = nil
     }
 
-    init(stateStore: FichaStateStore = .shared, configurationFactory: (@Sendable () -> URLSessionConfiguration)?) {
+    init(
+        stateStore: FichaStateStore = .shared,
+        payloadCache: FichaPayloadCache? = nil,
+        configurationFactory: (@Sendable () -> URLSessionConfiguration)?
+    ) {
         self.stateStore = stateStore
+        self.payloadCache = payloadCache
         self.configurationFactory = configurationFactory
     }
 
     /// Fetches JSON for `dataSource`, falling back to `sampleJSON`, and merges interactive `state` values.
-    /// - Parameter allowNetwork: pass `false` (e.g. for widget-gallery previews) to use only `sampleJSON`.
-    public func fetchData(for dataSource: WidgetDataSource?, allowNetwork: Bool = true) async -> [String: Any] {
+    /// Remote payloads also carry a `ficha` object with `fetchedAt` and `stale`, unless the response defines that key.
+    /// - Parameters:
+    ///   - allowNetwork: pass `false` (e.g. for widget-gallery previews) to use only `sampleJSON`.
+    ///   - allowStaleCache: pass `true` to use the last successful response before `sampleJSON` when the request
+    ///     fails. Leave it `false` where the caller needs to see the failure (e.g. the in-app Test Fetch).
+    public func fetchData(
+        for dataSource: WidgetDataSource?,
+        allowNetwork: Bool = true,
+        allowStaleCache: Bool = false
+    ) async -> [String: Any] {
         var payload: [String: Any] = [:]
 
         if let dataSource {
-            if allowNetwork, let url = dataSource.url.flatMap(FichaURLPolicy.remoteURL(from:)) {
-                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: FichaNetwork.requestTimeout)
-                for (key, value) in (dataSource.headers ?? [:]).prefix(Self.maxHeaders) {
-                    let name = key.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !name.isEmpty, !Self.forbiddenHeaders.contains(name.lowercased()) else { continue }
-                    request.setValue(value, forHTTPHeaderField: name)
-                }
-                if let result = await FichaNetwork.fetch(
-                    request,
-                    maxBytes: FichaNetwork.maxJSONBytes,
-                    configuration: configurationFactory?()
-                ),
-                   let dict = try? JSONSerialization.jsonObject(with: result.data) as? [String: Any] {
-                    payload = dict
-                }
+            if allowNetwork,
+               let url = dataSource.url.flatMap(FichaURLPolicy.remoteURL(from:)),
+               let remote = await fetchRemotePayload(url: url, headers: dataSource.headers, allowStaleCache: allowStaleCache) {
+                payload = remote
             }
 
             if payload.isEmpty,
                let sample = dataSource.sampleJSON,
-               let data = sample.data(using: .utf8),
-               let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+               let dict = Self.jsonObject(from: Data(sample.utf8)) {
                 payload = dict
             }
         }
@@ -65,9 +75,63 @@ public struct FichaDataFetcher: Sendable {
         return payload
     }
 
+    /// Requests a JSON object and remembers it. When the request fails and `allowStaleCache` is set, returns the
+    /// last remembered response for the same URL and headers instead.
+    private func fetchRemotePayload(
+        url: URL,
+        headers: [String: String]?,
+        allowStaleCache: Bool
+    ) async -> [String: Any]? {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: FichaNetwork.requestTimeout)
+        // Sorted so the forwarded subset, and with it the cache key, is the same on every reload.
+        for (key, value) in (headers ?? [:]).sorted(by: { $0.key < $1.key }).prefix(Self.maxHeaders) {
+            let name = key.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty, !Self.forbiddenHeaders.contains(name.lowercased()) else { continue }
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        let cacheKey = FichaPayloadCache.jsonKey(url: url, headers: request.allHTTPHeaderFields ?? [:])
+
+        let response = await FichaNetwork.perform(
+            request,
+            maxBytes: FichaNetwork.maxJSONBytes,
+            configuration: configurationFactory?()
+        )
+        if let result = response.result,
+           let payload = Self.jsonObject(from: result.data) {
+            let now = Date()
+            payloadCache?.store(result.data, for: cacheKey, now: now)
+            payloadCache?.prune(now: now)
+            return Self.addingFreshness(to: payload, fetchedAt: now, stale: false)
+        }
+
+        guard allowStaleCache,
+              !Self.isRefusal(response.status),
+              let entry = payloadCache?.load(key: cacheKey),
+              let payload = Self.jsonObject(from: entry.data) else {
+            return nil
+        }
+        return Self.addingFreshness(to: payload, fetchedAt: entry.storedAt, stale: true)
+    }
+
+    private static func isRefusal(_ status: Int?) -> Bool {
+        status.map(refusedStatuses.contains) ?? false
+    }
+
+    private static func jsonObject(from data: Data) -> [String: Any]? {
+        try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    /// An empty payload stays empty so it still falls back to `sampleJSON`.
+    private static func addingFreshness(to payload: [String: Any], fetchedAt: Date, stale: Bool) -> [String: Any] {
+        guard !payload.isEmpty, payload[freshnessKey] == nil else { return payload }
+        var payload = payload
+        payload[freshnessKey] = ["fetchedAt": fetchedAt.ISO8601Format(), "stale": stale] as [String: Any]
+        return payload
+    }
+
     /// Fetches both JSON data and any remote images referenced by `image` nodes in `document`.
     /// Static image URLs (without `{{...}}` templates) are prefetched concurrently with JSON data
-    /// to cut end-to-end timeline refresh latency.
+    /// to cut end-to-end timeline refresh latency. Failed requests fall back to the last successful response.
     public func fetchWidgetPayload(
         for document: WidgetDocument,
         allowNetwork: Bool = true
@@ -81,7 +145,7 @@ public struct FichaDataFetcher: Sendable {
         let allowedStatic = Self.allowedImageTargets(from: classified.staticURLs, limit: Self.maxPrefetchedImages)
 
         async let staticImages = fetchImageTargets(allowedStatic)
-        let data = await fetchData(for: document.dataSource, allowNetwork: true)
+        let data = await fetchData(for: document.dataSource, allowNetwork: true, allowStaleCache: true)
         var images = await staticImages
 
         guard !classified.templatedRawURLs.isEmpty else {
@@ -169,22 +233,28 @@ public struct FichaDataFetcher: Sendable {
         )
     }
 
+    /// Downloads `targets` concurrently, using the last successful download for any that fail.
     private func fetchImageTargets(_ targets: [(String, URL)]) async -> [String: Data] {
         guard !targets.isEmpty else { return [:] }
         let makeConfiguration = configurationFactory
+        let payloadCache = self.payloadCache
+        defer { payloadCache?.prune() }
 
         return await withTaskGroup(of: (String, Data?).self, returning: [String: Data].self) { group in
             for (urlString, url) in targets {
                 group.addTask {
+                    let cacheKey = FichaPayloadCache.imageKey(url: url)
                     let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: FichaNetwork.requestTimeout)
-                    guard let result = await FichaNetwork.fetch(
+                    let response = await FichaNetwork.perform(
                         request,
                         maxBytes: FichaNetwork.maxImageBytes,
                         configuration: makeConfiguration?()
-                    ),
-                          !result.data.isEmpty else {
-                        return (urlString, nil)
+                    )
+                    guard let result = response.result, !result.data.isEmpty else {
+                        let cached = Self.isRefusal(response.status) ? nil : payloadCache?.load(key: cacheKey)?.data
+                        return (urlString, cached)
                     }
+                    payloadCache?.store(result.data, for: cacheKey)
                     return (urlString, result.data)
                 }
             }

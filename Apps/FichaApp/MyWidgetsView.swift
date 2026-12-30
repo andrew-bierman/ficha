@@ -8,6 +8,9 @@ struct MyWidgetsView: View {
     /// Selection is tracked by id (not by document value) so it survives edits, and is bound to the
     /// app-level `activeWidgetID` so Gallery Customize and the Customizer tab stay in sync.
     @Binding var selectedID: UUID?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     @State private var showingImportSheet = false
     @State private var importJSONText = ""
     @State private var importError: String?
@@ -33,14 +36,24 @@ struct MyWidgetsView: View {
                 WidgetEditorView(store: store, document: document)
                     .id(document.id)
             } else {
-                ContentUnavailableView(
-                    "Select a Widget",
-                    systemImage: "rectangle.stack",
-                    description: Text("Choose a widget from the sidebar or create a new one.")
-                )
+                ContentUnavailableView {
+                    Label("Select a Widget", systemImage: "rectangle.stack")
+                } description: {
+                    Text("Choose a widget from the sidebar or create a new one.")
+                } actions: {
+                    Button("New Blank Widget", systemImage: "plus", action: addBlankWidget)
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
         .navigationSplitViewStyle(.balanced)
+        #if os(iOS)
+        .onChange(of: horizontalSizeClass) { _, newSizeClass in
+            if newSizeClass == .regular, selectedID == nil {
+                selectedID = store.documents.first?.id
+            }
+        }
+        #endif
         .sheet(isPresented: $showingImportSheet) { importSheet }
     }
 
@@ -52,15 +65,11 @@ struct MyWidgetsView: View {
                 WidgetRow(document: doc)
                     .tag(doc.id)
                     .contextMenu {
-                        Button {
+                        Button("Duplicate", systemImage: "plus.square.on.square") {
                             duplicate(doc)
-                        } label: {
-                            Label("Duplicate", systemImage: "plus.square.on.square")
                         }
-                        Button(role: .destructive) {
+                        Button("Delete", systemImage: "trash", role: .destructive) {
                             delete(ids: [doc.id])
-                        } label: {
-                            Label("Delete", systemImage: "trash")
                         }
                     }
             }
@@ -80,11 +89,12 @@ struct MyWidgetsView: View {
                 } description: {
                     Text("Create a blank widget, import JSON, or restore the starter presets.")
                 } actions: {
-                    Button("New Blank Widget", action: addBlankWidget)
+                    Button("New Blank Widget", systemImage: "plus", action: addBlankWidget)
                         .buttonStyle(.borderedProminent)
-                    Button("Restore Presets") {
+                    Button("Restore Presets", systemImage: "arrow.counterclockwise") {
                         store.restorePresets()
                         WidgetCenter.shared.reloadAllTimelines()
+                        AccessibilityNotification.Announcement("Default presets restored.").post()
                     }
                 }
             }
@@ -122,6 +132,7 @@ struct MyWidgetsView: View {
         } label: {
             Label("Add Widget", systemImage: "plus")
         }
+        .accessibilityHint(Text("Create a blank widget or import widget JSON"))
     }
 
     // MARK: Import
@@ -137,7 +148,8 @@ struct MyWidgetsView: View {
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         #endif
-                        .accessibilityLabel("Widget JSON")
+                        .accessibilityLabel(Text("Widget JSON"))
+                        .accessibilityHint(Text("Paste or enter a Ficha widget JSON document"))
 
                     PasteButton(payloadType: String.self) { strings in
                         if let pasted = strings.first {
@@ -145,54 +157,44 @@ struct MyWidgetsView: View {
                             importError = nil
                         }
                     }
+                    .accessibilityHint(Text("Pastes widget JSON from the clipboard"))
                 }
                 if let importError {
                     Section {
                         Label(importError, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.red)
-                            .font(.caption)
+                            .font(.footnote)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel(Text("Import error: \(importError)"))
                     }
                 }
             }
             .formStyle(.grouped)
+            #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
+            #endif
             .navigationTitle("Import JSON")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                #if os(iOS) && compiler(>=6.4)
-                if #available(iOS 27.0, *) {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", systemImage: "xmark") { showingImportSheet = false }
-                            .keyboardShortcut(.cancelAction)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Import", systemImage: "square.and.arrow.down", action: importJSON)
-                            .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            .keyboardShortcut(.defaultAction)
-                    }
-                } else {
-                    importSheetFallbackToolbar
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", systemImage: "xmark") { showingImportSheet = false }
+                        .keyboardShortcut(.cancelAction)
                 }
-                #else
-                importSheetFallbackToolbar
-                #endif
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Import", systemImage: "square.and.arrow.down", action: importJSON)
+                        .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+            .duoDisableVerticalToolbar()
+            .task(id: importError) {
+                guard let importError else { return }
+                AccessibilityNotification.Announcement("Import error: \(importError)").post()
             }
         }
         .formPresentationSizing()
-    }
-
-    @ToolbarContentBuilder
-    private var importSheetFallbackToolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel", systemImage: "xmark") { showingImportSheet = false }
-                .keyboardShortcut(.cancelAction)
-        }
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Import", systemImage: "square.and.arrow.down", action: importJSON)
-                .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .keyboardShortcut(.defaultAction)
-        }
     }
 
     private func importJSON() {
@@ -261,14 +263,15 @@ struct MyWidgetsView: View {
 
 private struct WidgetRow: View {
     let document: WidgetDocument
+    @ScaledMetric(relativeTo: .headline) private var barWidth: CGFloat = 10
     @ScaledMetric(relativeTo: .headline) private var barHeight: CGFloat = 36
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            Capsule(style: .continuous)
                 .fill(Color(hex: document.resolvedAccentHex) ?? .accentColor)
-                .frame(width: 10, height: barHeight)
+                .frame(width: min(barWidth, 14), height: barHeight)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -282,6 +285,7 @@ private struct WidgetRow: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(accessibilitySummary))
     }
 
     private var subtitleText: String {
@@ -290,5 +294,15 @@ private struct WidgetRow: View {
             return "\(base) · \(themeName)"
         }
         return base
+    }
+
+    private var accessibilitySummary: String {
+        let minutes = document.refreshMinutes
+        let refreshText = minutes == 1 ? "refreshes every minute" : "refreshes every \(minutes) minutes"
+        var parts = [document.name, document.family.displayName, refreshText]
+        if let themeName = document.theme?.name, !themeName.isEmpty {
+            parts.append("\(themeName) theme")
+        }
+        return parts.joined(separator: ", ")
     }
 }

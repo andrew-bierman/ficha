@@ -26,7 +26,16 @@ enum FichaNetwork {
     /// Reads in OS-sized `Data` chunks (avoiding per-byte async iterator overhead) and cancels
     /// immediately on non-2xx status, oversized `Content-Length`, or exceeding `maxBytes`.
     static func fetch(_ request: URLRequest, maxBytes: Int, configuration: URLSessionConfiguration? = nil) async -> (data: Data, response: HTTPURLResponse)? {
-        guard let url = request.url, FichaURLPolicy.isAllowedRemoteURL(url) else { return nil }
+        await perform(request, maxBytes: maxBytes, configuration: configuration).result
+    }
+
+    /// `fetch`, also reporting the HTTP status the server answered with, or `nil` when it never answered.
+    static func perform(
+        _ request: URLRequest,
+        maxBytes: Int,
+        configuration: URLSessionConfiguration? = nil
+    ) async -> (result: (data: Data, response: HTTPURLResponse)?, status: Int?) {
+        guard let url = request.url, FichaURLPolicy.isAllowedRemoteURL(url) else { return (nil, nil) }
         let delegate: SessionDelegate
         let targetSession: URLSession
         if let configuration {
@@ -43,7 +52,7 @@ enum FichaNetwork {
         }
         let state = TransferState(maxBytes: maxBytes)
         let task = targetSession.dataTask(with: request)
-        return await withTaskCancellationHandler {
+        let result: (data: Data, response: HTTPURLResponse)? = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 state.setContinuation(continuation)
                 delegate.register(taskID: task.taskIdentifier, state: state)
@@ -52,6 +61,7 @@ enum FichaNetwork {
         } onCancel: {
             task.cancel()
         }
+        return (result, state.statusCode)
     }
 
     /// Fire-and-forget webhook delivery. Returns `true` on a 2xx response. Invalid, non-https, or
@@ -80,6 +90,7 @@ enum FichaNetwork {
         private let maxBytes: Int
         private var continuation: CheckedContinuation<(data: Data, response: HTTPURLResponse)?, Never>?
         private var response: HTTPURLResponse?
+        private var receivedStatus: Int?
         private var buffer = Data()
         private var finished = false
 
@@ -93,9 +104,16 @@ enum FichaNetwork {
             lock.unlock()
         }
 
+        var statusCode: Int? {
+            lock.lock()
+            defer { lock.unlock() }
+            return receivedStatus
+        }
+
         func acceptResponse(_ http: HTTPURLResponse) -> Bool {
             lock.lock()
             defer { lock.unlock() }
+            receivedStatus = http.statusCode
             guard (200..<300).contains(http.statusCode), http.expectedContentLength <= Int64(maxBytes) else {
                 return false
             }
