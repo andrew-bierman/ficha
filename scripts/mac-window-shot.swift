@@ -1,19 +1,28 @@
-// Usage: swift mac-window-shot.swift <pid> <out.png>
+// Usage: swift mac-window-shot.swift <pid> <out.png> | --display
 // Captures the process's largest window and flattens it to an opaque PNG (ASC rejects alpha).
 import AppKit
 
+// `--display` instead of a pid resizes the runner's display, which can default to 1024x768.
+if CommandLine.arguments[1] == "--display" {
+    let display = CGMainDisplayID()
+    if CGDisplayPixelsWide(display) < 1440 || CGDisplayPixelsHigh(display) < 932 {
+        let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []
+        guard let mode = modes.filter({ $0.width >= 1440 && $0.height >= 932 }).min(by: { $0.width < $1.width })
+        else { fatalError("no display mode fits 1440x900: \(modes.map { "\($0.width)x\($0.height)" })") }
+        // A plain mode change reverts when this process exits.
+        var config: CGDisplayConfigRef?
+        CGBeginDisplayConfiguration(&config)
+        CGConfigureDisplayWithDisplayMode(config, display, mode, nil)
+        guard CGCompleteDisplayConfiguration(config, .forSession) == .success else {
+            fatalError("could not change the display mode")
+        }
+    }
+    print("Display: \(CGDisplayPixelsWide(display))x\(CGDisplayPixelsHigh(display))")
+    exit(0)
+}
+
 guard let pid = Int(CommandLine.arguments[1]) else { fatalError("bad pid") }
 let output = URL(fileURLWithPath: CommandLine.arguments[2])
-
-// Hosted runners can default to a display smaller than the 1440x900 window.
-let display = CGMainDisplayID()
-if CGDisplayPixelsWide(display) < 1440 || CGDisplayPixelsHigh(display) < 932 {
-    let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []
-    guard let mode = modes.filter({ $0.width >= 1440 && $0.height >= 932 }).min(by: { $0.width < $1.width })
-    else { fatalError("no display mode fits 1440x900: \(modes.map { "\($0.width)x\($0.height)" })") }
-    CGDisplaySetDisplayMode(display, mode, nil)
-    Thread.sleep(forTimeInterval: 3)
-}
 
 func largestWindow() -> (id: Int, width: Double, height: Double)? {
     let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
