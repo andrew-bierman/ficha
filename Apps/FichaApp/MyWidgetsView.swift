@@ -14,6 +14,7 @@ struct MyWidgetsView: View {
     #endif
     @State private var showingImportSheet = false
     @State private var importJSONText = ""
+    @State private var importOverwriteExisting = true
     @State private var importError: String?
     @State private var searchText = ""
     @State private var familyFilter: WidgetFamilyKind?
@@ -109,6 +110,11 @@ struct MyWidgetsView: View {
                     .contextMenu {
                         Button("Duplicate", systemImage: "plus.square.on.square") {
                             duplicate(doc)
+                        }
+                        if FichaTimelinePlanner.supportedFamilies(for: doc).count < WidgetFamilyKind.allCases.count {
+                            Button("Generate All 7 Sizes", systemImage: "square.grid.2x2.fill") {
+                                expandAllSizes(doc)
+                            }
                         }
                         Button("Delete", systemImage: "trash", role: .destructive) {
                             delete(ids: [doc.id])
@@ -248,9 +254,11 @@ struct MyWidgetsView: View {
     // MARK: Import
 
     private var importSheet: some View {
-        NavigationStack {
+        let isPackPayload = FichaCatalogPackCodec.looksLikePackJSON(importJSONText)
+        let decodedPack: FichaCatalogPack? = isPackPayload ? (try? FichaCatalogPackCodec().decode(importJSONText)) : nil
+        return NavigationStack {
             Form {
-                Section("Paste Widget JSON") {
+                Section("Paste Widget or Pack JSON") {
                     TextEditor(text: $importJSONText)
                         .font(.system(.caption, design: .monospaced))
                         .frame(minHeight: 220)
@@ -258,8 +266,8 @@ struct MyWidgetsView: View {
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         #endif
-                        .accessibilityLabel(Text("Widget JSON"))
-                        .accessibilityHint(Text("Paste or enter a Ficha widget JSON document"))
+                        .accessibilityLabel(Text("Widget or pack JSON"))
+                        .accessibilityHint(Text("Paste a Ficha widget JSON document or a .ficha-pack.json catalog pack"))
 
                     PasteButton(payloadType: String.self) { strings in
                         if let pasted = strings.first {
@@ -267,7 +275,39 @@ struct MyWidgetsView: View {
                             importError = nil
                         }
                     }
-                    .accessibilityHint(Text("Pastes widget JSON from the clipboard"))
+                    .accessibilityHint(Text("Pastes widget or pack JSON from the clipboard"))
+                }
+                if isPackPayload {
+                    Section("Catalog Pack") {
+                        if let decodedPack {
+                            let preflight = FichaCatalogPackCodec().preflight(decodedPack)
+                            LabeledContent("Pack", value: decodedPack.name)
+                            LabeledContent(
+                                "Contents",
+                                value: "\(decodedPack.documents.count) widgets · \(decodedPack.themes.count) themes"
+                            )
+                            LabeledContent("Sizing Health") {
+                                if preflight.isProductionReady {
+                                    Label("Production Ready", systemImage: "checkmark.seal.fill")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(.green)
+                                } else {
+                                    Label(
+                                        "\(preflight.layoutReport.errorCount)E · \(preflight.layoutReport.warningCount)W",
+                                        systemImage: "exclamationmark.triangle.fill"
+                                    )
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(preflight.layoutReport.errorCount > 0 ? .red : .orange)
+                                    .monospacedDigit()
+                                }
+                            }
+                        } else {
+                            Text("Detected .ficha-pack.json bundle. Tap Import to validate.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Toggle("Overwrite Existing Widgets", isOn: $importOverwriteExisting)
+                    }
                 }
                 if let importError {
                     Section {
@@ -283,7 +323,7 @@ struct MyWidgetsView: View {
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)
             #endif
-            .navigationTitle("Import JSON")
+            .navigationTitle(isPackPayload ? "Import Pack" : "Import JSON")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -293,9 +333,13 @@ struct MyWidgetsView: View {
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Import", systemImage: "square.and.arrow.down", action: importJSON)
-                        .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .keyboardShortcut(.defaultAction)
+                    Button(
+                        isPackPayload ? "Import Pack" : "Import",
+                        systemImage: "square.and.arrow.down",
+                        action: importJSON
+                    )
+                    .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .keyboardShortcut(.defaultAction)
                 }
             }
             .duoDisableVerticalToolbar()
@@ -309,10 +353,28 @@ struct MyWidgetsView: View {
 
     private func importJSON() {
         do {
-            let document = try store.importJSON(importJSONText)
-            WidgetCenter.shared.reloadAllTimelines()
-            selectedID = document.id
-            showingImportSheet = false
+            if FichaCatalogPackCodec.looksLikePackJSON(importJSONText) {
+                let summary = try FichaCatalogPackCodec().importPack(
+                    importJSONText,
+                    into: store,
+                    themeStore: FichaThemeStore(),
+                    overwriteExisting: importOverwriteExisting
+                )
+                WidgetCenter.shared.reloadAllTimelines()
+                if let firstID = summary.importedDocumentIDs.first {
+                    selectedID = firstID
+                }
+                let importedCount = summary.importedDocumentIDs.count
+                AccessibilityNotification.Announcement(
+                    "Imported \(importedCount) \(importedCount == 1 ? "widget" : "widgets") from \(summary.packName)."
+                ).post()
+                showingImportSheet = false
+            } else {
+                let document = try store.importJSON(importJSONText)
+                WidgetCenter.shared.reloadAllTimelines()
+                selectedID = document.id
+                showingImportSheet = false
+            }
         } catch {
             importError = error.localizedDescription
         }
@@ -462,6 +524,13 @@ struct MyWidgetsView: View {
         store.upsert(blank)
         WidgetCenter.shared.reloadAllTimelines()
         selectedID = blank.id
+    }
+
+    private func expandAllSizes(_ document: WidgetDocument) {
+        let expanded = FichaFamilyLayoutAdapter.expanding(document, overwriteExisting: false)
+        store.upsert(expanded)
+        WidgetCenter.shared.reloadAllTimelines()
+        selectedID = expanded.id
     }
 
     private func duplicate(_ document: WidgetDocument) {

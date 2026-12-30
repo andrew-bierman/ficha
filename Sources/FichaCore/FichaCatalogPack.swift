@@ -375,6 +375,21 @@ public struct FichaCatalogPackCodec: Sendable {
         )
     }
 
+    /// Returns `true` when `json` parses as a top-level JSON object carrying catalog pack fields
+    /// (`documents` array or `schemaVersion`), distinguishing `.ficha-pack.json` bundles from
+    /// single `WidgetDocument` specs.
+    public static func looksLikePackJSON(_ json: String) -> Bool {
+        let trimmed = json.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              trimmed.utf8.count <= maxPackBytes,
+              trimmed.first == "{",
+              let data = trimmed.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return false
+        }
+        return object["documents"] is [Any] || object["schemaVersion"] != nil
+    }
+
     /// Builds a curated showcase pack from `FichaPresets.catalog` and `FichaThemes.all`.
     public static func starterPack(
         name: String = "Ficha Liquid Glass Showcase",

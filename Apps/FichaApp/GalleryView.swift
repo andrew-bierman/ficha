@@ -11,6 +11,7 @@ struct GalleryView: View {
     @State private var addedToast: String?
     @State private var filter = FichaCatalogFilter()
     @State private var allSizesEntry: PresetCatalogEntry?
+    @State private var showingGlassShowcase = false
 
     private let catalogIndex = FichaCatalogIndex.shared
 
@@ -58,6 +59,18 @@ struct GalleryView: View {
             .frame(maxWidth: .infinity)
             .navigationTitle("Preset Gallery")
             .searchable(text: $filter.searchText, prompt: "Search presets")
+            .toolbar {
+                ToolbarItem(placement: .automatic) {
+                    Button("Showcase", systemImage: "sparkles.rectangle.stack") {
+                        showingGlassShowcase = true
+                    }
+                    .accessibilityHint(Text("Preview the curated Liquid Glass and StandBy widget showcase"))
+                }
+            }
+            .sheet(isPresented: $showingGlassShowcase) {
+                LiquidGlassShowcaseSheet()
+                    .formPresentationSizing()
+            }
             .sheet(item: $allSizesEntry) { entry in
                 PresetAllSizesPreviewSheet(
                     entry: entry,
@@ -590,6 +603,63 @@ private struct PresetAllSizesPreviewSheet: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+        }
+    }
+}
+
+private struct LiquidGlassShowcaseSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var backdrop: FichaCollageBackdrop = .wallpaper
+    @State private var isDarkAppearance = true
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    Picker("Backdrop", selection: $backdrop) {
+                        Text("Wallpaper").tag(FichaCollageBackdrop.wallpaper)
+                        Text("StandBy").tag(FichaCollageBackdrop.standBy)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityLabel(Text("Showcase backdrop"))
+
+                    if backdrop == .wallpaper {
+                        Picker("Appearance", selection: $isDarkAppearance) {
+                            Text("Dark").tag(true)
+                            Text("Light").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: 160)
+                        .accessibilityLabel(Text("Showcase appearance"))
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.top, 8)
+
+                ScrollView([.horizontal, .vertical]) {
+                    FichaLiquidGlassCollageView(
+                        colorScheme: isDarkAppearance ? .dark : .light,
+                        backdrop: backdrop
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .padding()
+                }
+            }
+            .navigationTitle("Liquid Glass Showcase")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .duoDisableVerticalToolbar()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark") {
+                        dismiss()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
         }
     }
 }
