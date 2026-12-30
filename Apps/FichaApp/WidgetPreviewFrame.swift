@@ -15,32 +15,71 @@ struct WidgetPreviewFrame: View {
     var colorScheme: ColorScheme? = nil
     var now: Date = FichaScreenshotConfig.current.referenceDate
 
+    private var distinctScales: [CGFloat] {
+        let baseWidth = max(family.previewSize.width, 1)
+        let candidateWidths: (CGFloat, CGFloat, CGFloat, CGFloat) = (
+            maxWidth,
+            maxWidth * 0.8,
+            maxWidth * 0.6,
+            maxWidth * 0.45
+        )
+        var scales: [CGFloat] = []
+        scales.reserveCapacity(4)
+        for width in [candidateWidths.0, candidateWidths.1, candidateWidths.2, candidateWidths.3] {
+            let scale = min(1, width / baseWidth)
+            if scales.last.map({ abs($0 - scale) > 0.001 }) ?? true {
+                scales.append(scale)
+            }
+        }
+        return scales
+    }
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            preview(fittingWidth: maxWidth)
-            preview(fittingWidth: maxWidth * 0.8)
-            preview(fittingWidth: maxWidth * 0.6)
-            preview(fittingWidth: maxWidth * 0.45)
+        let base = family.previewSize
+        let scales = distinctScales
+        let effectiveData = FichaScreenshotConfig.current.isEnabled
+            ? FichaScreenshotConfig.mergingSeededState(into: data)
+            : data
+        let baseCard = FichaDocumentView(
+            document: document,
+            family: family,
+            data: effectiveData,
+            images: images,
+            now: now
+        )
+        .modifier(OptionalPreviewColorScheme(colorScheme: colorScheme))
+        .frame(width: base.width, height: base.height)
+        .background(family.isAccessory ? Color.black.opacity(0.85) : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+
+        Group {
+            if scales.count == 1 {
+                scaledCard(baseCard, baseSize: base, scale: scales[0])
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    scaledCard(baseCard, baseSize: base, scale: scales[0])
+                    if scales.count > 1 {
+                        scaledCard(baseCard, baseSize: base, scale: scales[1])
+                    }
+                    if scales.count > 2 {
+                        scaledCard(baseCard, baseSize: base, scale: scales[2])
+                    }
+                    if scales.count > 3 {
+                        scaledCard(baseCard, baseSize: base, scale: scales[3])
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Preview of \(document.name), \(family.displayName) widget"))
     }
 
-    private func preview(fittingWidth width: CGFloat) -> some View {
-        let base = family.previewSize
-        let scale = min(1, width / base.width)
-        let effectiveData = FichaScreenshotConfig.current.isEnabled
-            ? FichaScreenshotConfig.mergingSeededState(into: data)
-            : data
-        return FichaDocumentView(document: document, family: family, data: effectiveData, images: images, now: now)
-            .modifier(OptionalPreviewColorScheme(colorScheme: colorScheme))
-            .frame(width: base.width, height: base.height)
-            .background(family.isAccessory ? Color.black.opacity(0.85) : Color.clear)
-            .clipShape(RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous))
-            .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+    private func scaledCard<Card: View>(_ card: Card, baseSize: CGSize, scale: CGFloat) -> some View {
+        card
             .scaleEffect(scale)
-            .frame(width: base.width * scale, height: base.height * scale)
+            .frame(width: baseSize.width * scale, height: baseSize.height * scale)
     }
 }
 

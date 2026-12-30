@@ -1,7 +1,8 @@
 import SwiftUI
 import FichaCore
 
-/// Action configuration section (`button` / `toggle`) extracted from `NodeInspectorView`.
+/// Context-aware action configuration section (`button` / `toggle`) extracted from `NodeInspectorView`,
+/// showing only relevant fields per action kind with live state-key and HTTPS webhook validation.
 extension NodeInspectorView {
     var actionSection: some View {
         Section("Action") {
@@ -10,18 +11,34 @@ extension NodeInspectorView {
                     Text(actionKindTitle(kind)).tag(kind)
                 }
             }
-            TextField("State Key", text: actionStateKeyBinding, prompt: Text("count"))
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
-            InspectorNumberField(title: "Delta", value: actionDeltaBinding, placeholder: "1")
-            TextField("Webhook URL", text: actionWebhookBinding, prompt: Text("https://example.com/hook"))
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.URL)
-                #endif
+
+            if showsStateKeyField {
+                TextField("State Key", text: actionStateKeyBinding, prompt: Text("count"))
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                if let rawKey = currentAction.stateKey, !rawKey.isEmpty,
+                   FichaStateStore.sanitizedKey(rawKey) == nil {
+                    Label("Use letters, digits, underscores, dots, or hyphens.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+
+            if actionKind == .incrementState {
+                InspectorNumberField(title: "Delta", value: actionDeltaBinding, placeholder: "1")
+                HStack(spacing: 8) {
+                    ForEach([-1.0, 1.0, 5.0], id: \.self) { step in
+                        Button(step > 0 ? "+\(Int(step))" : "\(Int(step))") {
+                            actionDeltaBinding.wrappedValue = step
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+            }
+
             if actionKind == .setState {
                 TextField("Value", text: actionValueBinding, prompt: Text("on"))
                     .autocorrectionDisabled()
@@ -29,6 +46,38 @@ extension NodeInspectorView {
                     .textInputAutocapitalization(.never)
                     #endif
             }
+
+            if showsWebhookFields {
+                TextField("Webhook URL", text: actionWebhookBinding, prompt: Text("https://example.com/hook"))
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    #endif
+                Picker("Method", selection: actionMethodBinding) {
+                    Text("POST").tag("POST")
+                    Text("GET").tag("GET")
+                }
+                .pickerStyle(.segmented)
+
+                if let rawURL = currentAction.webhookURL,
+                   !rawURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if FichaURLPolicy.remoteURL(from: rawURL) != nil {
+                        Label("Valid public HTTPS webhook", systemImage: "checkmark.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    } else {
+                        Label("Webhook must use public https:// (local/private hosts blocked).", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                } else if actionKind == .webhook {
+                    Label("Add an https:// endpoint to run this webhook.", systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+
             Text(actionSummary)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -36,6 +85,17 @@ extension NodeInspectorView {
     }
 
     // MARK: Action bindings
+
+    private var showsStateKeyField: Bool {
+        switch actionKind {
+        case .toggleState, .incrementState, .setState: true
+        case .refresh, .webhook: false
+        }
+    }
+
+    private var showsWebhookFields: Bool {
+        actionKind == .webhook || actionKind == .toggleState
+    }
 
     private var currentAction: WidgetNodeAction {
         node.action ?? WidgetNodeAction(type: defaultActionKind, stateKey: node.stateKey)
@@ -60,7 +120,7 @@ extension NodeInspectorView {
         case .setState:
             return "Sets a state key to a fixed value."
         case .webhook:
-            return "Sends an HTTPS request via AppIntent."
+            return "Sends a \(actionMethodBinding.wrappedValue) HTTPS request via AppIntent."
         }
     }
 
@@ -116,6 +176,23 @@ extension NodeInspectorView {
                 let newValue: String? = raw.isEmpty ? nil : raw
                 guard action.webhookURL != newValue else { return }
                 action.webhookURL = newValue
+                node.action = action
+                onChange()
+            }
+        )
+    }
+
+    private var actionMethodBinding: Binding<String> {
+        Binding(
+            get: {
+                let normalized = currentAction.method?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                return normalized == "GET" ? "GET" : "POST"
+            },
+            set: { newMethod in
+                var action = currentAction
+                let stored: String? = newMethod == "GET" ? "GET" : nil
+                guard action.method != stored else { return }
+                action.method = stored
                 node.action = action
                 onChange()
             }
