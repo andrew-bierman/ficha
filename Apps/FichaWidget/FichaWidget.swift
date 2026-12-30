@@ -12,6 +12,8 @@ struct FichaTimelineEntry: TimelineEntry {
 }
 
 struct FichaTimelineProvider: AppIntentTimelineProvider {
+    private let fetcher = FichaDataFetcher()
+
     func placeholder(in context: Context) -> FichaTimelineEntry {
         let family = FichaTimelinePlanner.familyKind(for: context.family)
         let document = FichaTimelinePlanner.resolveDocument(
@@ -32,7 +34,12 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
         let family = FichaTimelinePlanner.familyKind(for: context.family)
         let document = await resolveDocument(for: configuration, family: family)
         // Gallery previews must be instant and offline-safe: use bundled sample data only.
-        let payload = await FichaDataFetcher().fetchWidgetPayload(for: document, allowNetwork: !context.isPreview)
+        // Scope image prefetching strictly to `family` so WidgetKit never downloads off-family assets.
+        let payload = await fetcher.fetchWidgetPayload(
+            for: document,
+            family: family,
+            allowNetwork: !context.isPreview
+        )
         return FichaTimelineEntry(
             date: Date(),
             document: document,
@@ -45,7 +52,7 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
     func timeline(for configuration: SelectFichaWidgetIntent, in context: Context) async -> Timeline<FichaTimelineEntry> {
         let family = FichaTimelinePlanner.familyKind(for: context.family)
         let document = await resolveDocument(for: configuration, family: family)
-        let payload = await FichaDataFetcher().fetchWidgetPayload(for: document)
+        let payload = await fetcher.fetchWidgetPayload(for: document, family: family)
         let plan = FichaTimelinePlanner.planTimeline(
             for: document,
             data: payload.data,
