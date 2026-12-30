@@ -173,13 +173,19 @@ final class FichaLayoutAuditorTests: XCTestCase {
         XCTAssertTrue(auditor.audit(clean).isEmpty, "Clean Liquid Glass doc should have zero findings, got: \(auditor.audit(clean))")
     }
 
-    func testAllBuiltInCatalogPresetsHaveZeroBlockingSizingErrors() {
-        let allFindings = auditor.auditAll(FichaPresets.all)
-        let blockingErrors = allFindings.filter { $0.severity == .error }
-        XCTAssertTrue(
-            blockingErrors.isEmpty,
-            "Built-in catalog has blocking sizing errors: \(blockingErrors.map { "\($0.documentName) [\($0.family.rawValue)]: \($0.message)" })"
+    func testAllBuiltInCatalogPresetsHaveZeroSizingErrorsOrWarnings() {
+        let report = auditor.auditReport(FichaPresets.all)
+        XCTAssertEqual(
+            report.errorCount,
+            0,
+            "Built-in catalog has blocking sizing errors: \(report.findings.filter { $0.severity == .error }.map { "\($0.documentName) [\($0.family.rawValue)]: \($0.message)" })"
         )
+        XCTAssertEqual(
+            report.warningCount,
+            0,
+            "Built-in catalog has layout audit warnings: \(report.findings.filter { $0.severity == .warning }.map { "\($0.documentName) [\($0.family.rawValue)] \($0.rule.rawValue): \($0.message)" })"
+        )
+        XCTAssertEqual(report.cleanDocuments, FichaPresets.all.count)
     }
 
     func testCatchesChartImageAndWebhookViolationsAndExportsJSONReport() throws {
