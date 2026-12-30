@@ -1,8 +1,9 @@
 import SwiftUI
 import FichaCore
 
-/// Top-level palette grouping for the 17 declarative `WidgetNodeType` primitives.
+/// Top-level palette grouping for Liquid Glass composite blocks and the 17 declarative `WidgetNodeType` primitives.
 enum PaletteCategory: String, CaseIterable, Identifiable, Hashable {
+    case glassBlocks
     case layout
     case content
     case dataViz
@@ -12,6 +13,7 @@ enum PaletteCategory: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
+        case .glassBlocks: "Glass Blocks"
         case .layout: "Layout"
         case .content: "Content"
         case .dataViz: "Data Viz"
@@ -21,6 +23,7 @@ enum PaletteCategory: String, CaseIterable, Identifiable, Hashable {
 
     var nodeTypes: [WidgetNodeType] {
         switch self {
+        case .glassBlocks: []
         case .layout: [.vstack, .hstack, .zstack, .grid, .spacer, .divider]
         case .content: [.text, .liveDate, .symbol, .image, .badge, .shape]
         case .dataViz: [.gauge, .sparkline, .chart]
@@ -245,6 +248,13 @@ struct ComponentPaletteSheet: View {
     @State private var searchText = ""
     @State private var selectedCategory: PaletteCategory? = nil
 
+    private var filteredSnippets: [FichaComponentSnippet] {
+        guard selectedCategory == nil || selectedCategory == .glassBlocks else { return [] }
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return FichaComponentSnippets.all }
+        return FichaComponentSnippets.all.filter { $0.searchableText.contains(query) }
+    }
+
     private var sections: [FilteredPaletteSection] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let categoriesToScan = selectedCategory.map { [$0] } ?? ComponentPaletteCatalog.categories
@@ -258,6 +268,8 @@ struct ComponentPaletteSheet: View {
     }
 
     var body: some View {
+        let matchingSnippets = filteredSnippets
+        let matchingSections = sections
         NavigationStack {
             List {
                 Section {
@@ -266,11 +278,11 @@ struct ComponentPaletteSheet: View {
                         .listRowBackground(Color.clear)
                 }
 
-                if sections.isEmpty {
+                if matchingSnippets.isEmpty && matchingSections.isEmpty {
                     ContentUnavailableView {
                         Label("No Components Found", systemImage: "magnifyingglass")
                     } description: {
-                        Text("Try another component name, such as text, gauge, or button.")
+                        Text("Try another component name, such as glass, gauge, or button.")
                     } actions: {
                         if !searchText.isEmpty || selectedCategory != nil {
                             Button("Clear Filters", systemImage: "xmark.circle") {
@@ -281,7 +293,30 @@ struct ComponentPaletteSheet: View {
                         }
                     }
                 } else {
-                    ForEach(sections) { section in
+                    if !matchingSnippets.isEmpty {
+                        Section {
+                            ForEach(matchingSnippets) { snippet in
+                                SnippetPaletteRow(
+                                    snippet: snippet,
+                                    isAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+                                    iconWidth: iconWidth
+                                ) {
+                                    onSelect(snippet.makeNode())
+                                    dismiss()
+                                }
+                            }
+                        } header: {
+                            HStack {
+                                Text("Liquid Glass Blocks")
+                                Spacer()
+                                Text("\(matchingSnippets.count)")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+
+                    ForEach(matchingSections) { section in
                         Section {
                             ForEach(section.types, id: \.self) { type in
                                 PaletteRow(
@@ -390,5 +425,41 @@ private struct PaletteRow: View, Equatable {
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Add \(ComponentPaletteCatalog.displayName(for: type))"))
         .accessibilityHint(Text(ComponentPaletteCatalog.summary(for: type)))
+    }
+}
+
+private struct SnippetPaletteRow: View {
+    let snippet: FichaComponentSnippet
+    let isAccessibilitySize: Bool
+    let iconWidth: CGFloat
+    let onSelect: () -> Void
+
+    var body: some View {
+        let layout = isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        Button(action: onSelect) {
+            layout {
+                Image(systemName: snippet.systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.tint)
+                    .frame(width: isAccessibilitySize ? nil : iconWidth, alignment: .center)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(snippet.title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.primary)
+                    Text(snippet.summary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Add \(snippet.title)"))
+        .accessibilityHint(Text(snippet.summary))
     }
 }
