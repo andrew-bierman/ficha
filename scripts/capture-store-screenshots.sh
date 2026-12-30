@@ -52,6 +52,8 @@ run_target() { # target device-type third-slide-arguments...
   xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiBars 3 \
     --cellularBars 4 --batteryState charged --batteryLevel 100
   xcrun simctl install "$udid" "$APP"
+  # A fresh simulator posts first-boot notification banners; let them pass before the first capture.
+  sleep "${BOOT_SETTLE_SECONDS:-75}"
   capture "$udid" dark "$RAW/$target/01-gallery.png" --ficha-tab gallery
   capture "$udid" dark "$RAW/$target/02-builder.png" --ficha-tab builder --ficha-preset github-repo-pulse --ficha-select-node 0
   capture "$udid" dark "$RAW/$target/03-widgets.png" "$@"

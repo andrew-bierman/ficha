@@ -157,6 +157,11 @@ jobs:
         sed -i '' 's/CURRENT_PROJECT_VERSION: "[0-9]*"/CURRENT_PROJECT_VERSION: "${{ needs.resolve-build-number.outputs.build_number }}"/' project.yml
         command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
         xcodegen generate
+      # The iOS archive is unsigned, so sign the App Group entitlements in; export keeps only what it finds.
+      post_archive_cmd: |
+        APP="$ARCHIVE_PATH/Products/Applications/FichaApp.app"
+        codesign --force --sign - --entitlements Apps/FichaWidget/FichaWidget.entitlements "$APP/PlugIns/FichaWidgetExtension.appex"
+        codesign --force --sign - --entitlements Apps/FichaApp/FichaApp.entitlements "$APP"
     secrets: inherit
 
   macos:
