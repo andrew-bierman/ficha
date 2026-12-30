@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "app": { "name": "Ficha", "bundle_id": "com.biermancollective.ficha.app", "scheme": "FichaApp" },
+  "output_dir": "screenshots",
+  "background": { "gradient": ["#0B1524", "#131A33", "#1E1B4B"] },
+  "targets": {
+    "iphone-6-9": { "label": "iPhone 6.9\" Display", "width": 1320, "height": 2868, "corner_radius": 88, "bezel_width": 16, "device_family": "iphone", "slides": ["gallery", "studio", "library", "light"] },
+    "ipad-13": { "label": "iPad 13\" Display", "width": 2064, "height": 2752, "corner_radius": 64, "bezel_width": 18, "device_family": "ipad", "slides": ["gallery", "studio", "habits", "light"] }
+  },
+  "slides": [
+    { "id": "gallery", "filename": "01-gallery.png", "title": "Ready-Made Widget Presets", "subtitle": "Clocks, countdowns, habits, weather, and developer widgets.", "accent": "#38BDF8" },
+    { "id": "studio", "filename": "02-builder.png", "title": "Visual + JSON Studio", "subtitle": "Edit layers visually or as JSON with a live preview.", "accent": "#A78BFA" },
+    { "id": "library", "filename": "03-widgets.png", "title": "Your Widget Library", "subtitle": "Keep every design in one place, ready for your Home Screen.", "accent": "#34D399" },
+    { "id": "habits", "filename": "03-widgets.png", "title": "Interactive Widgets", "subtitle": "Count cups and check off tasks right from your Home Screen.", "accent": "#34D399" },
+    { "id": "light", "filename": "04-light.png", "title": "Light and Dark", "subtitle": "Native SwiftUI that follows your device appearance.", "accent": "#FBBF24" }
+  ]
+}

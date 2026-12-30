@@ -102,7 +102,7 @@ public struct FichaHeroCollageView: View {
                 Text("Ficha Widget Studio")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .foregroundStyle(colorScheme == .dark ? Color.white : Color(red: 0.08, green: 0.10, blue: 0.15))
-                Text("33 native SwiftUI + WidgetKit presets · 7 families · 17 primitives · lossless 2-way JSON")
+                Text("\(FichaPresets.all.count) native SwiftUI + WidgetKit presets · 7 families · 17 primitives · lossless 2-way JSON")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.68) : Color(red: 0.28, green: 0.33, blue: 0.42))
             }

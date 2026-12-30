@@ -157,6 +157,11 @@ jobs:
         sed -i '' 's/CURRENT_PROJECT_VERSION: "[0-9]*"/CURRENT_PROJECT_VERSION: "${{ needs.resolve-build-number.outputs.build_number }}"/' project.yml
         command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
         xcodegen generate
+      # The iOS archive is unsigned, so sign the App Group entitlements in; export keeps only what it finds.
+      post_archive_cmd: |
+        APP="$ARCHIVE_PATH/Products/Applications/FichaApp.app"
+        codesign --force --sign - --entitlements Apps/FichaWidget/FichaWidget.entitlements "$APP/PlugIns/FichaWidgetExtension.appex"
+        codesign --force --sign - --entitlements Apps/FichaApp/FichaApp.entitlements "$APP"
     secrets: inherit
 
   macos:
@@ -212,4 +217,17 @@ jobs:
         sed -i '' 's/CURRENT_PROJECT_VERSION: "[0-9]*"/CURRENT_PROJECT_VERSION: "${{ needs.resolve-build-number.outputs.build_number }}"/' project.yml
         command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
         xcodegen generate
+        # The Manual ad-hoc archive refuses entitlements without a profile; post_archive_cmd adds them.
+        printf 'CODE_SIGN_ENTITLEMENTS =\n' > "$RUNNER_TEMP/archive.xcconfig"
+        echo "XCODE_XCCONFIG_FILE=$RUNNER_TEMP/archive.xcconfig" >> "$GITHUB_ENV"
+      # Keep the sandbox entitlements the archive has and add the App Group for export to sign.
+      post_archive_cmd: |
+        APP="$ARCHIVE_PATH/Products/Applications/FichaApp.app"
+        for bundle in "$APP/Contents/PlugIns/FichaWidgetExtension.appex" "$APP"; do
+          codesign -d --entitlements - --xml "$bundle" > "$RUNNER_TEMP/ent.plist"
+          /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups array" \
+            -c "Add :com.apple.security.application-groups: string group.com.biermancollective.ficha.shared" \
+            "$RUNNER_TEMP/ent.plist"
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/ent.plist" "$bundle"
+        done
     secrets: inherit
