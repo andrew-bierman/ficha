@@ -349,7 +349,51 @@ extension FichaPresets {
             spacing: 10,
             alignment: .leading,
             padding: 16
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("flag.checkered", size: 12, color: "#FBBF24"),
+                            textNode("NEXT UP", size: 10, weight: .black, color: "#FDE68A"),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    textNode("{{countdown.2027-05-18}}d", size: 32, weight: .black, color: "#34D399", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                    textNode("{{event1}}", size: 12, weight: .bold, color: "#F8FAFC", lineLimit: 1),
+                    gaugeNode(label: "{{date1}}", valueTemplate: "{{prog1}}", style: .linear, color: "#34D399")
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 13
+            ),
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("flag.checkered", size: 13, color: "#FBBF24"),
+                            textNode("MILESTONES", size: 11, weight: .black, color: "#FDE68A"),
+                            WidgetNode(type: .spacer),
+                            textNode("{{date.short}}", size: 10, weight: .semibold, color: "#94A3B8")
+                        ],
+                        spacing: 5
+                    ),
+                    hstackNode(
+                        [
+                            vstackNode([textNode("{{countdown.2027-05-18}}d", size: 22, weight: .black, color: "#34D399", design: .rounded, monospacedDigit: true), textNode("{{event1}}", size: 11, weight: .semibold, color: "#F8FAFC", lineLimit: 1)], spacing: 3, alignment: .leading, padding: 8, background: "#FFFFFF0A", cornerRadius: 10, frame: WidgetFrame(maxWidth: "infinity")),
+                            vstackNode([textNode("{{countdown.2027-07-01}}d", size: 22, weight: .black, color: "#38BDF8", design: .rounded, monospacedDigit: true), textNode("{{event2}}", size: 11, weight: .semibold, color: "#F8FAFC", lineLimit: 1)], spacing: 3, alignment: .leading, padding: 8, background: "#FFFFFF0A", cornerRadius: 10, frame: WidgetFrame(maxWidth: "infinity")),
+                            vstackNode([textNode("{{countdown.2027-12-31}}d", size: 22, weight: .black, color: "#F59E0B", design: .rounded, monospacedDigit: true), textNode("{{event3}}", size: 11, weight: .semibold, color: "#F8FAFC", lineLimit: 1)], spacing: 3, alignment: .leading, padding: 8, background: "#FFFFFF0A", cornerRadius: 10, frame: WidgetFrame(maxWidth: "infinity"))
+                        ],
+                        spacing: 8
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 14
+            )
+        ]
     )
 
     /// 38. Activity Rings & Steps (Small + Medium)
@@ -636,7 +680,48 @@ extension FichaPresets {
             spacing: 10,
             alignment: .leading,
             padding: 13
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("timer", size: 12, color: "#FB7185"),
+                            badgeNode("{{state.pomo_mode | Focus 25m}}", color: "#FFE4E6", background: "#9F1239", size: 9, padding: 3, cornerRadius: 5),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    liveDateNode(target: "{{target}}", style: .timer, size: 26, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                    hstackNode(
+                        [
+                            textNode("{{state.pomo_rounds | 3}} rnds", size: 11, weight: .bold, color: "#FDA4AF", monospacedDigit: true),
+                            WidgetNode(type: .spacer),
+                            buttonNode(symbol: "plus", label: "1", action: WidgetNodeAction(type: .incrementState, stateKey: "pomo_rounds", delta: 1), color: "#FFFFFF", background: "#E11D48", padding: 5, cornerRadius: 7, size: 10)
+                        ],
+                        spacing: 4
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 12
+            ),
+            .accessoryRectangular: vstackNode(
+                [
+                    textNode("{{state.pomo_mode | Focus 25m}} · {{state.pomo_rounds | 3}}r", size: 12, weight: .bold, lineLimit: 1, monospacedDigit: true, accentable: true),
+                    liveDateNode(target: "{{target}}", style: .timer, size: 16, weight: .black, design: .rounded, lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 2,
+                alignment: .leading
+            ),
+            .accessoryInline: hstackNode(
+                [
+                    symbolNode("timer", size: 11, accentable: true),
+                    textNode("{{state.pomo_mode | Focus 25m}} · {{state.pomo_rounds | 3}}r", size: 12, weight: .semibold, monospacedDigit: true, accentable: true)
+                ],
+                spacing: 4
+            )
+        ]
     )
 
     /// 41. Workspace Quick Actions Bar (Medium)
@@ -676,7 +761,62 @@ extension FichaPresets {
             spacing: 8,
             alignment: .leading,
             padding: 14
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("bolt.horizontal.fill", size: 12, color: "#38BDF8"),
+                            textNode("ACTIONS", size: 10, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    gridNode(
+                        [
+                            actionTile(symbol: "note.text", title: "Note", color: "#FBBF24", url: "mobilenotes://", compact: true),
+                            actionTile(symbol: "checklist", title: "Tasks", color: "#FB7185", url: "x-apple.reminders:", compact: true),
+                            actionTile(symbol: "calendar", title: "Cal", color: "#38BDF8", url: "calshow://", compact: true),
+                            actionTile(symbol: "sparkles", title: "Ficha", color: "#A78BFA", url: "ficha://gallery", compact: true)
+                        ],
+                        columns: 2,
+                        spacing: 6
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 12
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("bolt.horizontal.fill", size: 16, color: "#38BDF8"),
+                            textNode("WORKSPACE ACTIONS", size: 13, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer),
+                            textNode("{{date.weekdayShort}} · {{date.time}}", size: 12, weight: .semibold, color: "#7DD3FC", monospacedDigit: true)
+                        ],
+                        spacing: 6
+                    ),
+                    gridNode(
+                        [
+                            actionTile(symbol: "note.text", title: "New Note", color: "#FBBF24", url: "mobilenotes://"),
+                            actionTile(symbol: "checklist", title: "Tasks", color: "#FB7185", url: "x-apple.reminders:"),
+                            actionTile(symbol: "calendar", title: "Calendar", color: "#38BDF8", url: "calshow://"),
+                            actionTile(symbol: "sparkles", title: "Ficha Studio", color: "#A78BFA", url: "ficha://gallery")
+                        ],
+                        columns: 2,
+                        spacing: 12
+                    ),
+                    WidgetNode(type: .spacer),
+                    textNode("One-tap system & app deep links", size: 11, color: "#94A3B8")
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
     )
 
     /// 42. System, Battery & Storage Gauges (Small + Medium)
