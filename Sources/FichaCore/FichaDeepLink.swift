@@ -71,6 +71,23 @@ public enum FichaDeepLink {
         }
     }
 
+    /// Schemes that only show something, or ask the user again before acting.
+    private static let trustedSchemes: Set<String> = [
+        "http", "https", "mailto", "tel", "sms", "facetime", "maps", "music", "weather", "photos-redirect", "shoebox",
+        "calshow", "ical", "message", "mobilenotes", "notes", "x-apple-reminderkit", "x-apple.reminders",
+        "x-apple.systempreferences"
+    ]
+
+    /// Whether the app should ask before forwarding `url` from a widget tap.
+    ///
+    /// Widget specs can be imported from anywhere, and some schemes act on arrival (`shortcuts://run-shortcut`)
+    /// or connect to a server (`smb`, `ssh`). A bare `scheme://` only launches an app, so it needs no prompt.
+    public static func requiresConfirmation(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return true }
+        if trustedSchemes.contains(scheme) { return false }
+        return url.absoluteString.lowercased() != "\(scheme)://"
+    }
+
     /// Deep link that opens the widget with `id` in the editor.
     public static func editURL(for id: UUID) -> URL {
         // A UUID string only contains hex digits and hyphens, so this always parses.

@@ -102,6 +102,27 @@ final class FichaDeepLinkTests: XCTestCase {
         }
     }
 
+    // MARK: - Confirmation
+
+    func testActionableAndUnknownSchemesRequireConfirmation() throws {
+        for raw in [
+            "shortcuts://run-shortcut?name=Wipe", "SHORTCUTS://x-callback-url/run-shortcut", "smb://server/share",
+            "ssh://user@host", "ftp://host/file", "vnc://host", "myapp://widget/open", "shortcuts:run-shortcut"
+        ] {
+            XCTAssertTrue(FichaDeepLink.requiresConfirmation(try XCTUnwrap(URL(string: raw))), raw)
+        }
+    }
+
+    func testWebCommunicationAndPlainAppLaunchesDoNotRequireConfirmation() throws {
+        for raw in [
+            "https://example.com/a?b=c", "HTTP://example.com", "mailto:hello@example.com", "tel://5551234",
+            "shortcuts://", "Shortcuts://", "myapp://", "x-apple-reminderkit://",
+            "x-apple.systempreferences:com.apple.Focus-Settings.extension"
+        ] {
+            XCTAssertFalse(FichaDeepLink.requiresConfirmation(try XCTUnwrap(URL(string: raw))), raw)
+        }
+    }
+
     // MARK: - Default tap URL
 
     func testEditURLRoundTrips() {
@@ -141,7 +162,11 @@ final class FichaDeepLinkTests: XCTestCase {
             let raws = [preset.widgetURL].compactMap { $0 } + roots.flatMap(links)
             for raw in raws {
                 for platform in FichaDeepLink.Platform.allCases {
-                    XCTAssertNotEqual(try route(raw, platform: platform), .ignore, "\(preset.name): \(raw)")
+                    let resolved = try route(raw, platform: platform)
+                    XCTAssertNotEqual(resolved, .ignore, "\(preset.name): \(raw)")
+                    if case .external(let url) = resolved {
+                        XCTAssertFalse(FichaDeepLink.requiresConfirmation(url), "\(preset.name): \(raw)")
+                    }
                 }
                 checked += 1
             }

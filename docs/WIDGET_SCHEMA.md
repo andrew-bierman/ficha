@@ -20,7 +20,7 @@ This document is the complete schema reference derived directly from `Sources/Fi
 | `dataSource` | `WidgetDataSource` | No | `null` | Remote HTTPS JSON endpoint, custom headers, and offline `sampleJSON`. |
 | `root` | `WidgetNode` | **Yes** | — | Root declarative view node for `family` (and fallback for any family without a `familyLayouts` entry). |
 | `familyLayouts` | `Object<WidgetFamilyKind, WidgetNode>` | No | `null` | Per-family layout overrides keyed by `WidgetFamilyKind` raw value (e.g. `"medium"`, `"accessoryCircular"`). |
-| `widgetURL` | `String` | No | `null` | Deep link opened when tapping the widget (must satisfy `FichaURLPolicy.isAllowedLinkURL`). |
+| `widgetURL` | `String` | No | `null` | Deep link opened when tapping the widget (must satisfy `FichaURLPolicy.isAllowedLinkURL`). Ficha asks before opening a link that is not web, communication, a known Apple app, or a bare `scheme://`. |
 | `entriesPath` | `String` | No | `null` | Dot/bracket key path to an array of JSON objects in the fetched payload used to generate multi-entry timelines (up to 48 entries). |
 | `relevance` | `WidgetRelevance` | No | `null` | Smart Stack `TimelineEntryRelevance` hint (`score >= 0`, `durationMinutes >= 0`). |
 | `updatedAt` | `String` (ISO-8601) | No | Current `Date` | Last modification timestamp encoded/decoded with `.iso8601`. |

@@ -39,8 +39,11 @@ struct WidgetEditorView: View {
     @State var showingNodeInspector = false
     @State var showingAddComponentSheet = false
 
-    init(store: FichaStore, document: WidgetDocument) {
+    private let onUnsavedChangesChange: (Bool) -> Void
+
+    init(store: FichaStore, document: WidgetDocument, onUnsavedChangesChange: @escaping (Bool) -> Void = { _ in }) {
         self.store = store
+        self.onUnsavedChangesChange = onUnsavedChangesChange
         let screenshotConfig = FichaScreenshotConfig.current
         let initialBuilder = WidgetBuilderState(document: document)
         if screenshotConfig.isEnabled, let selectedPath = screenshotConfig.selectedNodePath {
@@ -177,6 +180,7 @@ struct WidgetEditorView: View {
         .frame(maxWidth: .infinity)
         .navigationTitle(document.name.isEmpty ? "Edit Widget" : document.name)
         .duoPrefersToolbarItemsCompression()
+        .onChange(of: hasUnsavedChanges, initial: true) { _, value in onUnsavedChangesChange(value) }
         .toolbar {
             editorToolbarContent
         }
