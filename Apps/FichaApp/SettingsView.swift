@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Bindable var store: FichaStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var themeStore = FichaThemeStore()
+    @State private var showingThemeLibrary = false
     @State private var restoredBanner = false
     @State private var restoreAnnouncementCount = 0
     @State private var packExportStatus: String?
@@ -74,6 +75,11 @@ struct SettingsView: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isStaticText)
                     }
+
+                    Button("Manage Themes", systemImage: "paintpalette") {
+                        showingThemeLibrary = true
+                    }
+                    .accessibilityHint(Text("Browse curated themes, check WCAG contrast, and manage custom themes."))
 
                     Button("Copy Widget Pack JSON", systemImage: "square.and.arrow.up") {
                         copyLibraryPackToPasteboard()
@@ -181,6 +187,10 @@ struct SettingsView: View {
                 if !Task.isCancelled {
                     restoredBanner = false
                 }
+            }
+            .sheet(isPresented: $showingThemeLibrary) {
+                ThemeLibrarySheet(themeStore: themeStore)
+                    .formPresentationSizing()
             }
             .onAppear {
                 themeStore = FichaThemeStore()
