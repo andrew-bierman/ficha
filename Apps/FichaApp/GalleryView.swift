@@ -9,42 +9,12 @@ struct GalleryView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var addedToast: String?
-    @State private var searchText = ""
-    @State private var selectedCategory: PresetCategory?
-    @State private var selectedFamily: FamilyFilter = .all
-    @State private var liquidGlassOnly = false
+    @State private var filter = FichaCatalogFilter()
 
-    /// Categories that actually have presets; excludes a sentinel `.all` case if the enum defines one.
-    private static let catalogCategories: [PresetCategory] = PresetCategory.allCases.filter { category in
-        FichaPresets.catalog.contains { $0.category == category }
-    }
-
-    private static let liquidGlassPresetIDs: Set<UUID> = Set(
-        FichaPresets.catalog.compactMap { entry in
-            let doc = entry.document
-            if doc.background.type == .liquidGlass || nodeUsesLiquidGlass(doc.root) {
-                return doc.id
-            }
-            if doc.familyLayouts?.values.contains(where: { nodeUsesLiquidGlass($0) }) == true {
-                return doc.id
-            }
-            return nil
-        }
-    )
-
-    private static func nodeUsesLiquidGlass(_ node: WidgetNode) -> Bool {
-        if node.modifiers?.surface == .liquidGlass { return true }
-        return node.children?.contains(where: { nodeUsesLiquidGlass($0) }) == true
-    }
+    private let catalogIndex = FichaCatalogIndex.shared
 
     private var filteredEntries: [PresetCatalogEntry] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return FichaPresets.catalog.filter { entry in
-            if let selectedCategory, entry.category != selectedCategory { return false }
-            if liquidGlassOnly && !Self.liquidGlassPresetIDs.contains(entry.document.id) { return false }
-            guard selectedFamily.matches(entry.document) else { return false }
-            return query.isEmpty || entry.searchableText.localizedCaseInsensitiveContains(query)
-        }
+        filter.filter(FichaPresets.catalog, index: catalogIndex)
     }
 
     var body: some View {
@@ -52,6 +22,7 @@ struct GalleryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     filterBar
+                    resultSummaryBar
 
                     if filteredEntries.isEmpty {
                         ContentUnavailableView {
@@ -69,9 +40,11 @@ struct GalleryView: View {
                             ForEach(filteredEntries) { entry in
                                 PresetCard(
                                     entry: entry,
-                                    preferredFamily: selectedFamily.preferredFamily(for: entry.document),
-                                    onUse: { usePreset(entry.document) },
-                                    onCustomize: { customizePreset(entry.document) }
+                                    preferredFamily: filter.selectedFamily.preferredFamily(for: entry.document),
+                                    isLiquidGlass: catalogIndex.liquidGlassIDs.contains(entry.document.id),
+                                    isInteractive: catalogIndex.interactiveIDs.contains(entry.document.id),
+                                    onUse: { document in usePreset(document) },
+                                    onCustomize: { document in customizePreset(document) }
                                 )
                             }
                         }
@@ -82,7 +55,7 @@ struct GalleryView: View {
             .frame(maxWidth: 1400)
             .frame(maxWidth: .infinity)
             .navigationTitle("Preset Gallery")
-            .searchable(text: $searchText, prompt: "Search presets")
+            .searchable(text: $filter.searchText, prompt: "Search presets")
             .overlay(alignment: .bottom) {
                 if let addedToast {
                     Text("Added \"\(addedToast)\"")
@@ -97,7 +70,7 @@ struct GalleryView: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: addedToast)
             .task(id: addedToast) {
-                // The toast previously stayed on screen forever; dismiss it after a short delay.
+                // Dismiss confirmation toast automatically after a short readable delay.
                 guard let current = addedToast else { return }
                 AccessibilityNotification.Announcement("Added \(current)").post()
                 try? await Task.sleep(for: .seconds(2.5))
@@ -123,45 +96,75 @@ struct GalleryView: View {
             }
             .accessibilityLabel(Text("Preset categories"))
 
-            Picker("Widget Family", selection: $selectedFamily) {
-                ForEach(FamilyFilter.allCases) { filter in
-                    Text(filter.title).tag(filter)
-                }
+            ViewThatFits(in: .horizontal) {
+                familyPicker(compact: false)
+                familyPicker(compact: true)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel(Text("Widget family filter"))
+        }
+    }
+
+    private func familyPicker(compact: Bool) -> some View {
+        Picker("Widget Family", selection: $filter.selectedFamily) {
+            ForEach(FichaFamilyFilter.allCases) { item in
+                Text(compact ? item.shortTitle : item.title).tag(item)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel(Text("Widget family filter"))
+    }
+
+    private var resultSummaryBar: some View {
+        HStack(spacing: 8) {
+            Text(
+                filter.hasActiveFilters
+                    ? "Showing \(filteredEntries.count) of \(FichaPresets.catalog.count) presets"
+                    : "\(FichaPresets.catalog.count) presets · \(catalogIndex.liquidGlassIDs.count) Liquid Glass"
+            )
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+
+            Spacer(minLength: 0)
+
+            if filter.hasActiveFilters {
+                Button("Clear Filters", systemImage: "arrow.counterclockwise", action: clearFilters)
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.borderless)
+            }
         }
     }
 
     private var categoryChipRow: some View {
         HStack(spacing: 8) {
             categoryChip(for: nil)
-            Button {
-                liquidGlassOnly.toggle()
-            } label: {
-                Label("Liquid Glass", systemImage: "sparkles")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .foregroundStyle(liquidGlassOnly ? Color.white : Color.primary)
-                    .modifier(LiquidGlassChipModifier(isSelected: liquidGlassOnly))
+            toggleChip(
+                title: "Liquid Glass (\(catalogIndex.liquidGlassIDs.count))",
+                systemImage: "sparkles",
+                isSelected: filter.liquidGlassOnly
+            ) {
+                filter.liquidGlassOnly.toggle()
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(liquidGlassOnly ? .isSelected : [])
-            ForEach(Self.catalogCategories) { category in
+            toggleChip(
+                title: "Interactive (\(catalogIndex.interactiveIDs.count))",
+                systemImage: "hand.tap.fill",
+                isSelected: filter.interactiveOnly
+            ) {
+                filter.interactiveOnly.toggle()
+            }
+            ForEach(catalogIndex.categoriesWithPresets) { category in
                 categoryChip(for: category)
             }
         }
     }
 
-    private func categoryChip(for category: PresetCategory?) -> some View {
-        let isSelected = selectedCategory == category
-        let title = category?.title ?? "All"
-        let systemImage = category?.systemImage ?? "square.grid.2x2"
-        return Button {
-            selectedCategory = category
-        } label: {
+    private func toggleChip(
+        title: String,
+        systemImage: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
             Label(title, systemImage: systemImage)
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 10)
@@ -173,11 +176,17 @@ struct GalleryView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    private func categoryChip(for category: PresetCategory?) -> some View {
+        let isSelected = filter.selectedCategory == category
+        let title = category?.title ?? "All"
+        let systemImage = category?.systemImage ?? "square.grid.2x2"
+        return toggleChip(title: title, systemImage: systemImage, isSelected: isSelected) {
+            filter.selectedCategory = category
+        }
+    }
+
     private func clearFilters() {
-        searchText = ""
-        selectedCategory = nil
-        selectedFamily = .all
-        liquidGlassOnly = false
+        filter.reset()
     }
 
     // MARK: Actions
@@ -203,80 +212,27 @@ struct GalleryView: View {
     }
 }
 
-private enum FamilyFilter: String, CaseIterable, Identifiable {
-    case all
-    case small
-    case medium
-    case large
-    case lockScreen
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .all: "All"
-        case .small: "Small"
-        case .medium: "Medium"
-        case .large: "Large"
-        case .lockScreen: "Lock Screen"
-        }
-    }
-
-    func matches(_ document: WidgetDocument) -> Bool {
-        switch self {
-        case .all:
-            return true
-        case .small:
-            return availableFamilies(for: document).contains(.small)
-        case .medium:
-            return availableFamilies(for: document).contains(.medium)
-        case .large:
-            return availableFamilies(for: document).contains(.large)
-        case .lockScreen:
-            return availableFamilies(for: document).contains { $0.isAccessory }
-        }
-    }
-
-    func preferredFamily(for document: WidgetDocument) -> WidgetFamilyKind {
-        let families = availableFamilies(for: document)
-        switch self {
-        case .all:
-            return document.family
-        case .small:
-            return families.contains(.small) ? .small : document.family
-        case .medium:
-            return families.contains(.medium) ? .medium : document.family
-        case .large:
-            return families.contains(.large) ? .large : document.family
-        case .lockScreen:
-            return families.first { $0.isAccessory } ?? document.family
-        }
-    }
-}
-
-/// Every family a document can render: its primary family plus any `familyLayouts` overrides.
-private func availableFamilies(for document: WidgetDocument) -> [WidgetFamilyKind] {
-    var families: [WidgetFamilyKind] = [document.family]
-    if let layouts = document.familyLayouts {
-        for family in layouts.keys.sorted(by: { $0.rawValue < $1.rawValue })
-        where !families.contains(family) {
-            families.append(family)
-        }
-    }
-    return families
-}
-
 private struct PresetCard: View {
     let entry: PresetCatalogEntry
     let preferredFamily: WidgetFamilyKind
-    let onUse: () -> Void
-    let onCustomize: () -> Void
+    let isLiquidGlass: Bool
+    let isInteractive: Bool
+    let onUse: (WidgetDocument) -> Void
+    let onCustomize: (WidgetDocument) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var previewFamily: WidgetFamilyKind
+    @State private var previewTheme: WidgetTheme?
 
     private var preset: WidgetDocument { entry.document }
-    private var families: [WidgetFamilyKind] { availableFamilies(for: preset) }
+    private var families: [WidgetFamilyKind] { FichaTimelinePlanner.supportedFamilies(for: preset) }
+
+    private var effectiveDocument: WidgetDocument {
+        guard let previewTheme else { return preset }
+        var themed = preset
+        themed.theme = previewTheme
+        return themed
+    }
 
     private var sampleData: [String: Any] {
         var data = FichaTimelinePlanner.sampleData(for: preset)
@@ -294,11 +250,15 @@ private struct PresetCard: View {
     init(
         entry: PresetCatalogEntry,
         preferredFamily: WidgetFamilyKind,
-        onUse: @escaping () -> Void,
-        onCustomize: @escaping () -> Void
+        isLiquidGlass: Bool,
+        isInteractive: Bool,
+        onUse: @escaping (WidgetDocument) -> Void,
+        onCustomize: @escaping (WidgetDocument) -> Void
     ) {
         self.entry = entry
         self.preferredFamily = preferredFamily
+        self.isLiquidGlass = isLiquidGlass
+        self.isInteractive = isInteractive
         self.onUse = onUse
         self.onCustomize = onCustomize
         self._previewFamily = State(initialValue: preferredFamily)
@@ -307,7 +267,7 @@ private struct PresetCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(preset.name)
                         .font(.headline)
                     if !entry.subtitle.isEmpty {
@@ -319,6 +279,16 @@ private struct PresetCard: View {
                         Text(entry.category.title)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                    }
+                    if isLiquidGlass || isInteractive {
+                        HStack(spacing: 6) {
+                            if isLiquidGlass {
+                                capabilityPill("Liquid Glass", systemImage: "sparkles")
+                            }
+                            if isInteractive {
+                                capabilityPill("Interactive", systemImage: "hand.tap.fill")
+                            }
+                        }
                     }
                     Text("\(families.map(\.displayName).joined(separator: ", ")) · Refresh \(preset.refreshMinutes)m")
                         .font(.caption2)
@@ -337,18 +307,40 @@ private struct PresetCard: View {
             }
 
             WidgetPreviewFrame(
-                document: preset,
+                document: effectiveDocument,
                 family: previewFamily,
                 data: sampleData
             )
 
             HStack(spacing: 8) {
-                Button("Use Preset", systemImage: "plus.square.on.square", action: onUse)
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityLabel(Text("Use \(preset.name) preset"))
-                Button("Customize", systemImage: "slider.horizontal.3", action: onCustomize)
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel(Text("Customize \(preset.name)"))
+                Button("Use Preset", systemImage: "plus.square.on.square") {
+                    onUse(effectiveDocument)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityLabel(Text("Use \(preset.name) preset"))
+
+                Button("Customize", systemImage: "slider.horizontal.3") {
+                    onCustomize(effectiveDocument)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel(Text("Customize \(preset.name)"))
+
+                Spacer(minLength: 0)
+
+                Menu {
+                    Button("Original Style", systemImage: previewTheme == nil ? "checkmark.circle.fill" : "arrow.uturn.backward") {
+                        previewTheme = nil
+                    }
+                    Divider()
+                    ForEach(FichaThemes.all) { theme in
+                        Button(theme.name, systemImage: previewTheme?.id == theme.id ? "checkmark.circle.fill" : "paintpalette") {
+                            previewTheme = theme
+                        }
+                    }
+                } label: {
+                    Label(previewTheme?.name ?? "Theme", systemImage: "paintpalette")
+                }
+                .accessibilityLabel(Text("Preview theme for \(preset.name)"))
             }
             .controlSize(.small)
         }
@@ -357,5 +349,14 @@ private struct PresetCard: View {
         .onChange(of: preferredFamily) { _, newFamily in
             previewFamily = newFamily
         }
+    }
+
+    private func capabilityPill(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .foregroundStyle(.secondary)
+            .background(Color.secondary.opacity(0.14), in: Capsule())
     }
 }
