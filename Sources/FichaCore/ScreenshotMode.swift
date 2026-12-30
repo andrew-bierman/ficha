@@ -54,6 +54,11 @@ public struct FichaScreenshotConfig: Equatable, Sendable {
     public let selectedNodePath: [Int]?
     public let appearance: Appearance?
 
+    /// `--ficha-tab widgets` without a preset shows the widget list instead of opening an editor.
+    public var showsWidgetList: Bool {
+        initialTab == .widgets && presetQuery == nil
+    }
+
     public var referenceDate: Date {
         isEnabled ? Self.fixedReferenceDate : Date()
     }

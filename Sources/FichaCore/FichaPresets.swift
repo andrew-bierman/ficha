@@ -490,10 +490,72 @@ public enum FichaPresets {
             category: .quickLaunchers,
             subtitle: "Liquid Glass climate readout, interactive room/scene toggles, and hourly energy chart across small, medium, and large",
             tags: ["liquid glass", "smart home", "climate", "scenes", "energy", "interactive", "family layouts"]
+        ),
+
+        // MARK: Liquid Glass Studio Expansion (10)
+        PresetCatalogEntry(
+            document: glassRoSleepRecovery,
+            category: .interactiveHabits,
+            subtitle: "Ro-class Liquid Glass sleep score ring, Deep/REM stages, 7-night bar chart, and rested check-in across Home & Lock Screen",
+            tags: ["liquid glass", "sleep", "recovery", "health", "stages", "chart", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassWidgetsmithWorldClock,
+            category: .clocksTime,
+            subtitle: "Widgetsmith-style Liquid Glass multi-city world clock across small, medium, large, desktop extra large, and Lock Screen",
+            tags: ["liquid glass", "world clock", "time zones", "cities", "widgetsmith", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassPomodoroDeepWork,
+            category: .clocksTime,
+            subtitle: "Liquid Glass live Pomodoro sprint timer with completion counter, weekly focus chart, and Lock Screen rings",
+            tags: ["liquid glass", "pomodoro", "timer", "focus", "sprint", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassSavingsMilestone,
+            category: .financeMarkets,
+            subtitle: "Liquid Glass savings vault ring, monthly deposit pace, balance growth chart, and quick boost button",
+            tags: ["liquid glass", "savings", "finance", "goal", "vault", "chart", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassGitHubPRVelocity,
+            category: .developerDashboards,
+            subtitle: "Liquid Glass GitHub PR merge velocity, CI pass rate trend, and open PRs across small through desktop extra large",
+            tags: ["liquid glass", "github", "pr", "ci", "devops", "velocity", "developer", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassGoldenHourSolar,
+            category: .weatherEnvironment,
+            subtitle: "Liquid Glass sunrise, solar noon, golden hour countdown, and daylight arc across Home Screen and Lock Screen",
+            tags: ["liquid glass", "golden hour", "sunrise", "sunset", "solar", "weather", "photography", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassFramedPhotoGlass,
+            category: .quotesNotesPhotos,
+            subtitle: "Widgetsmith-style Liquid Glass photo frame with floating glass caption, location badge, and camera metadata",
+            tags: ["liquid glass", "photo", "frame", "caption", "camera", "widgetsmith", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassHabitStreakMatrix,
+            category: .interactiveHabits,
+            subtitle: "Liquid Glass habit streak flame counter, interactive daily habit toggles, and 7-day completion trend",
+            tags: ["liquid glass", "streak", "habits", "interactive", "toggles", "chart", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassCountdownAtelier,
+            category: .countdownsProgress,
+            subtitle: "Liquid Glass event countdown atelier with live relative timers, readiness rings, and multi-milestone cards",
+            tags: ["liquid glass", "countdown", "milestones", "events", "timer", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassLockScreenVitalStrip,
+            category: .lockScreenStandBy,
+            subtitle: "Accentable Liquid Glass executive StandBy and Lock Screen strip with next meeting, weather, and unread badge",
+            tags: ["liquid glass", "lock screen", "standby", "executive", "agenda", "accentable", "accessory"]
         )
     ]
 
-    /// Flat list of all 65 preset documents (preserves `FichaPresets.all` API and storage seeding).
+    /// Flat list of all 75 preset documents (preserves `FichaPresets.all` API and storage seeding).
     public static let all: [WidgetDocument] = catalog.map(\.document)
 
     public static func entries(for category: PresetCategory) -> [PresetCatalogEntry] {
