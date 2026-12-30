@@ -302,7 +302,7 @@ Flipping a `toggle` calls `FichaStateStore.shared.toggleBool(forKey: stateKey, d
 
 ---
 
-## 6. Themes (`WidgetTheme` & All 16 Built-In `FichaThemes`)
+## 6. Themes (`WidgetTheme` & All 24 Built-In `FichaThemes`)
 
 A `WidgetTheme` is a reusable style bundle attachable to any `WidgetDocument` (and persisted as custom themes in `FichaThemeStore`).
 
@@ -321,7 +321,7 @@ A `WidgetTheme` is a reusable style bundle attachable to any `WidgetDocument` (a
 | `border` | `WidgetBorder` | No | `null` |
 | `spacing` | `Double` | No | `null` (`0...200`) |
 
-### Built-In Theme Catalog (`FichaThemes.all` — 16 Themes)
+### Built-In Theme Catalog (`FichaThemes.all` — 24 Themes)
 
 | # | Name | UUID | Background | Accent | Foreground | Font Design / Weight | Radius | Border / Spacing |
 | :-: | :--- | :--- | :--- | :--- | :--- | :--- | :-: | :--- |
@@ -341,6 +341,14 @@ A `WidgetTheme` is a reusable style bundle attachable to any `WidgetDocument` (a
 | 14 | **Obsidian Mono Glass** | `10000000-0000-0000-0000-000000000014` | `liquidGlass` | `#E2E8F0` | `#F8FAFC` | `monospaced` / `medium` | `18` | — |
 | 15 | **Swiss Editorial** | `10000000-0000-0000-0000-000000000015` | Solid `#FAFAFA` | `#DC2626` | `#09090B` | `serif` / `semibold` | `16` | Border `#E4E4E7` (1pt, r16) |
 | 16 | **Clinical Calm** | `10000000-0000-0000-0000-000000000016` | Solid `#F4F6F8` | `#059669` | `#0F172A` | `rounded` / `medium` | `20` | Border `#E2E8F0` (1pt, r20) |
+| 17 | **Emerald Glass** | `10000000-0000-0000-0000-000000000017` | `liquidGlass` | `#34D399` | `#ECFDF5` | `rounded` / `semibold` | `22` | — |
+| 18 | **Cobalt Glass** | `10000000-0000-0000-0000-000000000018` | `liquidGlass` | `#60A5FA` | `#EFF6FF` | `rounded` / `semibold` | `22` | — |
+| 19 | **Violet Prism Glass** | `10000000-0000-0000-0000-000000000019` | `liquidGlass` | `#C084FC` | `#FAF5FF` | `rounded` / `semibold` | `22` | — |
+| 20 | **Frosted Alabaster Glass** | `10000000-0000-0000-0000-000000000020` | `liquidGlass` | `#0284C7` | `#0F172A` | `serif` / `medium` | `22` | — |
+| 21 | **StandBy Crimson** | `10000000-0000-0000-0000-000000000021` | Gradient `#050507 → #1C0609` (`topToBottom`) | `#EF4444` | `#FCA5A5` | `rounded` / `bold` | `22` | — |
+| 22 | **Solarized Dusk** | `10000000-0000-0000-0000-000000000022` | Gradient `#073642 → #002B36` (`topLeadingToBottomTrailing`) | `#2DD4BF` | `#FDF6E3` | `monospaced` / `medium` | `16` | — |
+| 23 | **Botanical Sage** | `10000000-0000-0000-0000-000000000023` | Gradient `#ECFDF5 → #D1FAE5` (`topLeadingToBottomTrailing`) | `#047857` | `#064E3B` | `serif` / `medium` | `18` | Border `#A7F3D0` (1pt, r18) |
+| 24 | **Monolith Carbon** | `10000000-0000-0000-0000-000000000024` | Gradient `#09090B → #18181B` (`topToBottom`) | `#A1A1AA` | `#FAFAFA` | `default` / `semibold` | `18` | Border `#27272A` (1pt, r18) |
 
 ### Theme Resolution Precedence (`WidgetThemeResolver`)
 

@@ -52,7 +52,7 @@ flowchart TB
 
 | Target | Location | Platform Floor | Role |
 | :--- | :--- | :--- | :--- |
-| **`FichaCore`** | `Sources/FichaCore/` | iOS 17.0 / macOS 14.0 | Shared models, template engine, validator, layout auditor, timeline planner, AppIntents, stores, hardened networking, 16 themes, 65 presets, builder state, and SwiftUI renderer. |
+| **`FichaCore`** | `Sources/FichaCore/` | iOS 17.0 / macOS 14.0 | Shared models, template engine, validator, layout auditor, timeline planner, AppIntents, stores, hardened networking, 24 themes, 100 presets, builder state, and SwiftUI renderer. |
 | **`FichaApp`** | `Apps/FichaApp/` | iOS 17.0 / macOS 14.0 | Multiplatform SwiftUI studio (`GalleryView`, `MyWidgetsView`, `WidgetEditorView`, `SettingsView`, inspectors, Liquid Glass chrome, and iPhone Duo navigation/toolbars). |
 | **`FichaWidgetExtension`** | `Apps/FichaWidget/` | iOS 17.0 / macOS 14.0 | Thin WidgetKit extension (`AppIntentConfiguration`, `FichaTimelineProvider`, `SelectFichaWidgetIntent`) delegating all planning and rendering to `FichaCore`. |
 | **`FichaCoreTests`** | `Tests/FichaCoreTests/` | macOS / iOS SwiftPM | Pure unit tests and collage/layout audit checks runnable via `swift test`. |
@@ -67,7 +67,7 @@ flowchart TB
 | **Validation & Auditing** | `FichaValidator.swift`, `FichaLayoutAuditor.swift` | Hard structural/security validation (`FichaValidator`) and per-family geometry/typography/surface quality checks (`FichaLayoutAuditor`). |
 | **Persistence & State** | `FichaStore.swift`, `FichaThemes.swift`, `FichaStateStore.swift`, `FichaAppIntents.swift` | App Group persistence for documents (`FichaStore`), built-in/custom themes (`FichaThemeStore`), interactive key-value state (`FichaStateStore`), and WidgetKit `AppIntent` actions. |
 | **Data & Network Safety** | `FichaDataFetcher.swift`, `FichaNetwork.swift`, `FichaURLPolicy.swift` | Concurrent JSON + image prefetching, ephemeral byte-capped `URLSession`, SSRF/LAN blocking, and deep-link scheme filtering. |
-| **Catalog & Tooling** | `FichaPresets.swift` + `FichaPresets+*.swift`, `WidgetBuilderState.swift`, `ScreenshotMode.swift`, `WidgetCollageView.swift` | 65 built-in presets across 9 categories (including 15 multi-family Liquid Glass showcase widgets), undoable visual/JSON builder state, and deterministic screenshot rendering. |
+| **Catalog & Tooling** | `FichaPresets.swift` + `FichaPresets+*.swift`, `WidgetBuilderState.swift`, `ScreenshotMode.swift`, `WidgetCollageView.swift` | 100 built-in presets across 9 categories (including 50 Liquid Glass widgets), undoable visual/JSON builder state, and deterministic screenshot rendering. |
 
 ### Build & CI Topology
 
@@ -93,7 +93,7 @@ All three persistence stores open `UserDefaults(suiteName: FichaStore.appGroupID
 | Store | Actor / Threading | Storage Key(s) | Ownership & Concurrency Model |
 | :--- | :--- | :--- | :--- |
 | **`FichaStore`** | `@MainActor @Observable` | `ficha.widget.documents.v1`<br>`ficha.widget.documents.v1.corrupt` | Host app reads & writes; WidgetKit extension instantiates `FichaStore(seedPresets: false)` read-only so it never writes or races first-launch seeding. |
-| **`FichaThemeStore`** | `@MainActor @Observable` | `ficha.widget.themes.v1` | Host app reads & writes user-created `WidgetTheme` values; `allThemes` appends `customThemes` after the 16 built-in `FichaThemes.all`. |
+| **`FichaThemeStore`** | `@MainActor @Observable` | `ficha.widget.themes.v1` | Host app reads & writes user-created `WidgetTheme` values; `allThemes` appends `customThemes` after the 24 built-in `FichaThemes.all`. |
 | **`FichaStateStore`** | `@unchecked Sendable` (`NSLock`) | `ficha.state.<key>` | Mutated by `FichaActionIntent` and `FichaToggleIntent` in response to widget taps; read during `FichaDataFetcher.fetchData` and builder live previews. |
 
 ### Durability & Indexing Guarantees (`FichaStore`)
@@ -101,7 +101,7 @@ All three persistence stores open `UserDefaults(suiteName: FichaStore.appGroupID
 - **Lossy array decoding**: `loadDocuments()` decodes `[LossyDocument]` rather than `[WidgetDocument]`, so one malformed record never discards the rest of a user's saved widgets.
 - **Corruption quarantine**: If the entire stored blob fails to decode as a JSON array, `FichaStore` copies the raw bytes into `ficha.widget.documents.v1.corrupt` (if no backup exists yet) before clearing in-memory documents.
 - **O(1) lookup index**: `applyDocuments(_:)` maintains an `@ObservationIgnored` `documentsByID: [UUID: WidgetDocument]` dictionary alongside the ordered `documents` array so `document(id:)` executes in constant time.
-- **One-time seeding**: `seedPresetsIfNeeded()` seeds `FichaPresets.all` (65 presets) only when `defaults.object(forKey: storageKey) == nil`. Deleting all widgets never triggers silent re-seeding; users can explicitly re-add missing presets via `restorePresets()`.
+- **One-time seeding**: `seedPresetsIfNeeded()` seeds `FichaPresets.all` (100 presets) only when `defaults.object(forKey: storageKey) == nil`. Deleting all widgets never triggers silent re-seeding; users can explicitly re-add missing presets via `restorePresets()`.
 
 ### Cross-Process Synchronization Flow
 
@@ -284,8 +284,8 @@ flowchart TB
    - `FichaNodeModifierApplier` reads `@Environment(\.widgetRenderingMode)`. When `widgetRenderingMode != .fullColor` (tinted Home Screen, StandBy night mode, or Lock Screen), solid node `modifiers.background` fills automatically soften to `color.opacity(0.18)` so cards retain legibility without washing out.
    - Hero data primitives (`gauge`, `sparkline`, `chart`, `symbol`, `badge`, `liveDate`, plus `text` nodes with explicit point size `>= 24`) automatically apply `.widgetAccentable()` via `isHeroAccentableNode(_:)` unless explicitly overridden with `modifiers.accentable`.
 4. **Built-in Liquid Glass Themes & Showcase Catalog**:
-   - Five of the 16 built-in themes use `.liquidGlass` backgrounds (`Liquid Glass`, `Aurora Glass`, `Amber Glass`, `Rose Quartz Glass`, `Obsidian Mono Glass`).
-   - `FichaPresets+LiquidGlass.swift` and `FichaPresets+LiquidGlassCatalog.swift` provide 15 multi-family Liquid Glass widgets spanning telemetry, health readiness, Widgetsmith-style clocks/calendars, StandBy nightstand, boarding passes, hydration/medication, portfolio pulse, AQI/UV, DevOps deploys, smart home, and horizon rings, directly filterable via the **Liquid Glass** chip in `GalleryView`.
+   - Nine of the 24 built-in themes use `.liquidGlass` backgrounds (`Liquid Glass`, `Aurora Glass`, `Amber Glass`, `Rose Quartz Glass`, `Obsidian Mono Glass`, `Emerald Glass`, `Cobalt Glass`, `Violet Prism Glass`, `Frosted Alabaster Glass`).
+   - The `FichaPresets+LiquidGlass*.swift` files provide 50 Liquid Glass widgets, spanning telemetry, health readiness, Widgetsmith-style clocks/calendars, StandBy nightstand, boarding passes, hydration/medication, portfolio pulse, AQI/UV, DevOps deploys, smart home, and horizon rings, directly filterable via the **Liquid Glass** chip in `GalleryView`.
 
 ### App Chrome Liquid Glass (`Apps/FichaApp/LiquidGlassChrome.swift`)
 
