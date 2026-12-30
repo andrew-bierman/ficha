@@ -73,6 +73,7 @@ struct GalleryView: View {
                                     onUse: { usePreset(entry.document) },
                                     onCustomize: { customizePreset(entry.document) }
                                 )
+                                .equatable()
                             }
                         }
                     }
@@ -266,7 +267,7 @@ private func availableFamilies(for document: WidgetDocument) -> [WidgetFamilyKin
     return families
 }
 
-private struct PresetCard: View {
+private struct PresetCard: View, Equatable {
     let entry: PresetCatalogEntry
     let preferredFamily: WidgetFamilyKind
     let onUse: () -> Void
@@ -274,6 +275,10 @@ private struct PresetCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var previewFamily: WidgetFamilyKind
+
+    nonisolated static func == (lhs: PresetCard, rhs: PresetCard) -> Bool {
+        lhs.entry.id == rhs.entry.id && lhs.preferredFamily == rhs.preferredFamily
+    }
 
     private var preset: WidgetDocument { entry.document }
     private var families: [WidgetFamilyKind] { availableFamilies(for: preset) }
