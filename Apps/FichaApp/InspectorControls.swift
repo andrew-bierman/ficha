@@ -7,6 +7,7 @@ struct InspectorHexColorPicker: View {
     let title: String
     @Binding var hex: String?
     var fallback: String = "#000000"
+    var onClear: (() -> Void)? = nil
 
     private var colorBinding: Binding<Color> {
         Binding(
@@ -20,7 +21,18 @@ struct InspectorHexColorPicker: View {
     }
 
     var body: some View {
-        ColorPicker(title, selection: colorBinding, supportsOpacity: false)
+        if let onClear {
+            HStack(spacing: 8) {
+                ColorPicker(title, selection: colorBinding, supportsOpacity: false)
+                Button("Reset", systemImage: "arrow.counterclockwise", action: onClear)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("Reset \(title.lowercased()) color"))
+            }
+        } else {
+            ColorPicker(title, selection: colorBinding, supportsOpacity: false)
+        }
     }
 }
 
@@ -117,17 +129,20 @@ struct InspectorSeriesField: View {
                     if values != nil { values = nil }
                     return
                 }
-                let parts = trimmed
-                    .split(separator: ",")
-                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                let parsed = parts.compactMap { Double($0) }.filter { $0.isFinite }
-                guard !parsed.isEmpty, parsed.count == parts.count else { return }
+                var parsed: [Double] = []
+                for part in trimmed.split(separator: ",") {
+                    let token = part.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard let number = Double(token), number.isFinite else { return }
+                    parsed.append(number)
+                }
+                guard !parsed.isEmpty else { return }
                 if values != parsed { values = parsed }
             }
     }
 
     static func format(_ values: [Double]?) -> String {
-        (values ?? []).map { InspectorNumberField.format($0) }.joined(separator: ", ")
+        guard let values, !values.isEmpty else { return "" }
+        return values.map { InspectorNumberField.format($0) }.joined(separator: ", ")
     }
 }
 
@@ -153,10 +168,11 @@ struct InspectorStringListField: View {
                     if values != nil { values = nil }
                     return
                 }
-                let parsed = trimmed
-                    .split(separator: ",")
-                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
+                var parsed: [String] = []
+                for part in trimmed.split(separator: ",") {
+                    let token = part.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !token.isEmpty { parsed.append(token) }
+                }
                 let newValue: [String]? = parsed.isEmpty ? nil : parsed
                 if values != newValue { values = newValue }
             }
