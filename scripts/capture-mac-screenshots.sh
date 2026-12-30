@@ -19,8 +19,15 @@ capture() {
   shift 2
   open -n "$APP" --args --ficha-screenshot-mode --ficha-appearance "$appearance" \
     -ApplePersistenceIgnoreState YES "$@"
-  sleep 8
-  swift "$REPO_ROOT/scripts/mac-window-shot.swift" FichaApp "$OUT_DIR/$name.png"
+  local pid
+  for _ in $(seq 30); do
+    pid="$(pgrep -nx FichaApp)" && break
+    sleep 1
+  done
+  if ! swift "$REPO_ROOT/scripts/mac-window-shot.swift" "${pid:?FichaApp did not start}" "$OUT_DIR/$name.png"; then
+    screencapture -x "$OUT_DIR/failed-screen.png" || true
+    exit 1
+  fi
   pkill -x FichaApp || true
   sleep 2
 }

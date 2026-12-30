@@ -1,20 +1,46 @@
-// Usage: swift mac-window-shot.swift <window owner> <out.png>
-// Captures the owner's largest window and flattens it to an opaque PNG (ASC rejects alpha).
+// Usage: swift mac-window-shot.swift <pid> <out.png>
+// Captures the process's largest window and flattens it to an opaque PNG (ASC rejects alpha).
 import AppKit
 
-let owner = CommandLine.arguments[1]
+guard let pid = Int(CommandLine.arguments[1]) else { fatalError("bad pid") }
 let output = URL(fileURLWithPath: CommandLine.arguments[2])
 
-let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-func area(_ window: [String: Any]) -> Double {
-    let bounds = window[kCGWindowBounds as String] as? [String: Double] ?? [:]
-    return (bounds["Width"] ?? 0) * (bounds["Height"] ?? 0)
+// Hosted runners can default to a display smaller than the 1440x900 window.
+let display = CGMainDisplayID()
+if CGDisplayPixelsWide(display) < 1440 || CGDisplayPixelsHigh(display) < 932 {
+    let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] ?? []
+    guard let mode = modes.filter({ $0.width >= 1440 && $0.height >= 932 }).min(by: { $0.width < $1.width })
+    else { fatalError("no display mode fits 1440x900: \(modes.map { "\($0.width)x\($0.height)" })") }
+    CGDisplaySetDisplayMode(display, mode, nil)
+    Thread.sleep(forTimeInterval: 3)
 }
-guard let window = windows
-    .filter({ $0[kCGWindowOwnerName as String] as? String == owner && $0[kCGWindowLayer as String] as? Int == 0 })
-    .max(by: { area($0) < area($1) }),
-    let id = window[kCGWindowNumber as String] as? Int
-else { fatalError("no window owned by \(owner)") }
+
+func largestWindow() -> (id: Int, width: Double, height: Double)? {
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    return windows.compactMap { window -> (id: Int, width: Double, height: Double)? in
+        guard window[kCGWindowOwnerPID as String] as? Int == pid,
+              window[kCGWindowLayer as String] as? Int == 0,
+              let id = window[kCGWindowNumber as String] as? Int,
+              let bounds = window[kCGWindowBounds as String] as? [String: Double]
+        else { return nil }
+        return (id, bounds["Width"] ?? 0, bounds["Height"] ?? 0)
+    }
+    .max(by: { $0.width * $0.height < $1.width * $1.height })
+}
+
+var found: (id: Int, width: Double, height: Double)?
+for _ in 0..<60 {
+    found = largestWindow()
+    if found?.width == 1440, found?.height == 900 { break }
+    Thread.sleep(forTimeInterval: 1)
+}
+guard let window = found else { fatalError("no window for pid \(pid)") }
+guard window.width == 1440, window.height == 900 else {
+    fatalError("window is \(window.width)x\(window.height), expected 1440x900")
+}
+// Let the content settle after the resize.
+Thread.sleep(forTimeInterval: 4)
+let id = window.id
 
 let capture = Process()
 capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")

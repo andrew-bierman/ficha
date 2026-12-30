@@ -26,6 +26,7 @@ jobs:
       - run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
       - run: scripts/capture-mac-screenshots.sh "$RUNNER_TEMP/macos-screenshots"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: macos-screenshots
           path: ${{ runner.temp }}/macos-screenshots
