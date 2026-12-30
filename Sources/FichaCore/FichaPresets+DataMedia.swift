@@ -63,7 +63,66 @@ extension FichaPresets {
             spacing: 8,
             alignment: .leading,
             padding: 14
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("chevron.left.forwardslash.chevron.right", size: 12, color: "#C4B5FD"),
+                            badgeNode("{{language}}", color: "#EDE9FE", background: "#4C1D95", size: 9, padding: 3, cornerRadius: 5),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 5
+                    ),
+                    textNode("{{stars}} ★", size: 28, weight: .bold, color: "#FACC15", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                    sparklineNode(valuesKey: "starsTrend", color: "#A78BFA", height: 36),
+                    textNode("{{issues}} issues · {{forks}} forks", size: 10, weight: .medium, color: "#94A3B8", lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 14
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("chevron.left.forwardslash.chevron.right", size: 15, color: "#C4B5FD"),
+                            textNode("{{repo}}", size: 16, weight: .bold, color: "#F8FAFC", lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{language}}", systemName: "swift", color: "#EDE9FE", background: "#4C1D95", size: 11, padding: 5, cornerRadius: 7)
+                        ],
+                        spacing: 8
+                    ),
+                    gridNode(
+                        [
+                            metricColumn(label: "STARS", value: "{{stars}}", color: "#FACC15"),
+                            metricColumn(label: "OPEN ISSUES", value: "{{issues}}", color: "#FB7185"),
+                            metricColumn(label: "FORKS", value: "{{forks}}", color: "#38BDF8")
+                        ],
+                        columns: 3,
+                        spacing: 10,
+                        alignment: .leading,
+                        padding: 12,
+                        background: "#FFFFFF08",
+                        cornerRadius: 12
+                    ),
+                    chartNode(valuesKey: "starsTrend", chartType: .area, showAxes: true, color: "#A78BFA", height: 155, frameMaxWidth: "infinity"),
+                    hstackNode(
+                        [
+                            symbolNode("star.fill", size: 11, color: "#FACC15"),
+                            textNode("Star trajectory · last 8 weeks", size: 11, weight: .medium, color: "#94A3B8"),
+                            WidgetNode(type: .spacer),
+                            liveDateNode(style: .time, size: 11, weight: .semibold, color: "#C4B5FD", monospacedDigit: true)
+                        ],
+                        spacing: 5
+                    )
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
     )
 
     /// 23. Service Status & Deploy Board (Large)
@@ -146,7 +205,98 @@ extension FichaPresets {
             spacing: 8,
             alignment: .leading,
             padding: 16
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("waveform.path.ecg", size: 13, color: "#34D399"),
+                            textNode("STATUS", size: 10, weight: .black, color: "#6EE7B7"),
+                            WidgetNode(type: .spacer),
+                            buttonNode(symbol: "arrow.clockwise", label: "", action: WidgetNodeAction(type: .refresh), color: "#F0FDF4", background: "#065F46", padding: 5, cornerRadius: 7, size: 10)
+                        ],
+                        spacing: 5
+                    ),
+                    textNode("{{statusSummary}}", size: 14, weight: .bold, color: "#ECFDF5", lineLimit: 2),
+                    sparklineNode(valuesKey: "uptimeTrend", color: "#34D399", height: 34),
+                    textNode("{{deployStatus}}", size: 10, weight: .semibold, color: "#A7F3D0", lineLimit: 1)
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 14
+            ),
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("waveform.path.ecg", size: 14, color: "#34D399"),
+                            textNode("{{statusSummary}}", size: 13, weight: .bold, color: "#ECFDF5", lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{deployStatus}}", color: "#052E16", background: "#34D399", size: 10, padding: 4, cornerRadius: 6)
+                        ],
+                        spacing: 6
+                    ),
+                    gridNode(
+                        [
+                            statusRow(name: "{{service1}}", stateTemplate: "{{state1}}", badgeColor: "#052E16", badgeBackground: "#34D399"),
+                            statusRow(name: "{{service2}}", stateTemplate: "{{state2}}", badgeColor: "#052E16", badgeBackground: "#34D399"),
+                            statusRow(name: "{{service3}}", stateTemplate: "{{state3}}", badgeColor: "#451A03", badgeBackground: "#FBBF24"),
+                            statusRow(name: "{{service4}}", stateTemplate: "{{state4}}", badgeColor: "#052E16", badgeBackground: "#34D399")
+                        ],
+                        columns: 2,
+                        spacing: 6
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 14
+            ),
+            .extraLarge: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("waveform.path.ecg", size: 18, color: "#34D399"),
+                                    textNode("{{statusSummary}}", size: 18, weight: .bold, color: "#ECFDF5"),
+                                    WidgetNode(type: .spacer)
+                                ],
+                                spacing: 8
+                            ),
+                            statusRow(name: "{{service1}}", stateTemplate: "{{state1}}", badgeColor: "#052E16", badgeBackground: "#34D399"),
+                            statusRow(name: "{{service2}}", stateTemplate: "{{state2}}", badgeColor: "#052E16", badgeBackground: "#34D399"),
+                            statusRow(name: "{{service3}}", stateTemplate: "{{state3}}", badgeColor: "#451A03", badgeBackground: "#FBBF24"),
+                            statusRow(name: "{{service4}}", stateTemplate: "{{state4}}", badgeColor: "#052E16", badgeBackground: "#34D399")
+                        ],
+                        spacing: 10,
+                        alignment: .leading,
+                        frame: WidgetFrame(maxWidth: "infinity")
+                    ),
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    textNode("7-DAY UPTIME", size: 12, weight: .black, color: "#A7F3D0"),
+                                    WidgetNode(type: .spacer),
+                                    badgeNode("{{deployStatus}}", color: "#052E16", background: "#34D399", size: 11, padding: 5, cornerRadius: 7)
+                                ],
+                                spacing: 8
+                            ),
+                            chartNode(valuesKey: "uptimeTrend", chartType: .area, showAxes: true, color: "#34D399", height: 220, frameMaxWidth: "infinity")
+                        ],
+                        spacing: 10,
+                        alignment: .leading,
+                        padding: 14,
+                        background: "#FFFFFF08",
+                        cornerRadius: 14,
+                        frame: WidgetFrame(maxWidth: "infinity")
+                    )
+                ],
+                spacing: 16,
+                padding: 18
+            )
+        ]
     )
 
     // MARK: - Weather & Environment
@@ -334,7 +484,67 @@ extension FichaPresets {
             spacing: 5,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("cloud.sun.fill", size: 12, color: "#38BDF8"),
+                            textNode("{{city}}", size: 12, weight: .bold, color: "#F8FAFC", lineLimit: 1),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 5
+                    ),
+                    textNode("{{currentTemp}}", size: 32, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                    sparklineNode(valuesKey: "temps", color: "#38BDF8", height: 38),
+                    textNode("H {{high}} · L {{low}}", size: 10, weight: .bold, color: "#BAE6FD", monospacedDigit: true)
+                ],
+                spacing: 5,
+                alignment: .leading,
+                padding: 13
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("chart.xyaxis.line", size: 16, color: "#38BDF8"),
+                            textNode("{{city}} · Hourly", size: 16, weight: .bold, color: "#F8FAFC"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{condition}}", systemName: "cloud.sun.fill", color: "#E0F2FE", background: "#075985", size: 11, padding: 5, cornerRadius: 7)
+                        ],
+                        spacing: 8
+                    ),
+                    hstackNode(
+                        [
+                            textNode("{{currentTemp}}", size: 42, weight: .black, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
+                            vstackNode(
+                                [
+                                    textNode("High {{high}}", size: 13, weight: .bold, color: "#E0F2FE", monospacedDigit: true),
+                                    textNode("Low {{low}}", size: 13, weight: .semibold, color: "#7DD3FC", monospacedDigit: true)
+                                ],
+                                spacing: 2,
+                                alignment: .leading
+                            ),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 14
+                    ),
+                    chartNode(valuesKey: "temps", chartType: .area, labelsKey: "hours", showAxes: true, color: "#38BDF8", height: 175, frameMaxWidth: "infinity"),
+                    hstackNode(
+                        [
+                            textNode("{{hours.0}} – {{hours.7}}", size: 11, weight: .medium, color: "#94A3B8"),
+                            WidgetNode(type: .spacer),
+                            textNode("Temperature °F", size: 11, weight: .semibold, color: "#7DD3FC")
+                        ],
+                        spacing: 6
+                    )
+                ],
+                spacing: 10,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
     )
 
     /// 26. AQI & UV Index Monitor (Small)
@@ -426,7 +636,83 @@ extension FichaPresets {
             spacing: 5,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .medium: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("wind", size: 14, color: "#34D399"),
+                                    textNode("{{city}}", size: 13, weight: .bold, color: "#ECFDF5", lineLimit: 1),
+                                    WidgetNode(type: .spacer),
+                                    badgeNode("{{aqiLabel}}", color: "#052E16", background: "#34D399", size: 10, padding: 4, cornerRadius: 6)
+                                ],
+                                spacing: 6
+                            ),
+                            hstackNode(
+                                [
+                                    gaugeNode(label: "AQI", valueTemplate: "{{aqiProgress}}", style: .circularCapacity, color: "#34D399"),
+                                    vstackNode(
+                                        [
+                                            textNode("{{aqi}} AQI", size: 22, weight: .black, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
+                                            textNode("Air Quality", size: 11, color: "#A7F3D0")
+                                        ],
+                                        spacing: 2,
+                                        alignment: .leading
+                                    )
+                                ],
+                                spacing: 10
+                            )
+                        ],
+                        spacing: 8,
+                        alignment: .leading,
+                        padding: 10,
+                        background: "#FFFFFF0A",
+                        cornerRadius: 14,
+                        frame: WidgetFrame(maxWidth: "infinity")
+                    ),
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("sun.max.fill", size: 14, color: "#FBBF24"),
+                                    textNode("UV INDEX", size: 11, weight: .bold, color: "#FDE68A"),
+                                    WidgetNode(type: .spacer),
+                                    badgeNode("{{uvLabel}}", color: "#451A03", background: "#FBBF24", size: 10, padding: 4, cornerRadius: 6)
+                                ],
+                                spacing: 6
+                            ),
+                            textNode("{{uv}}", size: 28, weight: .black, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
+                            gaugeNode(label: "UV Level", valueTemplate: "{{uvProgress}}", style: .linear, color: "#F59E0B")
+                        ],
+                        spacing: 6,
+                        alignment: .leading,
+                        padding: 10,
+                        background: "#FFFFFF0A",
+                        cornerRadius: 14,
+                        frame: WidgetFrame(maxWidth: "infinity")
+                    )
+                ],
+                spacing: 10,
+                padding: 14
+            ),
+            .accessoryCircular: gaugeNode(
+                label: "AQI",
+                valueTemplate: "{{aqiProgress}}",
+                style: .circularCapacity,
+                accentable: true
+            ),
+            .accessoryRectangular: vstackNode(
+                [
+                    textNode("{{city}} · AQI {{aqi}}", size: 12, weight: .bold, lineLimit: 1, monospacedDigit: true, accentable: true),
+                    textNode("{{aqiLabel}} · UV {{uv}} ({{uvLabel}})", size: 12, weight: .medium, lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 2,
+                alignment: .leading
+            )
+        ]
     )
 
     // MARK: - Finance & Markets
@@ -593,7 +879,46 @@ extension FichaPresets {
             spacing: 8,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("chart.line.uptrend.xyaxis", size: 12, color: "#34D399"),
+                            textNode("WATCHLIST", size: 10, weight: .black, color: "#E2E8F0"),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    watchlistTile(asset: "{{asset1}}", price: "{{price1}}", change: "{{change1}}", color: "#34D399"),
+                    watchlistTile(asset: "{{asset2}}", price: "{{price2}}", change: "{{change2}}", color: "#F87171")
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 12
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("chart.line.uptrend.xyaxis", size: 16, color: "#34D399"),
+                            textNode("MARKET WATCHLIST", size: 13, weight: .black, color: "#E2E8F0"),
+                            WidgetNode(type: .spacer),
+                            liveDateNode(style: .time, size: 12, weight: .bold, color: "#6EE7B7", monospacedDigit: true)
+                        ],
+                        spacing: 6
+                    ),
+                    watchlistTile(asset: "{{asset1}}", price: "{{price1}}", change: "{{change1}}", color: "#34D399"),
+                    watchlistTile(asset: "{{asset2}}", price: "{{price2}}", change: "{{change2}}", color: "#F87171"),
+                    watchlistTile(asset: "{{asset3}}", price: "{{price3}}", change: "{{change3}}", color: "#34D399"),
+                    watchlistTile(asset: "{{asset4}}", price: "{{price4}}", change: "{{change4}}", color: "#FBBF24")
+                ],
+                spacing: 10,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
     )
 
     /// 29. Portfolio Breakdown Chart (Large)
@@ -678,7 +1003,86 @@ extension FichaPresets {
             spacing: 10,
             alignment: .leading,
             padding: 18
-        )
+        ),
+        familyLayouts: [
+            .medium: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("chart.pie.fill", size: 13, color: "#C4B5FD"),
+                                    textNode("PORTFOLIO", size: 10, weight: .black, color: "#DDD6FE"),
+                                    WidgetNode(type: .spacer)
+                                ],
+                                spacing: 5
+                            ),
+                            textNode("{{total}}", size: 24, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                            badgeNode("{{change}}", color: "#052E16", background: "#34D399", size: 10, padding: 4, cornerRadius: 6),
+                            WidgetNode(type: .spacer),
+                            textNode("Basis {{costBasis}}", size: 10, color: "#A5B4FC", monospacedDigit: true)
+                        ],
+                        spacing: 6,
+                        alignment: .leading,
+                        frame: WidgetFrame(width: 145)
+                    ),
+                    chartNode(
+                        valuesKey: "allocation",
+                        chartType: .bar,
+                        labelsKey: "labels",
+                        showAxes: true,
+                        color: "#A78BFA",
+                        height: 120,
+                        frameMaxWidth: "infinity"
+                    )
+                ],
+                spacing: 12,
+                padding: 14
+            ),
+            .extraLarge: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            hstackNode(
+                                [
+                                    symbolNode("chart.pie.fill", size: 18, color: "#C4B5FD"),
+                                    textNode("PORTFOLIO BREAKDOWN", size: 13, weight: .black, color: "#DDD6FE"),
+                                    WidgetNode(type: .spacer),
+                                    badgeNode("{{change}}", color: "#052E16", background: "#34D399", size: 12, padding: 6, cornerRadius: 8)
+                                ],
+                                spacing: 8
+                            ),
+                            textNode("{{total}}", size: 46, weight: .black, color: "#FFFFFF", design: .rounded, monospacedDigit: true),
+                            textNode("Cost basis {{costBasis}} · Cash {{cash}}", size: 13, weight: .medium, color: "#C7D2FE"),
+                            WidgetNode(type: .spacer),
+                            gridNode(
+                                [
+                                    allocationTile(label: "Stocks", value: "{{stocks}}", color: "#A78BFA", background: "#4C1D95"),
+                                    allocationTile(label: "Bonds", value: "{{bonds}}", color: "#6EE7B7", background: "#064E3B"),
+                                    allocationTile(label: "Crypto", value: "{{crypto}}", color: "#FDE68A", background: "#78350F")
+                                ],
+                                columns: 3,
+                                spacing: 10
+                            )
+                        ],
+                        spacing: 10,
+                        alignment: .leading,
+                        frame: WidgetFrame(maxWidth: "infinity")
+                    ),
+                    chartNode(
+                        valuesKey: "allocation",
+                        chartType: .bar,
+                        labelsKey: "labels",
+                        showAxes: true,
+                        color: "#A78BFA",
+                        height: 270,
+                        frameMaxWidth: "infinity"
+                    )
+                ],
+                spacing: 18,
+                padding: 20
+            )
+        ]
     )
 
     // MARK: - Quotes, Notes & Photo Frames
