@@ -191,6 +191,14 @@ public struct FichaTemplateEngine: Sendable {
             return Self.formatProgress(monthProgress(for: now))
         case "date.yearProgress":
             return Self.formatProgress(yearProgress(for: now))
+        case "date.dayPercent":
+            return "\(Int((dayProgress(for: now) * 100).rounded()))%"
+        case "date.monthPercent":
+            return "\(Int((monthProgress(for: now) * 100).rounded()))%"
+        case "date.yearPercent":
+            return "\(Int((yearProgress(for: now) * 100).rounded()))%"
+        case "date.greeting":
+            return greeting(for: now)
         default:
             if keyPath.hasPrefix("countdown.") {
                 let targetString = String(keyPath.dropFirst("countdown.".count))
@@ -232,6 +240,18 @@ public struct FichaTemplateEngine: Sendable {
         let daysInYear = calendar.range(of: .day, in: .year, for: now)?.count ?? 365
         let elapsed = (Double(dayOfYear - 1) + fractionOfDay(for: now, calendar: calendar)) / Double(daysInYear)
         return min(max(elapsed, 0), 1)
+    }
+
+    private func greeting(for now: Date) -> String {
+        let hour = progressCalendar().component(.hour, from: now)
+        switch hour {
+        case 5..<12:
+            return "Good Morning"
+        case 12..<17:
+            return "Good Afternoon"
+        default:
+            return "Good Evening"
+        }
     }
 
     /// Formats a 0...1 progress as a compact locale-independent decimal (e.g. `0.5`, `0.4063`, `1`).

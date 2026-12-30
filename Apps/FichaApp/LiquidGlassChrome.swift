@@ -19,7 +19,7 @@ struct LiquidGlassChipModifier: ViewModifier {
         if #available(iOS 26.0, macOS 26.0, *) {
             content
                 .glassEffect(
-                    isSelected ? .regular.tint(Color.accentColor) : .regular,
+                    (isSelected ? Glass.regular.tint(Color.accentColor) : Glass.regular).interactive(),
                     in: Capsule()
                 )
         } else {
@@ -40,7 +40,7 @@ struct LiquidGlassBackdropChipModifier: ViewModifier {
         if #available(iOS 26.0, macOS 26.0, *) {
             content
                 .glassEffect(
-                    isSelected ? .regular.tint(Color.accentColor.opacity(0.45)) : .regular,
+                    (isSelected ? Glass.regular.tint(Color.accentColor.opacity(0.45)) : Glass.regular).interactive(),
                     in: Capsule()
                 )
                 .overlay(
