@@ -2,6 +2,11 @@ import SwiftUI
 import Observation
 import FichaCore
 import WidgetKit
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct MyWidgetsView: View {
     @Bindable var store: FichaStore
@@ -13,43 +18,67 @@ struct MyWidgetsView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     @State private var showingImportSheet = false
-    @State private var importJSONText = ""
-    @State private var importOverwriteExisting = true
-    @State private var importError: String?
     @State private var searchText = ""
     @State private var familyFilter: WidgetFamilyKind?
     @State private var liquidGlassOnly = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
 
-    private var trimmedQuery: String {
-        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
     private var hasActiveFilter: Bool {
         familyFilter != nil || liquidGlassOnly
     }
 
-    private var availableFamilies: [WidgetFamilyKind] {
-        let present = Set(store.documents.flatMap { FichaTimelinePlanner.supportedFamilies(for: $0) })
+    private func computeAvailableFamilies() -> [WidgetFamilyKind] {
+        var present: Set<WidgetFamilyKind> = []
+        present.reserveCapacity(WidgetFamilyKind.allCases.count)
+        for doc in store.documents {
+            present.insert(doc.family)
+            if let layouts = doc.familyLayouts {
+                for family in layouts.keys {
+                    present.insert(family)
+                }
+            }
+            if present.count == WidgetFamilyKind.allCases.count {
+                return WidgetFamilyKind.allCases
+            }
+        }
         return WidgetFamilyKind.allCases.filter { present.contains($0) }
     }
 
-    private var filteredDocuments: [WidgetDocument] {
-        store.documents.filter { doc in
-            if let familyFilter, !FichaTimelinePlanner.supportedFamilies(for: doc).contains(familyFilter) {
+    private func computeFilteredDocuments() -> [WidgetDocument] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filterFamily = familyFilter
+        let glassOnly = liquidGlassOnly
+        if query.isEmpty, filterFamily == nil, !glassOnly {
+            return store.documents
+        }
+        return store.documents.filter { doc in
+            if let filterFamily, !Self.supportsFamily(doc, filterFamily) {
                 return false
             }
-            if liquidGlassOnly && doc.resolvedBackground.type != .liquidGlass {
+            if glassOnly && doc.resolvedBackground.type != .liquidGlass {
                 return false
             }
-            guard !trimmedQuery.isEmpty else { return true }
-            if doc.name.localizedCaseInsensitiveContains(trimmedQuery) { return true }
-            if doc.family.displayName.localizedCaseInsensitiveContains(trimmedQuery) { return true }
-            if let themeName = doc.theme?.name, themeName.localizedCaseInsensitiveContains(trimmedQuery) {
+            guard !query.isEmpty else { return true }
+            if doc.name.localizedCaseInsensitiveContains(query) { return true }
+            if doc.family.displayName.localizedCaseInsensitiveContains(query) { return true }
+            if let themeName = doc.theme?.name, themeName.localizedCaseInsensitiveContains(query) {
                 return true
             }
             return false
         }
+    }
+
+    private nonisolated static func supportsFamily(_ doc: WidgetDocument, _ family: WidgetFamilyKind) -> Bool {
+        doc.family == family || doc.familyLayouts?[family] != nil
+    }
+
+    fileprivate nonisolated static func supportedFamilyCount(for doc: WidgetDocument) -> Int {
+        guard let layouts = doc.familyLayouts, !layouts.isEmpty else { return 1 }
+        var count = 1
+        for family in layouts.keys where family != doc.family {
+            count += 1
+        }
+        return count
     }
 
     init(
@@ -97,33 +126,43 @@ struct MyWidgetsView: View {
             }
         }
         #endif
-        .sheet(isPresented: $showingImportSheet) { importSheet }
+        .sheet(isPresented: $showingImportSheet) {
+            WidgetImportSheet(store: store) { importedID in
+                selectedID = importedID
+            }
+        }
     }
 
     // MARK: Sidebar
 
     private var sidebar: some View {
-        List(selection: $selectedID) {
-            ForEach(filteredDocuments) { doc in
+        let visibleDocuments = computeFilteredDocuments()
+        let families = computeAvailableFamilies()
+        return List(selection: $selectedID) {
+            ForEach(visibleDocuments) { doc in
                 WidgetRow(document: doc)
+                    .equatable()
                     .tag(doc.id)
                     .contextMenu {
                         Button("Duplicate", systemImage: "plus.square.on.square") {
                             duplicate(doc)
                         }
-                        if FichaTimelinePlanner.supportedFamilies(for: doc).count < WidgetFamilyKind.allCases.count {
+                        Button("Copy JSON", systemImage: "doc.on.doc") {
+                            copyJSON(for: doc)
+                        }
+                        if Self.supportedFamilyCount(for: doc) < WidgetFamilyKind.allCases.count {
                             Button("Generate All 7 Sizes", systemImage: "square.grid.2x2.fill") {
                                 expandAllSizes(doc)
                             }
                         }
+                        Divider()
                         Button("Delete", systemImage: "trash", role: .destructive) {
                             delete(ids: [doc.id])
                         }
                     }
             }
             .onDelete { offsets in
-                let visible = filteredDocuments
-                delete(ids: offsets.map { visible[$0].id })
+                delete(ids: offsets.map { visibleDocuments[$0].id })
             }
         }
         .searchable(text: $searchText, prompt: "Search widgets")
@@ -147,7 +186,7 @@ struct MyWidgetsView: View {
                         AccessibilityNotification.Announcement("Default presets restored.").post()
                     }
                 }
-            } else if filteredDocuments.isEmpty {
+            } else if visibleDocuments.isEmpty {
                 ContentUnavailableView {
                     Label("No Matching Widgets", systemImage: "magnifyingglass")
                 } description: {
@@ -164,7 +203,7 @@ struct MyWidgetsView: View {
         }
         .toolbar {
             ToolbarItem(placement: .automatic) {
-                if availableFamilies.count > 1 || !store.documents.isEmpty {
+                if families.count > 1 || !store.documents.isEmpty {
                     Menu {
                         Button {
                             liquidGlassOnly.toggle()
@@ -174,14 +213,14 @@ struct MyWidgetsView: View {
                                 systemImage: liquidGlassOnly ? "checkmark.circle.fill" : "sparkles"
                             )
                         }
-                        if availableFamilies.count > 1 {
+                        if families.count > 1 {
                             Divider()
                             Button {
                                 familyFilter = nil
                             } label: {
                                 Label("All Sizes", systemImage: familyFilter == nil ? "checkmark" : "square.grid.2x2")
                             }
-                            ForEach(availableFamilies) { family in
+                            ForEach(families) { family in
                                 Button {
                                     familyFilter = family
                                 } label: {
@@ -190,6 +229,13 @@ struct MyWidgetsView: View {
                                         systemImage: familyFilter == family ? "checkmark" : "rectangle"
                                     )
                                 }
+                            }
+                        }
+                        if hasActiveFilter {
+                            Divider()
+                            Button("Clear Filters", systemImage: "xmark.circle") {
+                                familyFilter = nil
+                                liquidGlassOnly = false
                             }
                         }
                     } label: {
@@ -240,8 +286,6 @@ struct MyWidgetsView: View {
                 .keyboardShortcut("n", modifiers: .command)
 
             Button("Import JSON", systemImage: "square.and.arrow.down") {
-                importJSONText = ""
-                importError = nil
                 showingImportSheet = true
             }
             .keyboardShortcut("i", modifiers: [.command, .shift])
@@ -249,135 +293,6 @@ struct MyWidgetsView: View {
             Label("Add Widget", systemImage: "plus")
         }
         .accessibilityHint(Text("Create a Liquid Glass widget, blank widget, or import widget JSON"))
-    }
-
-    // MARK: Import
-
-    private var importSheet: some View {
-        let isPackPayload = FichaCatalogPackCodec.looksLikePackJSON(importJSONText)
-        let decodedPack: FichaCatalogPack? = isPackPayload ? (try? FichaCatalogPackCodec().decode(importJSONText)) : nil
-        return NavigationStack {
-            Form {
-                Section("Paste Widget or Pack JSON") {
-                    TextEditor(text: $importJSONText)
-                        .font(.system(.caption, design: .monospaced))
-                        .frame(minHeight: 220)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .accessibilityLabel(Text("Widget or pack JSON"))
-                        .accessibilityHint(Text("Paste a Ficha widget JSON document or a .ficha-pack.json catalog pack"))
-
-                    PasteButton(payloadType: String.self) { strings in
-                        if let pasted = strings.first {
-                            importJSONText = pasted
-                            importError = nil
-                        }
-                    }
-                    .accessibilityHint(Text("Pastes widget or pack JSON from the clipboard"))
-                }
-                if isPackPayload {
-                    Section("Catalog Pack") {
-                        if let decodedPack {
-                            let preflight = FichaCatalogPackCodec().preflight(decodedPack)
-                            LabeledContent("Pack", value: decodedPack.name)
-                            LabeledContent(
-                                "Contents",
-                                value: "\(decodedPack.documents.count) widgets · \(decodedPack.themes.count) themes"
-                            )
-                            LabeledContent("Sizing Health") {
-                                if preflight.isProductionReady {
-                                    Label("Production Ready", systemImage: "checkmark.seal.fill")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(.green)
-                                } else {
-                                    Label(
-                                        "\(preflight.layoutReport.errorCount)E · \(preflight.layoutReport.warningCount)W",
-                                        systemImage: "exclamationmark.triangle.fill"
-                                    )
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(preflight.layoutReport.errorCount > 0 ? .red : .orange)
-                                    .monospacedDigit()
-                                }
-                            }
-                        } else {
-                            Text("Detected .ficha-pack.json bundle. Tap Import to validate.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Toggle("Overwrite Existing Widgets", isOn: $importOverwriteExisting)
-                    }
-                }
-                if let importError {
-                    Section {
-                        Label(importError, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
-                            .font(.footnote)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel(Text("Import error: \(importError)"))
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            #if os(iOS)
-            .scrollDismissesKeyboard(.interactively)
-            #endif
-            .navigationTitle(isPackPayload ? "Import Pack" : "Import JSON")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { showingImportSheet = false }
-                        .keyboardShortcut(.cancelAction)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(
-                        isPackPayload ? "Import Pack" : "Import",
-                        systemImage: "square.and.arrow.down",
-                        action: importJSON
-                    )
-                    .disabled(importJSONText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .keyboardShortcut(.defaultAction)
-                }
-            }
-            .duoDisableVerticalToolbar()
-            .task(id: importError) {
-                guard let importError else { return }
-                AccessibilityNotification.Announcement("Import error: \(importError)").post()
-            }
-        }
-        .formPresentationSizing()
-    }
-
-    private func importJSON() {
-        do {
-            if FichaCatalogPackCodec.looksLikePackJSON(importJSONText) {
-                let summary = try FichaCatalogPackCodec().importPack(
-                    importJSONText,
-                    into: store,
-                    themeStore: FichaThemeStore(),
-                    overwriteExisting: importOverwriteExisting
-                )
-                WidgetCenter.shared.reloadAllTimelines()
-                if let firstID = summary.importedDocumentIDs.first {
-                    selectedID = firstID
-                }
-                let importedCount = summary.importedDocumentIDs.count
-                AccessibilityNotification.Announcement(
-                    "Imported \(importedCount) \(importedCount == 1 ? "widget" : "widgets") from \(summary.packName)."
-                ).post()
-                showingImportSheet = false
-            } else {
-                let document = try store.importJSON(importJSONText)
-                WidgetCenter.shared.reloadAllTimelines()
-                selectedID = document.id
-                showingImportSheet = false
-            }
-        } catch {
-            importError = error.localizedDescription
-        }
     }
 
     // MARK: Actions
@@ -542,6 +457,17 @@ struct MyWidgetsView: View {
         selectedID = copy.id
     }
 
+    private func copyJSON(for document: WidgetDocument) {
+        guard let json = try? store.exportJSON(document) else { return }
+        #if canImport(UIKit)
+        UIPasteboard.general.string = json
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(json, forType: .string)
+        #endif
+        AccessibilityNotification.Announcement("Copied \(document.name) JSON to clipboard.").post()
+    }
+
     private func delete(ids: [UUID]) {
         for id in ids {
             store.delete(id: id)
@@ -553,13 +479,27 @@ struct MyWidgetsView: View {
     }
 }
 
-private struct WidgetRow: View {
+private struct WidgetRow: View, Equatable {
     let document: WidgetDocument
     @ScaledMetric(relativeTo: .headline) private var barWidth: CGFloat = 10
     @ScaledMetric(relativeTo: .headline) private var barHeight: CGFloat = 36
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.document.id == rhs.document.id
+            && lhs.document.name == rhs.document.name
+            && lhs.document.family == rhs.document.family
+            && lhs.document.refreshMinutes == rhs.document.refreshMinutes
+            && lhs.document.resolvedAccentHex == rhs.document.resolvedAccentHex
+            && lhs.document.resolvedBackground.type == rhs.document.resolvedBackground.type
+            && lhs.document.theme?.name == rhs.document.theme?.name
+            && MyWidgetsView.supportedFamilyCount(for: lhs.document)
+                == MyWidgetsView.supportedFamilyCount(for: rhs.document)
+    }
+
     var body: some View {
+        let familyCount = MyWidgetsView.supportedFamilyCount(for: document)
+        let isGlass = document.resolvedBackground.type == .liquidGlass
         HStack(spacing: 12) {
             Capsule(style: .continuous)
                 .fill(Color(hex: document.resolvedAccentHex) ?? .accentColor)
@@ -571,32 +511,24 @@ private struct WidgetRow: View {
                     Text(document.name)
                         .font(.headline)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                    if isLiquidGlass {
+                    if isGlass {
                         Image(systemName: "sparkles")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                     }
                 }
-                Text(subtitleText)
+                Text(subtitleText(supportedFamilyCount: familyCount))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(accessibilitySummary))
+        .accessibilityLabel(Text(accessibilitySummary(supportedFamilyCount: familyCount, isLiquidGlass: isGlass)))
     }
 
-    private var isLiquidGlass: Bool {
-        document.resolvedBackground.type == .liquidGlass
-    }
-
-    private var supportedFamilyCount: Int {
-        FichaTimelinePlanner.supportedFamilies(for: document).count
-    }
-
-    private var subtitleText: String {
+    private func subtitleText(supportedFamilyCount: Int) -> String {
         let sizePart = supportedFamilyCount > 1
             ? "\(document.family.displayName) +\(supportedFamilyCount - 1)"
             : document.family.displayName
@@ -607,7 +539,7 @@ private struct WidgetRow: View {
         return base
     }
 
-    private var accessibilitySummary: String {
+    private func accessibilitySummary(supportedFamilyCount: Int, isLiquidGlass: Bool) -> String {
         let minutes = document.refreshMinutes
         let refreshText = minutes == 1 ? "refreshes every minute" : "refreshes every \(minutes) minutes"
         var parts = [document.name, document.family.displayName]
