@@ -8,42 +8,18 @@ public extension Color {
     }
 
     /// Strictly parses `#RGB`, `#RRGGBB`, or `#RRGGBBAA` (leading `#` optional) into 0...1 components.
-    /// Rejects stray characters, embedded `#`, `0x` prefixes, and non-ASCII digits.
+    /// Rejects stray characters, embedded `#`, `0x` prefixes, and non-ASCII digits without heap allocations.
     static func hexComponents(_ hex: String) -> (red: Double, green: Double, blue: Double, alpha: Double)? {
-        var body = Substring(hex.trimmingCharacters(in: .whitespacesAndNewlines))
-        if body.hasPrefix("#") { body = body.dropFirst() }
-        guard [3, 6, 8].contains(body.utf8.count) else { return nil }
-
-        var nibbles: [UInt8] = []
-        nibbles.reserveCapacity(8)
-        for byte in body.utf8 {
-            switch byte {
-            case UInt8(ascii: "0")...UInt8(ascii: "9"): nibbles.append(byte - UInt8(ascii: "0"))
-            case UInt8(ascii: "a")...UInt8(ascii: "f"): nibbles.append(byte - UInt8(ascii: "a") + 10)
-            case UInt8(ascii: "A")...UInt8(ascii: "F"): nibbles.append(byte - UInt8(ascii: "A") + 10)
-            default: return nil
-            }
-        }
-
-        func channel(_ index: Int, short: Bool) -> Double {
-            if short { return Double(nibbles[index]) / 15.0 }
-            return Double(nibbles[index * 2] << 4 | nibbles[index * 2 + 1]) / 255.0
-        }
-
-        switch nibbles.count {
-        case 3:
-            return (channel(0, short: true), channel(1, short: true), channel(2, short: true), 1.0)
-        case 6:
-            return (channel(0, short: false), channel(1, short: false), channel(2, short: false), 1.0)
-        default:
-            return (channel(0, short: false), channel(1, short: false), channel(2, short: false), channel(3, short: false))
-        }
+        let trimmed = trimWhitespace(Substring(hex))
+        let body = trimmed.first == "#" ? trimmed.dropFirst() : trimmed
+        return parseHexBody(body)
     }
 
     /// Validates whether a string is a supported hex color (`#RGB`, `#RRGGBB`, or `#RRGGBBAA`). The `#` is required.
     static func isValidHex(_ hex: String) -> Bool {
-        guard hex.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#") else { return false }
-        return hexComponents(hex) != nil
+        let trimmed = trimWhitespace(Substring(hex))
+        guard trimmed.first == "#" else { return false }
+        return parseHexBody(trimmed.dropFirst()) != nil
     }
 
     /// Converts a `Color` to `#RRGGBB` hex string when possible.
@@ -63,5 +39,68 @@ public extension Color {
         #else
         return "#0A84FF"
         #endif
+    }
+
+    private static func parseHexBody(_ body: Substring) -> (red: Double, green: Double, blue: Double, alpha: Double)? {
+        let utf8 = body.utf8
+        let count = utf8.count
+        guard count == 3 || count == 6 || count == 8 else { return nil }
+
+        var iter = utf8.makeIterator()
+        if count == 3 {
+            guard let n0 = iter.next().flatMap(hexNibble),
+                  let n1 = iter.next().flatMap(hexNibble),
+                  let n2 = iter.next().flatMap(hexNibble) else {
+                return nil
+            }
+            return (Double(n0) / 15.0, Double(n1) / 15.0, Double(n2) / 15.0, 1.0)
+        }
+
+        guard let r0 = iter.next().flatMap(hexNibble),
+              let r1 = iter.next().flatMap(hexNibble),
+              let g0 = iter.next().flatMap(hexNibble),
+              let g1 = iter.next().flatMap(hexNibble),
+              let b0 = iter.next().flatMap(hexNibble),
+              let b1 = iter.next().flatMap(hexNibble) else {
+            return nil
+        }
+
+        let red = Double((r0 << 4) | r1) / 255.0
+        let green = Double((g0 << 4) | g1) / 255.0
+        let blue = Double((b0 << 4) | b1) / 255.0
+
+        if count == 6 {
+            return (red, green, blue, 1.0)
+        }
+
+        guard let a0 = iter.next().flatMap(hexNibble),
+              let a1 = iter.next().flatMap(hexNibble) else {
+            return nil
+        }
+        return (red, green, blue, Double((a0 << 4) | a1) / 255.0)
+    }
+
+    @inline(__always)
+    private static func hexNibble(_ byte: UInt8) -> UInt8? {
+        switch byte {
+        case 0x30...0x39: byte &- 0x30       // '0'...'9'
+        case 0x61...0x66: byte &- 0x61 &+ 10 // 'a'...'f'
+        case 0x41...0x46: byte &- 0x41 &+ 10 // 'A'...'F'
+        default: nil
+        }
+    }
+
+    private static func trimWhitespace(_ slice: Substring) -> Substring {
+        var start = slice.startIndex
+        while start < slice.endIndex, slice[start].isWhitespace || slice[start].isNewline {
+            start = slice.index(after: start)
+        }
+        var end = slice.endIndex
+        while end > start {
+            let prev = slice.index(before: end)
+            if !slice[prev].isWhitespace && !slice[prev].isNewline { break }
+            end = prev
+        }
+        return slice[start..<end]
     }
 }
