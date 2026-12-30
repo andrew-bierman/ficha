@@ -23,6 +23,7 @@ struct FichaPayloadCache: Sendable {
     /// Magic bytes followed by the store date as a big-endian `Double` bit pattern.
     private static let magic = Data("FPC1".utf8)
     private static let headerLength = magic.count + MemoryLayout<UInt64>.size
+    private static let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
 
     #if os(iOS)
     // Lock Screen widgets reload while the device is locked, so entries must stay readable then.
@@ -52,13 +53,33 @@ struct FichaPayloadCache: Sendable {
     /// Key for a JSON response. Includes the forwarded headers so that changing an API token never serves
     /// a body cached for another account.
     static func jsonKey(url: URL, headers: [String: String]) -> String {
+        guard !headers.isEmpty else {
+            return "json||\(url.absoluteString)"
+        }
         // Length prefixes keep the parts unambiguous whatever characters they contain.
-        let fingerprint = headers
-            .map { (name: $0.key.lowercased(), value: $0.value) }
-            .sorted { ($0.name, $0.value) < ($1.name, $1.value) }
-            .map { "\($0.name.utf8.count):\($0.name)\($0.value.utf8.count):\($0.value)" }
-            .joined()
-        return "json|\(fingerprint)|\(url.absoluteString)"
+        var normalized: [(name: String, value: String)] = []
+        normalized.reserveCapacity(headers.count)
+        var estimatedBytes = 8 + url.absoluteString.utf8.count
+        for (key, value) in headers {
+            let lower = key.lowercased()
+            normalized.append((name: lower, value: value))
+            estimatedBytes += lower.utf8.count + value.utf8.count + 12
+        }
+        normalized.sort { ($0.name, $0.value) < ($1.name, $1.value) }
+
+        var key = "json|"
+        key.reserveCapacity(estimatedBytes)
+        for pair in normalized {
+            key.append(String(pair.name.utf8.count))
+            key.append(":")
+            key.append(pair.name)
+            key.append(String(pair.value.utf8.count))
+            key.append(":")
+            key.append(pair.value)
+        }
+        key.append("|")
+        key.append(url.absoluteString)
+        return key
     }
 
     static func imageKey(url: URL) -> String {
@@ -69,7 +90,11 @@ struct FichaPayloadCache: Sendable {
 
     func store(_ data: Data, for key: String, now: Date = Date()) {
         guard prepareDirectory() else { return }
-        var contents = Self.header(for: now)
+        var contents = Data(capacity: Self.headerLength + data.count)
+        contents.append(Self.magic)
+        withUnsafeBytes(of: now.timeIntervalSinceReferenceDate.bitPattern.bigEndian) {
+            contents.append(contentsOf: $0)
+        }
         contents.append(data)
         try? contents.write(to: fileURL(for: key), options: Self.writingOptions)
     }
@@ -77,6 +102,7 @@ struct FichaPayloadCache: Sendable {
     /// Returns the stored entry, or `nil` when it is missing, unreadable, or older than `maxAge`.
     func load(key: String, now: Date = Date()) -> Entry? {
         guard let contents = try? Data(contentsOf: fileURL(for: key)),
+              contents.count >= Self.headerLength,
               let storedAt = Self.storedAt(fromHeader: contents.prefix(Self.headerLength)),
               isCurrent(storedAt, now: now) else {
             return nil
@@ -94,6 +120,7 @@ struct FichaPayloadCache: Sendable {
         ) else { return }
 
         var entries: [(url: URL, storedAt: Date, bytes: Int)] = []
+        var totalBytes = 0
         for url in urls where Self.isEntryFileName(url.lastPathComponent) {
             guard let handle = try? FileHandle(forReadingFrom: url) else { continue }
             let header = try? handle.read(upToCount: Self.headerLength)
@@ -104,10 +131,11 @@ struct FichaPayloadCache: Sendable {
                 continue
             }
             let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            totalBytes += bytes
             entries.append((url: url, storedAt: storedAt, bytes: bytes))
         }
 
-        var totalBytes = entries.reduce(0) { $0 + $1.bytes }
+        guard totalBytes > maxTotalBytes else { return }
         for entry in entries.sorted(by: { $0.storedAt < $1.storedAt }) {
             guard totalBytes > maxTotalBytes else { break }
             try? fileManager.removeItem(at: entry.url)
@@ -118,10 +146,23 @@ struct FichaPayloadCache: Sendable {
     // MARK: Files
 
     func fileURL(for key: String) -> URL {
-        let name = SHA256.hash(data: Data(key.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
-        return directory.appendingPathComponent(name, isDirectory: false)
+        directory.appendingPathComponent(Self.hexDigest(for: key), isDirectory: false)
+    }
+
+    private static func hexDigest(for key: String) -> String {
+        let digest: SHA256Digest = key.utf8.withContiguousStorageIfAvailable { buffer in
+            var hasher = SHA256()
+            hasher.update(bufferPointer: UnsafeRawBufferPointer(buffer))
+            return hasher.finalize()
+        } ?? SHA256.hash(data: Data(key.utf8))
+
+        var output: [UInt8] = []
+        output.reserveCapacity(SHA256Digest.byteCount * 2)
+        for byte in digest {
+            output.append(hexDigits[Int(byte >> 4)])
+            output.append(hexDigits[Int(byte & 0x0F)])
+        }
+        return String(decoding: output, as: UTF8.self)
     }
 
     /// App Group caches directory, or this process's own caches directory when the group is unavailable.
@@ -157,13 +198,12 @@ struct FichaPayloadCache: Sendable {
     }
 
     private static func isEntryFileName(_ name: String) -> Bool {
-        name.utf8.count == SHA256Digest.byteCount * 2 && name.allSatisfy(\.isHexDigit)
-    }
-
-    private static func header(for date: Date) -> Data {
-        var header = magic
-        withUnsafeBytes(of: date.timeIntervalSinceReferenceDate.bitPattern.bigEndian) { header.append(contentsOf: $0) }
-        return header
+        guard name.utf8.count == SHA256Digest.byteCount * 2 else { return false }
+        return name.utf8.allSatisfy { byte in
+            (byte >= 0x30 && byte <= 0x39)
+                || (byte >= 0x61 && byte <= 0x66)
+                || (byte >= 0x41 && byte <= 0x46)
+        }
     }
 
     private static func storedAt(fromHeader header: Data) -> Date? {
