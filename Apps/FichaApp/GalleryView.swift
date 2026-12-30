@@ -20,13 +20,15 @@ struct GalleryView: View {
     }
 
     var body: some View {
+        let entries = filteredEntries
+        let sharedStateValues = FichaStateStore.shared.allValues()
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     filterBar
-                    resultSummaryBar
+                    resultSummaryBar(filteredCount: entries.count)
 
-                    if filteredEntries.isEmpty {
+                    if entries.isEmpty {
                         ContentUnavailableView {
                             Label("No Presets Found", systemImage: "magnifyingglass")
                         } description: {
@@ -39,12 +41,13 @@ struct GalleryView: View {
                         .padding(.top, 40)
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20)], spacing: 20) {
-                            ForEach(filteredEntries) { entry in
+                            ForEach(entries) { entry in
                                 PresetCard(
                                     entry: entry,
                                     preferredFamily: filter.selectedFamily.preferredFamily(for: entry.document),
                                     isLiquidGlass: catalogIndex.liquidGlassIDs.contains(entry.document.id),
                                     isInteractive: catalogIndex.interactiveIDs.contains(entry.document.id),
+                                    sharedStateValues: sharedStateValues,
                                     onUse: { document in usePreset(document) },
                                     onCustomize: { document in customizePreset(document) },
                                     onInspectAllSizes: { allSizesEntry = entry }
@@ -74,6 +77,7 @@ struct GalleryView: View {
             .sheet(item: $allSizesEntry) { entry in
                 PresetAllSizesPreviewSheet(
                     entry: entry,
+                    sharedStateValues: sharedStateValues,
                     onUse: { document in
                         usePreset(document)
                         allSizesEntry = nil
@@ -143,11 +147,11 @@ struct GalleryView: View {
         .accessibilityLabel(Text("Widget family filter"))
     }
 
-    private var resultSummaryBar: some View {
+    private func resultSummaryBar(filteredCount: Int) -> some View {
         HStack(spacing: 10) {
             Text(
                 filter.hasActiveFilters
-                    ? "Showing \(filteredEntries.count) of \(FichaPresets.catalog.count) presets"
+                    ? "Showing \(filteredCount) of \(FichaPresets.catalog.count) presets"
                     : "\(FichaPresets.catalog.count) presets · \(catalogIndex.liquidGlassIDs.count) Liquid Glass · \(catalogIndex.multiFamilyIDs.count) multi-size"
             )
             .font(.caption.weight(.medium))
@@ -258,6 +262,7 @@ private struct PresetCard: View {
     let preferredFamily: WidgetFamilyKind
     let isLiquidGlass: Bool
     let isInteractive: Bool
+    let sharedStateValues: [String: Any]
     let onUse: (WidgetDocument) -> Void
     let onCustomize: (WidgetDocument) -> Void
     let onInspectAllSizes: () -> Void
@@ -277,7 +282,7 @@ private struct PresetCard: View {
     }
 
     private var sampleData: [String: Any] {
-        mergedSampleData(for: preset)
+        mergedGallerySampleData(for: preset, stateValues: sharedStateValues)
     }
 
     init(
@@ -285,6 +290,7 @@ private struct PresetCard: View {
         preferredFamily: WidgetFamilyKind,
         isLiquidGlass: Bool,
         isInteractive: Bool,
+        sharedStateValues: [String: Any],
         onUse: @escaping (WidgetDocument) -> Void,
         onCustomize: @escaping (WidgetDocument) -> Void,
         onInspectAllSizes: @escaping () -> Void
@@ -293,6 +299,7 @@ private struct PresetCard: View {
         self.preferredFamily = preferredFamily
         self.isLiquidGlass = isLiquidGlass
         self.isInteractive = isInteractive
+        self.sharedStateValues = sharedStateValues
         self.onUse = onUse
         self.onCustomize = onCustomize
         self.onInspectAllSizes = onInspectAllSizes
@@ -402,211 +409,6 @@ private struct PresetCard: View {
     }
 }
 
-private enum GalleryPreviewAppearance: String, CaseIterable, Identifiable {
-    case dark
-    case light
-    case standBy
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .dark: "Dark"
-        case .light: "Light"
-        case .standBy: "StandBy"
-        }
-    }
-
-    var colorScheme: ColorScheme {
-        switch self {
-        case .dark, .standBy: .dark
-        case .light: .light
-        }
-    }
-}
-
-/// Multi-family Widgetsmith-style preview sheet rendering every supported size of a preset
-/// with live appearance (Dark/Light/StandBy), live theme switching, and sizing audit status.
-private struct PresetAllSizesPreviewSheet: View {
-    let entry: PresetCatalogEntry
-    let onUse: (WidgetDocument) -> Void
-    let onCustomize: (WidgetDocument) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var appearance: GalleryPreviewAppearance = .dark
-    @State private var previewTheme: WidgetTheme?
-
-    private var preset: WidgetDocument { entry.document }
-    private var families: [WidgetFamilyKind] { FichaTimelinePlanner.supportedFamilies(for: preset) }
-
-    private var effectiveDocument: WidgetDocument {
-        guard let previewTheme else { return preset }
-        var themed = preset
-        themed.theme = previewTheme
-        return themed
-    }
-
-    private var sampleData: [String: Any] {
-        mergedSampleData(for: preset)
-    }
-
-    var body: some View {
-        let auditFindings = FichaLayoutAuditor().audit(effectiveDocument)
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if !entry.subtitle.isEmpty {
-                        Text(entry.subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    HStack(spacing: 10) {
-                        Picker("Appearance", selection: $appearance) {
-                            ForEach(GalleryPreviewAppearance.allCases) { mode in
-                                Text(mode.title).tag(mode)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .accessibilityLabel(Text("Preview appearance"))
-
-                        Menu {
-                            Button("Original Style", systemImage: previewTheme == nil ? "checkmark.circle.fill" : "arrow.uturn.backward") {
-                                previewTheme = nil
-                            }
-                            Divider()
-                            ForEach(FichaThemes.all) { theme in
-                                Button(theme.name, systemImage: previewTheme?.id == theme.id ? "checkmark.circle.fill" : "paintpalette") {
-                                    previewTheme = theme
-                                }
-                            }
-                        } label: {
-                            Label(previewTheme?.name ?? "Theme", systemImage: "paintpalette")
-                        }
-                        .buttonStyle(.bordered)
-                    }
-
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) {
-                            auditStatusLabel(findingsCount: auditFindings.count)
-                            Spacer(minLength: 0)
-                            actionButtons
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            auditStatusLabel(findingsCount: auditFindings.count)
-                            actionButtons
-                        }
-                    }
-
-                    ForEach(families) { family in
-                        let size = family.previewSize
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text(family.displayName)
-                                    .font(.headline)
-                                Spacer(minLength: 0)
-                                Text("\(Int(size.width)) × \(Int(size.height)) pt")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
-                            }
-
-                            WidgetPreviewFrame(
-                                document: effectiveDocument,
-                                family: family,
-                                data: sampleData,
-                                maxWidth: family == .extraLarge ? 560 : 364,
-                                colorScheme: appearance.colorScheme
-                            )
-                            .padding(14)
-                            .frame(maxWidth: .infinity)
-                            .background {
-                                previewCanvasBackdrop
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        }
-                    }
-                }
-                .padding()
-            }
-            .navigationTitle(preset.name)
-            .duoDisableVerticalToolbar()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", systemImage: "checkmark") {
-                        dismiss()
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func auditStatusLabel(findingsCount: Int) -> some View {
-        if findingsCount == 0 {
-            Label("All \(families.count) sizes pass sizing audit", systemImage: "checkmark.shield.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.green)
-        } else {
-            Label("\(findingsCount) sizing audit notes", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.orange)
-        }
-    }
-
-    private var actionButtons: some View {
-        HStack(spacing: 8) {
-            Button("Use Preset", systemImage: "plus.square.on.square") {
-                onUse(effectiveDocument)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-
-            Button("Customize", systemImage: "slider.horizontal.3") {
-                onCustomize(effectiveDocument)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-        }
-    }
-
-    @ViewBuilder
-    private var previewCanvasBackdrop: some View {
-        switch appearance {
-        case .dark:
-            LinearGradient(
-                colors: [
-                    Color(red: 0.08, green: 0.14, blue: 0.30),
-                    Color(red: 0.22, green: 0.13, blue: 0.34),
-                    Color(red: 0.07, green: 0.22, blue: 0.28)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .light:
-            LinearGradient(
-                colors: [
-                    Color(red: 0.84, green: 0.90, blue: 0.98),
-                    Color(red: 0.92, green: 0.88, blue: 0.98)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .standBy:
-            LinearGradient(
-                colors: [
-                    Color(red: 0.01, green: 0.01, blue: 0.02),
-                    Color(red: 0.09, green: 0.02, blue: 0.03),
-                    Color(red: 0.01, green: 0.01, blue: 0.02)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-    }
-}
-
 private struct LiquidGlassShowcaseSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var backdrop: FichaCollageBackdrop = .wallpaper
@@ -662,17 +464,4 @@ private struct LiquidGlassShowcaseSheet: View {
             }
         }
     }
-}
-
-private func mergedSampleData(for preset: WidgetDocument) -> [String: Any] {
-    var data = FichaTimelinePlanner.sampleData(for: preset)
-    let stateValues = FichaStateStore.shared.allValues()
-    if !stateValues.isEmpty {
-        var mergedState = (data["state"] as? [String: Any]) ?? [:]
-        for (key, value) in stateValues {
-            mergedState[key] = value
-        }
-        data["state"] = mergedState
-    }
-    return data
 }

@@ -406,14 +406,22 @@ public final class WidgetBuilderState {
         _ rhs: WidgetDocument
     ) -> Bool {
         if lhs == rhs { return true }
+        let lhsSeconds = floor(lhs.updatedAt.timeIntervalSince1970)
+        let rhsSeconds = floor(rhs.updatedAt.timeIntervalSince1970)
+        guard lhsSeconds == rhsSeconds,
+              lhs.id == rhs.id,
+              lhs.family == rhs.family,
+              lhs.name == rhs.name,
+              lhs.refreshMinutes == rhs.refreshMinutes,
+              lhs.accentHex == rhs.accentHex,
+              lhs.widgetURL == rhs.widgetURL,
+              lhs.entriesPath == rhs.entriesPath else {
+            return false
+        }
         var normalizedLeft = lhs
         var normalizedRight = rhs
-        normalizedLeft.updatedAt = Date(
-            timeIntervalSince1970: floor(lhs.updatedAt.timeIntervalSince1970)
-        )
-        normalizedRight.updatedAt = Date(
-            timeIntervalSince1970: floor(rhs.updatedAt.timeIntervalSince1970)
-        )
+        normalizedLeft.updatedAt = Date(timeIntervalSince1970: lhsSeconds)
+        normalizedRight.updatedAt = Date(timeIntervalSince1970: rhsSeconds)
         return normalizedLeft == normalizedRight
     }
 }
