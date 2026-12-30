@@ -1,7 +1,7 @@
 import XCTest
 @testable import FichaCore
 
-/// The App Store listing and README state the catalog size; keep them in step with the catalog.
+/// The App Store listing, README, and schema doc describe the catalog; keep them in step with it.
 final class FichaListingCopyTests: XCTestCase {
     private let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -27,5 +27,13 @@ final class FichaListingCopyTests: XCTestCase {
         let readme = try text("README.md")
         XCTAssertTrue(readme.contains("\(FichaPresets.all.count) built-in presets"))
         XCTAssertTrue(readme.contains("\(FichaPresets.all.count) Built-in Presets"))
+    }
+
+    func testSchemaDocListsEveryBuiltInTheme() throws {
+        let schema = try text("docs/WIDGET_SCHEMA.md")
+        XCTAssertTrue(schema.contains("`FichaThemes.all` — \(FichaThemes.all.count) Themes"))
+        for theme in FichaThemes.all {
+            XCTAssertTrue(schema.contains("| **\(theme.name)** | `\(theme.id.uuidString)` |"), theme.name)
+        }
     }
 }
