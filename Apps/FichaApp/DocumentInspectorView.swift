@@ -15,6 +15,7 @@ struct DocumentInspectorView: View {
     @State var newHeaderKey = ""
     @State var newHeaderValue = ""
     @State var fetchStatus: String?
+    @State var lastFetchedSampleJSON: String?
     @State var isFetching = false
     @State var themeStore = FichaThemeStore()
 
@@ -307,8 +308,20 @@ struct DocumentInspectorView: View {
                     Task { await testFetch() }
                 }
                 .disabled(isFetching)
+                if !(document.dataSource?.sampleJSON?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) {
+                    Button("Format JSON", systemImage: "text.alignleft") {
+                        formatSampleJSON()
+                    }
+                    .disabled(isFetching)
+                }
                 if isFetching {
                     ProgressView()
+                }
+            }
+
+            if lastFetchedSampleJSON != nil {
+                Button("Save Fetched as Sample JSON", systemImage: "square.and.arrow.down") {
+                    applyFetchedSampleJSON()
                 }
             }
 
@@ -330,6 +343,21 @@ struct DocumentInspectorView: View {
                 Text(tip.detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            if budget.recommendedRefreshMinutes != document.refreshMinutes {
+                Button(
+                    "Use Recommended (\(refreshLabel(budget.recommendedRefreshMinutes)))",
+                    systemImage: "wand.and.stars"
+                ) {
+                    document.refreshMinutes = budget.recommendedRefreshMinutes
+                    onChange()
+                }
+            }
+            if !budget.hasSmartStackRelevance && (budget.hasRemoteDataSource || budget.hasMultiEntryTimeline || budget.hasLiveDateNode) {
+                Button("Enable Smart Stack Relevance", systemImage: "sparkles") {
+                    document.relevance = WidgetRelevance(score: 75, durationMinutes: 60)
+                    onChange()
+                }
             }
 
             TextField("entriesPath", text: optionalBinding(\.entriesPath), prompt: Text("items"))
