@@ -5,7 +5,7 @@
 <h1 align="center">Ficha</h1>
 
 <p align="center">
-  Create custom Home Screen, Lock Screen, and Mac desktop widgets with a live visual studio, 50 built-in presets, and two-way JSON editing.
+  Create custom Home Screen, Lock Screen, and Mac desktop widgets with a live visual studio, 100 built-in presets, and two-way JSON editing.
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 <table>
   <tr>
-    <th align="center">50-Preset Gallery (iPhone)</th>
+    <th align="center">100-Preset Gallery (iPhone)</th>
     <th align="center">Interactive Visual Builder (iPhone)</th>
   </tr>
   <tr>
@@ -73,7 +73,7 @@
   - `entriesPath` to generate multi-entry `Timeline` schedules from an array in your JSON payload
   - `relevance` (`score`, `durationMinutes`) for Smart Stack `TimelineEntryRelevance`
   - `widgetURL` and per-node `url` deep links
-- **50 Built-in Presets (`FichaPresets`) across 9 Categories**: Clocks & Time, Countdowns & Progress, Interactive Habits & Checklists, Quick Launchers & Smart Home, Developer & API Dashboards, Weather & Environment, Finance & Markets, Quotes/Notes/Photos, and Lock Screen & StandBy — searchable and filterable by category and widget family in `GalleryView`.
+- **100 Built-in Presets (`FichaPresets`) across 9 Categories**: Clocks & Time, Countdowns & Progress, Interactive Habits & Checklists, Quick Launchers & Smart Home, Developer & API Dashboards, Weather & Environment, Finance & Markets, Quotes/Notes/Photos, and Lock Screen & StandBy — searchable and filterable by category and widget family in `GalleryView`.
 - **Interactive Visual + JSON Studio (`WidgetEditorView`)**: Pinned live multi-family preview canvas (with Light/Dark + backdrop switcher and node selection highlight), collapsible layer tree, 17-node component palette, document & context-aware node inspectors (with curated SF Symbol picker and template token menu), undo/redo (`Cmd+Z` / `Cmd+Shift+Z`), and lossless 2-way JSON sync.
 - **Shared Renderer**: `FichaNodeRenderer` lives in `FichaCore`, so the in-app preview and `FichaWidget` extension render 100% identically.
 - **WidgetKit + AppIntents**: Pick any saved Ficha widget per Home Screen, Lock Screen, or Desktop widget instance using `SelectFichaWidgetIntent` (`AppIntentConfiguration`).

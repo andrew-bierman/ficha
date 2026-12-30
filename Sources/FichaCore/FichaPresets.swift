@@ -80,7 +80,7 @@ public struct PresetCatalogEntry: Identifiable, Sendable, Hashable {
 }
 
 public enum FichaPresets {
-    /// All 50 built-in presets with gallery metadata, grouped by category order.
+    /// All 100 built-in presets with gallery metadata, grouped by category order.
     public static let catalog: [PresetCatalogEntry] = [
         // MARK: Clocks & Time (6)
         PresetCatalogEntry(
