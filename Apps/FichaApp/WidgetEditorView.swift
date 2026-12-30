@@ -147,10 +147,17 @@ struct WidgetEditorView: View {
                 backdrop: $previewBackdrop,
                 onAddOverride: { family in
                     guard family != builder.document.family else { return }
-                    _ = builder.addOverride(for: family)
+                    if builder.addAdaptedOverride(for: family) {
+                        statusMessage = "Adapted layout for \(family.displayName)"
+                    }
                 },
                 onRemoveOverride: { family in
                     _ = builder.removeOverride(for: family)
+                },
+                onApplyAutofix: { fixedDocument in
+                    if builder.setDocument(fixedDocument) {
+                        statusMessage = "Applied layout auto-fixes"
+                    }
                 }
             ) { family in
                 FichaDocumentView(
@@ -233,6 +240,7 @@ struct WidgetEditorView: View {
 
     @ViewBuilder
     private var editorForm: some View {
+        let activeFindingsByPath = studioMode == .visual ? builder.activeFamilyFindingsByPath : [:]
         Form {
             if studioMode == .visual {
                 BuilderLayerTree(
@@ -243,10 +251,12 @@ struct WidgetEditorView: View {
                     onDuplicate: { path in _ = builder.duplicate(at: path) },
                     onWrap: { path, type in _ = builder.wrap(at: path, in: type) },
                     onDelete: { path in _ = builder.delete(at: path) },
-                    onAddComponent: { showingAddComponentSheet = true }
+                    onAddComponent: { showingAddComponentSheet = true },
+                    findingsByPath: activeFindingsByPath
                 )
 
                 if let selectedNode {
+                    let selectedFindings = builder.selectedPath.flatMap { activeFindingsByPath[$0] } ?? []
                     Section("Selected Node") {
                         HStack(spacing: 8) {
                             Image(systemName: selectedNode.type.layerSystemImage)
@@ -264,6 +274,14 @@ struct WidgetEditorView: View {
                                 }
                             }
                         }
+                        ForEach(Array(selectedFindings.prefix(3).enumerated()), id: \.offset) { _, finding in
+                            Label(
+                                finding.message,
+                                systemImage: finding.severity == .error ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(finding.severity == .error ? .red : .orange)
+                        }
                         Button("Edit Selected Node", systemImage: "slider.horizontal.3") {
                             showingNodeInspector = true
                         }
@@ -279,6 +297,11 @@ struct WidgetEditorView: View {
                     }
                     Button("Document Inspector", systemImage: "slider.horizontal.3") {
                         showingDocumentInspector = true
+                    }
+                    if !hasAllWidgetFamilies {
+                        Button("Generate All 7 Sizes", systemImage: "square.grid.2x2.fill") {
+                            generateAllWidgetSizes()
+                        }
                     }
                 }
             } else {
@@ -364,6 +387,20 @@ struct WidgetEditorView: View {
         refreshPreviewData()
         guard !FichaScreenshotConfig.current.isEnabled else { return }
         previewImages = await FichaDataFetcher().prefetchImages(for: document, data: previewData)
+    }
+
+    var hasAllWidgetFamilies: Bool {
+        FichaTimelinePlanner.supportedFamilies(for: builder.document).count >= WidgetFamilyKind.allCases.count
+    }
+
+    func generateAllWidgetSizes() {
+        let before = FichaTimelinePlanner.supportedFamilies(for: builder.document).count
+        if builder.generateMissingFamilyLayouts() {
+            let added = FichaTimelinePlanner.supportedFamilies(for: builder.document).count - before
+            statusMessage = added > 0
+                ? "Generated \(added) adapted widget \(added == 1 ? "size" : "sizes")"
+                : "Updated family layouts"
+        }
     }
 
     func revertChanges() {
