@@ -89,38 +89,47 @@ public enum FichaFamilyFilter: String, CaseIterable, Identifiable, Sendable, Has
     }
 
     public func matches(_ document: WidgetDocument) -> Bool {
-        let families = FichaTimelinePlanner.supportedFamilies(for: document)
         switch self {
         case .all:
             return true
         case .small:
-            return families.contains(.small)
+            return document.family == .small || document.familyLayouts?[.small] != nil
         case .medium:
-            return families.contains(.medium)
+            return document.family == .medium || document.familyLayouts?[.medium] != nil
         case .large:
-            return families.contains(.large)
+            return document.family == .large || document.familyLayouts?[.large] != nil
         case .extraLarge:
-            return families.contains(.extraLarge)
+            return document.family == .extraLarge || document.familyLayouts?[.extraLarge] != nil
         case .lockScreen:
-            return families.contains { $0.isAccessory }
+            if document.family.isAccessory { return true }
+            guard let layouts = document.familyLayouts else { return false }
+            return layouts.keys.contains(where: \.isAccessory)
         }
     }
 
     public func preferredFamily(for document: WidgetDocument) -> WidgetFamilyKind {
-        let families = FichaTimelinePlanner.supportedFamilies(for: document)
         switch self {
         case .all:
             return document.family
         case .small:
-            return families.contains(.small) ? .small : document.family
+            return (document.family == .small || document.familyLayouts?[.small] != nil) ? .small : document.family
         case .medium:
-            return families.contains(.medium) ? .medium : document.family
+            return (document.family == .medium || document.familyLayouts?[.medium] != nil) ? .medium : document.family
         case .large:
-            return families.contains(.large) ? .large : document.family
+            return (document.family == .large || document.familyLayouts?[.large] != nil) ? .large : document.family
         case .extraLarge:
-            return families.contains(.extraLarge) ? .extraLarge : document.family
+            return (document.family == .extraLarge || document.familyLayouts?[.extraLarge] != nil) ? .extraLarge : document.family
         case .lockScreen:
-            return families.first { $0.isAccessory } ?? document.family
+            if document.family.isAccessory {
+                return document.family
+            }
+            if let layouts = document.familyLayouts, !layouts.isEmpty {
+                // Match canonical `WidgetFamilyKind.allCases` ordering without allocating an array.
+                for kind in WidgetFamilyKind.allCases where kind.isAccessory && layouts[kind] != nil {
+                    return kind
+                }
+            }
+            return document.family
         }
     }
 }
@@ -141,6 +150,7 @@ public struct FichaCatalogIndex: Sendable {
         var interactive = Set<UUID>()
         var multiFamily = Set<UUID>()
         var familyCounts: [UUID: Int] = [:]
+        familyCounts.reserveCapacity(entries.count)
         var counts: [PresetCategory: Int] = [:]
 
         for entry in entries {
@@ -152,7 +162,7 @@ public struct FichaCatalogIndex: Sendable {
             if FichaCatalogFilter.isInteractive(doc) {
                 interactive.insert(doc.id)
             }
-            let supportedCount = FichaTimelinePlanner.supportedFamilies(for: doc).count
+            let supportedCount = FichaCatalogFilter.supportedFamilyCount(for: doc)
             familyCounts[doc.id] = supportedCount
             if supportedCount > 1 {
                 multiFamily.insert(doc.id)
@@ -244,7 +254,7 @@ public struct FichaCatalogFilter: Equatable, Sendable {
             let doc = entry.document
             if index?.liquidGlassIDs.contains(doc.id) ?? isLiquidGlass(doc) { glass += 1 }
             if index?.interactiveIDs.contains(doc.id) ?? isInteractive(doc) { interactive += 1 }
-            let familyCount = index?.familyCountByID[doc.id] ?? FichaTimelinePlanner.supportedFamilies(for: doc).count
+            let familyCount = index?.familyCountByID[doc.id] ?? Self.supportedFamilyCount(for: doc)
             if familyCount > 1 { multi += 1 }
             if FichaFamilyFilter.extraLarge.matches(doc) { extraLarge += 1 }
             if FichaFamilyFilter.lockScreen.matches(doc) { lockScreen += 1 }
@@ -260,49 +270,69 @@ public struct FichaCatalogFilter: Equatable, Sendable {
         )
     }
 
+    /// O(1) allocation-free count of distinct families supported by `document`.
+    static func supportedFamilyCount(for document: WidgetDocument) -> Int {
+        guard let layouts = document.familyLayouts, !layouts.isEmpty else { return 1 }
+        return layouts[document.family] == nil ? layouts.count + 1 : layouts.count
+    }
+
     /// Filters and sorts `entries` using the precomputed `index` when available (or direct checks for custom entries).
     public func filter(
         _ entries: [PresetCatalogEntry] = FichaPresets.catalog,
         index: FichaCatalogIndex? = nil
     ) -> [PresetCatalogEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matched = entries.filter { entry in
+        var matched: [PresetCatalogEntry] = []
+        matched.reserveCapacity(entries.count)
+        for entry in entries {
             if let selectedCategory, entry.category != selectedCategory {
-                return false
+                continue
             }
             if liquidGlassOnly {
                 let isGlass = index?.liquidGlassIDs.contains(entry.document.id)
                     ?? Self.isLiquidGlass(entry.document)
-                if !isGlass { return false }
+                if !isGlass { continue }
             }
             if interactiveOnly {
                 let isInteractive = index?.interactiveIDs.contains(entry.document.id)
                     ?? Self.isInteractive(entry.document)
-                if !isInteractive { return false }
+                if !isInteractive { continue }
             }
             guard selectedFamily.matches(entry.document) else {
-                return false
+                continue
             }
-            return query.isEmpty || entry.searchableText.localizedCaseInsensitiveContains(query)
+            if query.isEmpty || entry.searchableText.localizedCaseInsensitiveContains(query) {
+                matched.append(entry)
+            }
         }
 
         switch sortOrder {
         case .featured:
             return matched
         case .liquidGlassFirst:
-            return matched.enumerated()
-                .sorted { lhs, rhs in
-                    let lGlass = index?.liquidGlassIDs.contains(lhs.element.document.id) ?? Self.isLiquidGlass(lhs.element.document)
-                    let rGlass = index?.liquidGlassIDs.contains(rhs.element.document.id) ?? Self.isLiquidGlass(rhs.element.document)
-                    if lGlass != rGlass { return lGlass }
-                    return lhs.offset < rhs.offset
+            if liquidGlassOnly || matched.count <= 1 {
+                return matched
+            }
+            // Stable O(N) two-bucket partition avoids O(N log N) sorting and tuple allocations.
+            var glass: [PresetCatalogEntry] = []
+            var other: [PresetCatalogEntry] = []
+            glass.reserveCapacity(matched.count)
+            other.reserveCapacity(matched.count)
+            for entry in matched {
+                let isGlass = index?.liquidGlassIDs.contains(entry.document.id) ?? Self.isLiquidGlass(entry.document)
+                if isGlass {
+                    glass.append(entry)
+                } else {
+                    other.append(entry)
                 }
-                .map(\.element)
+            }
+            glass.append(contentsOf: other)
+            return glass
         case .mostFlexible:
             return matched.enumerated()
                 .sorted { lhs, rhs in
-                    let lCount = index?.familyCountByID[lhs.element.document.id] ?? FichaTimelinePlanner.supportedFamilies(for: lhs.element.document).count
-                    let rCount = index?.familyCountByID[rhs.element.document.id] ?? FichaTimelinePlanner.supportedFamilies(for: rhs.element.document).count
+                    let lCount = index?.familyCountByID[lhs.element.document.id] ?? Self.supportedFamilyCount(for: lhs.element.document)
+                    let rCount = index?.familyCountByID[rhs.element.document.id] ?? Self.supportedFamilyCount(for: rhs.element.document)
                     if lCount != rCount { return lCount > rCount }
                     return lhs.offset < rhs.offset
                 }
