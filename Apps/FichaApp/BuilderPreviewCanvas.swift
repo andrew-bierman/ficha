@@ -62,6 +62,7 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
     let maxPreviewWidth: CGFloat
     let onAddOverride: (WidgetFamilyKind) -> Void
     let onRemoveOverride: (WidgetFamilyKind) -> Void
+    let onApplyAutofix: ((WidgetDocument) -> Void)?
     private let previewContent: (WidgetFamilyKind) -> PreviewContent
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSizingAuditSheet = false
@@ -74,6 +75,7 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
         maxPreviewWidth: CGFloat = 190,
         onAddOverride: @escaping (WidgetFamilyKind) -> Void,
         onRemoveOverride: @escaping (WidgetFamilyKind) -> Void,
+        onApplyAutofix: ((WidgetDocument) -> Void)? = nil,
         @ViewBuilder previewContent: @escaping (WidgetFamilyKind) -> PreviewContent
     ) {
         self.document = document
@@ -83,6 +85,7 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
         self.maxPreviewWidth = maxPreviewWidth
         self.onAddOverride = onAddOverride
         self.onRemoveOverride = onRemoveOverride
+        self.onApplyAutofix = onApplyAutofix
         self.previewContent = previewContent
     }
 
@@ -122,7 +125,8 @@ struct BuilderPreviewCanvas<PreviewContent: View>: View {
             BuilderSizingAuditSheet(
                 document: document,
                 activeFamily: previewFamily,
-                allFindings: auditFindings
+                allFindings: auditFindings,
+                onApplyAutofix: onApplyAutofix
             )
             .formPresentationSizing()
         }
@@ -358,6 +362,7 @@ private struct BuilderSizingAuditSheet: View {
     let document: WidgetDocument
     let activeFamily: WidgetFamilyKind
     let allFindings: [FichaLayoutFinding]
+    let onApplyAutofix: ((WidgetDocument) -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     private var activeFindings: [FichaLayoutFinding] {
@@ -370,8 +375,40 @@ private struct BuilderSizingAuditSheet: View {
 
     var body: some View {
         let policy = FichaFamilySizingPolicy.policy(for: activeFamily)
+        let autofixResult = FichaLayoutAutofixer.fix(document)
         NavigationStack {
             List {
+                if !autofixResult.appliedFixes.isEmpty {
+                    let fixCount = autofixResult.appliedFixes.count
+                    Section("Auto-Fix Available") {
+                        if let onApplyAutofix {
+                            Button(
+                                "Auto-Fix \(fixCount) Sizing \(fixCount == 1 ? "Issue" : "Issues")",
+                                systemImage: "wand.and.stars"
+                            ) {
+                                onApplyAutofix(autofixResult.document)
+                                dismiss()
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        ForEach(Array(autofixResult.appliedFixes.prefix(6).enumerated()), id: \.offset) { _, action in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(action.family.displayName) · \(ruleDisplayName(action.rule))")
+                                    .font(.caption.weight(.semibold))
+                                Text(action.description)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 1)
+                        }
+                        if fixCount > 6 {
+                            Text("+\(fixCount - 6) additional auto-fixes")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
                 Section("\(activeFamily.displayName) Sizing Policy") {
                     LabeledContent("Canvas Size") {
                         Text("\(Int(policy.previewSize.width)) × \(Int(policy.previewSize.height)) pt")
