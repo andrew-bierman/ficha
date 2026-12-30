@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 /// Native SwiftUI Charts view supporting bar, line, and area marks across iOS and macOS.
-public struct FichaChartView: View {
+public struct FichaChartView: View, Equatable {
     public let values: [Double]
     public let labels: [String]
     public let chartType: WidgetChartType
@@ -30,10 +30,13 @@ public struct FichaChartView: View {
     }
 
     private var points: [DataPoint] {
-        values.enumerated().map { index, val in
+        var result: [DataPoint] = []
+        result.reserveCapacity(values.count)
+        for index in values.indices {
             let label = index < labels.count ? labels[index] : "\(index + 1)"
-            return DataPoint(id: index, label: label, value: val)
+            result.append(DataPoint(id: index, label: label, value: values[index]))
         }
+        return result
     }
 
     /// X positions are the (unique) point index so duplicate labels such as two "Mon" entries
@@ -115,12 +118,21 @@ public struct FichaChartView: View {
 
     private var accessibilitySummary: String {
         guard !values.isEmpty else { return "No data" }
-        return points.map { "\($0.label) \($0.value.formatted())" }.joined(separator: ", ")
+        var summary = ""
+        summary.reserveCapacity(values.count * 12)
+        for index in values.indices {
+            if index > 0 { summary.append(", ") }
+            let label = index < labels.count ? labels[index] : "\(index + 1)"
+            summary.append(label)
+            summary.append(" ")
+            summary.append(values[index].formatted())
+        }
+        return summary
     }
 }
 
 /// Native SwiftUI sparkline chart rendered with `Path` and gradient fill.
-public struct FichaSparklineView: View {
+public struct FichaSparklineView: View, Equatable {
     public let values: [Double]
     public let tint: Color
 
@@ -174,18 +186,25 @@ public struct FichaSparklineView: View {
 
     private func normalizedPoints(in size: CGSize) -> [CGPoint] {
         guard values.count >= 2, size.width > 0, size.height > 0 else { return [] }
-        let minVal = values.min() ?? 0
-        let maxVal = values.max() ?? 1
+        var minVal = values[0]
+        var maxVal = values[0]
+        for value in values.dropFirst() {
+            if value < minVal { minVal = value }
+            if value > maxVal { maxVal = value }
+        }
         let span = max(maxVal - minVal, 0.0001)
         let stepX = size.width / CGFloat(values.count - 1)
         let verticalInset: CGFloat = 4
         let usableHeight = max(size.height - verticalInset * 2, 1)
 
-        return values.enumerated().map { index, value in
+        var points: [CGPoint] = []
+        points.reserveCapacity(values.count)
+        for index in values.indices {
             let x = CGFloat(index) * stepX
-            let normalizedY = (value - minVal) / span
+            let normalizedY = (values[index] - minVal) / span
             let y = size.height - verticalInset - (CGFloat(normalizedY) * usableHeight)
-            return CGPoint(x: x, y: y)
+            points.append(CGPoint(x: x, y: y))
         }
+        return points
     }
 }

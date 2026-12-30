@@ -84,7 +84,37 @@ struct FichaNodeModifierApplier: ViewModifier {
             let safeSize = size.isFinite ? min(max(size, 1), 200) : 14
             return .system(size: CGFloat(safeSize), weight: weight ?? .regular, design: design)
         case .style(let name):
-            let textStyle: Font.TextStyle = switch name.lowercased() {
+            let textStyle = Self.resolveTextStyle(name)
+            var font = Font.system(textStyle, design: design)
+            if let weight {
+                font = font.weight(weight)
+            }
+            return font
+        case nil:
+            if weight != nil || modifiers.design != nil {
+                return .system(size: 14, weight: weight ?? .regular, design: design)
+            }
+            return nil
+        }
+    }
+
+    /// Matches canonical SwiftUI text style names directly without allocating `.lowercased()`,
+    /// falling back to case-insensitive matching only for non-canonical casing.
+    private static func resolveTextStyle(_ name: String) -> Font.TextStyle {
+        switch name {
+        case "largeTitle", "largetitle": .largeTitle
+        case "title": .title
+        case "title2": .title2
+        case "title3": .title3
+        case "headline": .headline
+        case "subheadline": .subheadline
+        case "callout": .callout
+        case "footnote": .footnote
+        case "caption": .caption
+        case "caption2": .caption2
+        case "body": .body
+        default:
+            switch name.lowercased() {
             case "largetitle": .largeTitle
             case "title": .title
             case "title2": .title2
@@ -97,16 +127,6 @@ struct FichaNodeModifierApplier: ViewModifier {
             case "caption2": .caption2
             default: .body
             }
-            var font = Font.system(textStyle, design: design)
-            if let weight {
-                font = font.weight(weight)
-            }
-            return font
-        case nil:
-            if weight != nil || modifiers.design != nil {
-                return .system(size: 14, weight: weight ?? .regular, design: design)
-            }
-            return nil
         }
     }
 
@@ -139,7 +159,7 @@ private struct FichaNodeSurfaceModifier: ViewModifier {
 }
 
 /// Native SwiftUI circular gauge rendering for the `circular` and `circularCapacity` styles.
-struct FichaCircularGaugeView: View {
+struct FichaCircularGaugeView: View, Equatable {
     let style: WidgetGaugeStyle
     let value: Double
     let bounds: ClosedRange<Double>

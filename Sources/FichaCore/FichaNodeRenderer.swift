@@ -4,110 +4,6 @@ import SwiftUI
 import WidgetKit
 #endif
 
-/// Renders a complete `WidgetDocument` including its background, accent, and recursive `root` node.
-/// Shared by both `FichaApp` (live previews) and `FichaWidget` (WidgetKit extension) for 100% identical rendering.
-public struct FichaDocumentView: View {
-    public let document: WidgetDocument
-    public let family: WidgetFamilyKind
-    public let data: [String: Any]
-    public let images: [String: Data]
-    public let now: Date
-    /// Child-index path of the node highlighted by the builder (root is `[]`); `nil` disables highlighting.
-    public let selectedPath: [Int]?
-    /// Whether to render the document background inside the view's `ZStack`.
-    /// `FichaWidget` passes `false` and supplies `FichaDocumentBackgroundView` via `.containerBackground(for: .widget)`.
-    public let showsBackground: Bool
-
-    public init(
-        document: WidgetDocument,
-        family: WidgetFamilyKind? = nil,
-        data: [String: Any] = [:],
-        images: [String: Data] = [:],
-        now: Date = Date(),
-        selectedPath: [Int]? = nil,
-        showsBackground: Bool = true
-    ) {
-        self.document = document
-        self.family = family ?? document.family
-        self.data = data
-        self.images = images
-        self.now = now
-        self.selectedPath = selectedPath
-        self.showsBackground = showsBackground
-    }
-
-    public var body: some View {
-        let resolvedDocument = WidgetThemeResolver.resolve(document)
-        let rootNode = resolvedDocument.resolvedRoot(for: family)
-        let content = ZStack {
-            if showsBackground {
-                FichaDocumentBackgroundView(document: resolvedDocument, family: family)
-            }
-            FichaNodeRenderer(
-                node: rootNode,
-                accentHex: resolvedDocument.accentHex,
-                data: data,
-                images: images,
-                now: now,
-                selectedPath: selectedPath
-            )
-        }
-
-        if let rawURL = document.widgetURL?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !rawURL.isEmpty,
-           let url = URL(string: rawURL),
-           FichaURLPolicy.isAllowedLinkURL(url) {
-            content.widgetURL(url)
-        } else {
-            content
-        }
-    }
-}
-
-/// Renders a `WidgetDocument`'s background for both in-app previews and WidgetKit `.containerBackground(for: .widget)`.
-public struct FichaDocumentBackgroundView: View {
-    public let document: WidgetDocument
-    public let family: WidgetFamilyKind
-
-    public init(document: WidgetDocument, family: WidgetFamilyKind) {
-        self.document = document
-        self.family = family
-    }
-
-    public var body: some View {
-        let background = document.resolvedBackground
-        if family.isAccessory {
-            Color.clear
-        } else {
-            switch background.type {
-            case .solid:
-                Color(hex: background.hex ?? "#0F172A") ?? Color(red: 0.06, green: 0.09, blue: 0.16)
-            case .gradient:
-                let start = Color(hex: background.startHex ?? "#0F172A") ?? .black
-                let end = Color(hex: background.endHex ?? "#1E293B") ?? .gray
-                let direction = background.direction ?? .topLeadingToBottomTrailing
-                LinearGradient(
-                    colors: [start, end],
-                    startPoint: direction.startPoint,
-                    endPoint: direction.endPoint
-                )
-            case .system:
-                Color.clear
-            case .liquidGlass:
-                if #available(iOS 26.0, macOS 26.0, *) {
-                    Color.clear
-                        .glassEffect(
-                            .regular,
-                            in: RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous)
-                        )
-                } else {
-                    Rectangle().fill(.ultraThinMaterial)
-                }
-            }
-        }
-    }
-}
-
 /// Recursively renders a `WidgetNode` and its SwiftUI modifiers.
 public struct FichaNodeRenderer: View {
     public let node: WidgetNode
@@ -123,6 +19,7 @@ public struct FichaNodeRenderer: View {
     private let path: [Int]
 
     private static let engine = FichaTemplateEngine()
+    private static let defaultSeries: [Double] = [0.2, 0.5, 0.4, 0.8, 0.6, 0.9]
 
     public init(
         node: WidgetNode,
@@ -144,6 +41,16 @@ public struct FichaNodeRenderer: View {
         self.path = path
     }
 
+    /// Avoids allocating `path + [index]` for every child node when selection highlighting is disabled
+    /// (WidgetKit Home Screen / Lock Screen renders and gallery previews).
+    @inline(__always)
+    private func childPath(at index: Int) -> [Int] {
+        guard selectedPath != nil else { return [] }
+        var next = path
+        next.append(index)
+        return next
+    }
+
     public var body: some View {
         let modified = coreView
             .modifier(
@@ -154,10 +61,9 @@ public struct FichaNodeRenderer: View {
             )
 
         Group {
-            if let rawURL = node.url?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !rawURL.isEmpty,
-               let destination = URL(string: rawURL),
-               FichaURLPolicy.isAllowedLinkURL(destination) {
+            if let raw = node.url,
+               !raw.isEmpty,
+               let destination = Self.allowedDestinationURL(from: raw) {
                 Link(destination: destination) {
                     modified
                 }
@@ -191,7 +97,7 @@ public struct FichaNodeRenderer: View {
                         now: now,
                         selectedPath: selectedPath,
                         selectionTint: selectionTint,
-                        path: path + [index]
+                        path: childPath(at: index)
                     )
                 }
             }
@@ -211,7 +117,7 @@ public struct FichaNodeRenderer: View {
                         now: now,
                         selectedPath: selectedPath,
                         selectionTint: selectionTint,
-                        path: path + [index]
+                        path: childPath(at: index)
                     )
                 }
             }
@@ -228,7 +134,7 @@ public struct FichaNodeRenderer: View {
                         now: now,
                         selectedPath: selectedPath,
                         selectionTint: selectionTint,
-                        path: path + [index]
+                        path: childPath(at: index)
                     )
                 }
             }
@@ -248,7 +154,7 @@ public struct FichaNodeRenderer: View {
                         now: now,
                         selectedPath: selectedPath,
                         selectionTint: selectionTint,
-                        path: path + [index]
+                        path: childPath(at: index)
                     )
                 }
             }
@@ -342,6 +248,7 @@ public struct FichaNodeRenderer: View {
                     percent: percent,
                     tint: tint
                 )
+                .equatable()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(labelText.isEmpty ? "Gauge" : labelText))
                 .accessibilityValue(Text("\(percent) percent"))
@@ -360,6 +267,7 @@ public struct FichaNodeRenderer: View {
             let series = resolvedSeries()
             let tint = Color(hex: node.modifiers?.foregroundHex ?? accentHex) ?? .accentColor
             FichaSparklineView(values: series, tint: tint)
+                .equatable()
 
         case .chart:
             let series = resolvedSeries()
@@ -372,6 +280,7 @@ public struct FichaNodeRenderer: View {
                 tint: tint,
                 showAxes: node.showAxes ?? false
             )
+            .equatable()
 
         case .shape:
             let fill = Color(hex: node.modifiers?.foregroundHex ?? accentHex) ?? .accentColor
@@ -401,7 +310,7 @@ public struct FichaNodeRenderer: View {
                                 now: now,
                                 selectedPath: selectedPath,
                                 selectionTint: selectionTint,
-                                path: path + [index]
+                                path: childPath(at: index)
                             )
                         }
                     }
@@ -437,6 +346,16 @@ public struct FichaNodeRenderer: View {
         }
     }
 
+    private static func allowedDestinationURL(from raw: String) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let url = URL(string: trimmed),
+              FichaURLPolicy.isAllowedLinkURL(url) else {
+            return nil
+        }
+        return url
+    }
+
     private static func isHeroAccentableNode(_ node: WidgetNode) -> Bool {
         switch node.type {
         case .gauge, .sparkline, .chart, .symbol, .badge, .liveDate:
@@ -457,7 +376,7 @@ public struct FichaNodeRenderer: View {
            !dynamic.isEmpty {
             return dynamic
         }
-        return node.values ?? [0.2, 0.5, 0.4, 0.8, 0.6, 0.9]
+        return node.values ?? Self.defaultSeries
     }
 
     private func resolvedLabels(count: Int) -> [String] {
