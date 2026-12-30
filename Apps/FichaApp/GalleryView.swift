@@ -10,6 +10,7 @@ struct GalleryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var addedToast: String?
     @State private var filter = FichaCatalogFilter()
+    @State private var allSizesEntry: PresetCatalogEntry?
 
     private let catalogIndex = FichaCatalogIndex.shared
 
@@ -44,7 +45,8 @@ struct GalleryView: View {
                                     isLiquidGlass: catalogIndex.liquidGlassIDs.contains(entry.document.id),
                                     isInteractive: catalogIndex.interactiveIDs.contains(entry.document.id),
                                     onUse: { document in usePreset(document) },
-                                    onCustomize: { document in customizePreset(document) }
+                                    onCustomize: { document in customizePreset(document) },
+                                    onInspectAllSizes: { allSizesEntry = entry }
                                 )
                             }
                         }
@@ -56,6 +58,20 @@ struct GalleryView: View {
             .frame(maxWidth: .infinity)
             .navigationTitle("Preset Gallery")
             .searchable(text: $filter.searchText, prompt: "Search presets")
+            .sheet(item: $allSizesEntry) { entry in
+                PresetAllSizesPreviewSheet(
+                    entry: entry,
+                    onUse: { document in
+                        usePreset(document)
+                        allSizesEntry = nil
+                    },
+                    onCustomize: { document in
+                        customizePreset(document)
+                        allSizesEntry = nil
+                    }
+                )
+                .formPresentationSizing()
+            }
             .overlay(alignment: .bottom) {
                 if let addedToast {
                     Text("Added \"\(addedToast)\"")
@@ -115,17 +131,29 @@ struct GalleryView: View {
     }
 
     private var resultSummaryBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Text(
                 filter.hasActiveFilters
                     ? "Showing \(filteredEntries.count) of \(FichaPresets.catalog.count) presets"
-                    : "\(FichaPresets.catalog.count) presets · \(catalogIndex.liquidGlassIDs.count) Liquid Glass"
+                    : "\(FichaPresets.catalog.count) presets · \(catalogIndex.liquidGlassIDs.count) Liquid Glass · \(catalogIndex.multiFamilyIDs.count) multi-size"
             )
             .font(.caption.weight(.medium))
             .foregroundStyle(.secondary)
             .monospacedDigit()
 
             Spacer(minLength: 0)
+
+            Menu {
+                ForEach(FichaCatalogSortOrder.allCases) { order in
+                    Button(order.title, systemImage: filter.sortOrder == order ? "checkmark.circle.fill" : order.systemImage) {
+                        filter.sortOrder = order
+                    }
+                }
+            } label: {
+                Label(filter.sortOrder.title, systemImage: "arrow.up.arrow.down")
+                    .font(.caption.weight(.semibold))
+            }
+            .accessibilityLabel(Text("Sort presets: \(filter.sortOrder.title)"))
 
             if filter.hasActiveFilters {
                 Button("Clear Filters", systemImage: "arrow.counterclockwise", action: clearFilters)
@@ -219,6 +247,7 @@ private struct PresetCard: View {
     let isInteractive: Bool
     let onUse: (WidgetDocument) -> Void
     let onCustomize: (WidgetDocument) -> Void
+    let onInspectAllSizes: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var previewFamily: WidgetFamilyKind
@@ -235,16 +264,7 @@ private struct PresetCard: View {
     }
 
     private var sampleData: [String: Any] {
-        var data = FichaTimelinePlanner.sampleData(for: preset)
-        let stateValues = FichaStateStore.shared.allValues()
-        if !stateValues.isEmpty {
-            var mergedState = (data["state"] as? [String: Any]) ?? [:]
-            for (key, value) in stateValues {
-                mergedState[key] = value
-            }
-            data["state"] = mergedState
-        }
-        return data
+        mergedSampleData(for: preset)
     }
 
     init(
@@ -253,7 +273,8 @@ private struct PresetCard: View {
         isLiquidGlass: Bool,
         isInteractive: Bool,
         onUse: @escaping (WidgetDocument) -> Void,
-        onCustomize: @escaping (WidgetDocument) -> Void
+        onCustomize: @escaping (WidgetDocument) -> Void,
+        onInspectAllSizes: @escaping () -> Void
     ) {
         self.entry = entry
         self.preferredFamily = preferredFamily
@@ -261,6 +282,7 @@ private struct PresetCard: View {
         self.isInteractive = isInteractive
         self.onUse = onUse
         self.onCustomize = onCustomize
+        self.onInspectAllSizes = onInspectAllSizes
         self._previewFamily = State(initialValue: preferredFamily)
     }
 
@@ -327,6 +349,12 @@ private struct PresetCard: View {
 
                 Spacer(minLength: 0)
 
+                if families.count > 1 {
+                    Button("All Sizes", systemImage: "rectangle.3.group", action: onInspectAllSizes)
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(Text("Preview all \(families.count) sizes of \(preset.name)"))
+                }
+
                 Menu {
                     Button("Original Style", systemImage: previewTheme == nil ? "checkmark.circle.fill" : "arrow.uturn.backward") {
                         previewTheme = nil
@@ -359,4 +387,222 @@ private struct PresetCard: View {
             .foregroundStyle(.secondary)
             .background(Color.secondary.opacity(0.14), in: Capsule())
     }
+}
+
+private enum GalleryPreviewAppearance: String, CaseIterable, Identifiable {
+    case dark
+    case light
+    case standBy
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .dark: "Dark"
+        case .light: "Light"
+        case .standBy: "StandBy"
+        }
+    }
+
+    var colorScheme: ColorScheme {
+        switch self {
+        case .dark, .standBy: .dark
+        case .light: .light
+        }
+    }
+}
+
+/// Multi-family Widgetsmith-style preview sheet rendering every supported size of a preset
+/// with live appearance (Dark/Light/StandBy), live theme switching, and sizing audit status.
+private struct PresetAllSizesPreviewSheet: View {
+    let entry: PresetCatalogEntry
+    let onUse: (WidgetDocument) -> Void
+    let onCustomize: (WidgetDocument) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var appearance: GalleryPreviewAppearance = .dark
+    @State private var previewTheme: WidgetTheme?
+
+    private var preset: WidgetDocument { entry.document }
+    private var families: [WidgetFamilyKind] { FichaTimelinePlanner.supportedFamilies(for: preset) }
+
+    private var effectiveDocument: WidgetDocument {
+        guard let previewTheme else { return preset }
+        var themed = preset
+        themed.theme = previewTheme
+        return themed
+    }
+
+    private var sampleData: [String: Any] {
+        mergedSampleData(for: preset)
+    }
+
+    var body: some View {
+        let auditFindings = FichaLayoutAuditor().audit(effectiveDocument)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if !entry.subtitle.isEmpty {
+                        Text(entry.subtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    HStack(spacing: 10) {
+                        Picker("Appearance", selection: $appearance) {
+                            ForEach(GalleryPreviewAppearance.allCases) { mode in
+                                Text(mode.title).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .accessibilityLabel(Text("Preview appearance"))
+
+                        Menu {
+                            Button("Original Style", systemImage: previewTheme == nil ? "checkmark.circle.fill" : "arrow.uturn.backward") {
+                                previewTheme = nil
+                            }
+                            Divider()
+                            ForEach(FichaThemes.all) { theme in
+                                Button(theme.name, systemImage: previewTheme?.id == theme.id ? "checkmark.circle.fill" : "paintpalette") {
+                                    previewTheme = theme
+                                }
+                            }
+                        } label: {
+                            Label(previewTheme?.name ?? "Theme", systemImage: "paintpalette")
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            auditStatusLabel(findingsCount: auditFindings.count)
+                            Spacer(minLength: 0)
+                            actionButtons
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            auditStatusLabel(findingsCount: auditFindings.count)
+                            actionButtons
+                        }
+                    }
+
+                    ForEach(families) { family in
+                        let size = family.previewSize
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text(family.displayName)
+                                    .font(.headline)
+                                Spacer(minLength: 0)
+                                Text("\(Int(size.width)) × \(Int(size.height)) pt")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+
+                            WidgetPreviewFrame(
+                                document: effectiveDocument,
+                                family: family,
+                                data: sampleData,
+                                maxWidth: family == .extraLarge ? 560 : 364,
+                                colorScheme: appearance.colorScheme
+                            )
+                            .padding(14)
+                            .frame(maxWidth: .infinity)
+                            .background {
+                                previewCanvasBackdrop
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        }
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(preset.name)
+            .duoDisableVerticalToolbar()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func auditStatusLabel(findingsCount: Int) -> some View {
+        if findingsCount == 0 {
+            Label("All \(families.count) sizes pass sizing audit", systemImage: "checkmark.shield.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.green)
+        } else {
+            Label("\(findingsCount) sizing audit notes", systemImage: "exclamationmark.triangle.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.orange)
+        }
+    }
+
+    private var actionButtons: some View {
+        HStack(spacing: 8) {
+            Button("Use Preset", systemImage: "plus.square.on.square") {
+                onUse(effectiveDocument)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+
+            Button("Customize", systemImage: "slider.horizontal.3") {
+                onCustomize(effectiveDocument)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+    }
+
+    @ViewBuilder
+    private var previewCanvasBackdrop: some View {
+        switch appearance {
+        case .dark:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.08, green: 0.14, blue: 0.30),
+                    Color(red: 0.22, green: 0.13, blue: 0.34),
+                    Color(red: 0.07, green: 0.22, blue: 0.28)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .light:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.84, green: 0.90, blue: 0.98),
+                    Color(red: 0.92, green: 0.88, blue: 0.98)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .standBy:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.01, green: 0.01, blue: 0.02),
+                    Color(red: 0.09, green: 0.02, blue: 0.03),
+                    Color(red: 0.01, green: 0.01, blue: 0.02)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+    }
+}
+
+private func mergedSampleData(for preset: WidgetDocument) -> [String: Any] {
+    var data = FichaTimelinePlanner.sampleData(for: preset)
+    let stateValues = FichaStateStore.shared.allValues()
+    if !stateValues.isEmpty {
+        var mergedState = (data["state"] as? [String: Any]) ?? [:]
+        for (key, value) in stateValues {
+            mergedState[key] = value
+        }
+        data["state"] = mergedState
+    }
+    return data
 }
