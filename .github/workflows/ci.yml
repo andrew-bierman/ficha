@@ -48,10 +48,28 @@ jobs:
     if: github.event.repository.private == false && needs.qa-lint.outputs.apple_changed == 'true'
     runs-on: macos-26
     timeout-minutes: 25
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select available Xcode
+        run: |
+          if [ -d "/Applications/Xcode_26.5.app/Contents/Developer" ]; then
+            DEV_DIR="/Applications/Xcode_26.5.app/Contents/Developer"
+          elif dev_dir="$(xcode-select -p 2>/dev/null)" && [ -x "$dev_dir/usr/bin/xcodebuild" ]; then
+            DEV_DIR="$dev_dir"
+          elif [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+            DEV_DIR="/Applications/Xcode.app/Contents/Developer"
+          else
+            for app in /Applications/Xcode*.app; do
+              if [ -x "$app/Contents/Developer/usr/bin/xcodebuild" ]; then
+                DEV_DIR="$app/Contents/Developer"
+              fi
+            done
+          fi
+          if [ -n "${DEV_DIR:-}" ]; then
+            echo "DEVELOPER_DIR=$DEV_DIR" >> "$GITHUB_ENV"
+            DEVELOPER_DIR="$DEV_DIR" xcodebuild -version
+          fi
 
       - name: Run FichaCore tests
         run: swift test
