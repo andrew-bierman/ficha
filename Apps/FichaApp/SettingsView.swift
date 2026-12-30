@@ -1,6 +1,11 @@
 import SwiftUI
 import FichaCore
 import WidgetKit
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct SettingsView: View {
     @Bindable var store: FichaStore
@@ -8,20 +13,39 @@ struct SettingsView: View {
     @State private var themeStore = FichaThemeStore()
     @State private var restoredBanner = false
     @State private var restoreAnnouncementCount = 0
+    @State private var packExportStatus: String?
+    @State private var packExportError: String?
 
     var body: some View {
+        let auditReport = FichaLayoutAuditor().auditReport(store.documents)
+        let smartStackSummary = FichaSmartStackAdvisor.analyzeCatalog(store.documents)
+        let contrastReport = FichaThemeContrastAuditor.auditAll(themeStore.allThemes)
+        let glassPresetCount = FichaCatalogIndex.shared.liquidGlassIDs.count
         NavigationStack {
             Form {
                 Section("Presets & Storage") {
                     LabeledContent("Saved Widgets", value: "\(store.documents.count)")
-                    LabeledContent("Custom Themes", value: "\(themeStore.customThemes.count)")
-                    LabeledContent("App Group") {
-                        Text(FichaStore.appGroupID)
-                            .font(.callout.monospaced())
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
+                    LabeledContent("Built-in Presets", value: "\(FichaPresets.all.count) (\(glassPresetCount) Liquid Glass)")
+                    LabeledContent("Curated Themes", value: "\(FichaThemes.all.count) premade · \(themeStore.customThemes.count) custom")
+                    LabeledContent("Theme Readability", value: "\(contrastReport.aaCompliantStaticThemes) WCAG AA+ · \(contrastReport.dynamicThemes) Adaptive")
+                    if auditReport.totalDocuments > 0 {
+                        LabeledContent("Sizing Health") {
+                            if auditReport.errorCount == 0 && auditReport.warningCount == 0 {
+                                Label("All \(auditReport.totalDocuments) clean", systemImage: "checkmark.shield.fill")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.green)
+                            } else {
+                                Label(
+                                    "\(auditReport.cleanDocuments)/\(auditReport.totalDocuments) clean · \(auditReport.errorCount)E \(auditReport.warningCount)W",
+                                    systemImage: "exclamationmark.triangle.fill"
+                                )
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(auditReport.errorCount > 0 ? .red : .orange)
+                                .monospacedDigit()
+                            }
+                        }
+                        LabeledContent("Reload Budget", value: "\(smartStackSummary.optimalBudgetCount)/\(smartStackSummary.totalDocuments) optimal · avg \(Int(smartStackSummary.averageEstimatedDailyReloads.rounded()))/day")
                     }
-
                     if !FichaStore.isAppGroupAvailable {
                         Label(
                             "The App Group container is unavailable, so widgets cannot see widgets saved in the app. Check the App Groups entitlement and signing.",
@@ -50,6 +74,31 @@ struct SettingsView: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isStaticText)
                     }
+
+                    Button("Copy Widget Pack JSON", systemImage: "square.and.arrow.up") {
+                        copyLibraryPackToPasteboard()
+                    }
+                    .disabled(store.documents.isEmpty && themeStore.customThemes.isEmpty)
+                    .accessibilityHint(Text("Exports saved widgets and custom themes as a portable .ficha-pack.json bundle to the clipboard."))
+
+                    if let packExportStatus {
+                        Label(packExportStatus, systemImage: "checkmark.circle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.green)
+                    }
+                    if let packExportError {
+                        Label(packExportError, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                }
+
+                Section("Add a Widget to Your Device") {
+                    #if os(macOS)
+                    Text("Control-click the desktop, choose Edit Widgets, search for Ficha, and drag a size onto the desktop. Control-click the widget and choose Edit to pick a saved design.")
+                    #else
+                    Text("Touch and hold the Home Screen, choose to add a widget, search for Ficha, and pick a size. Touch and hold the new widget and choose Edit Widget to pick a saved design.")
+                    #endif
                 }
 
                 Section("Template Tokens") {
@@ -74,6 +123,21 @@ struct SettingsView: View {
                         spokenDescription: "Full weekday name"
                     )
                     SettingsTokenRow(
+                        token: "{{date.greeting}}",
+                        description: "Time-of-day greeting",
+                        spokenDescription: "Greeting based on current time of day"
+                    )
+                    SettingsTokenRow(
+                        token: "{{date.dayPercent}}",
+                        description: "Elapsed day percent",
+                        spokenDescription: "Percentage of the current day elapsed"
+                    )
+                    SettingsTokenRow(
+                        token: "{{date.yearPercent}}",
+                        description: "Elapsed year percent",
+                        spokenDescription: "Percentage of the current year elapsed"
+                    )
+                    SettingsTokenRow(
                         token: "{{key.path|fallback}}",
                         description: "JSON key + fallback",
                         spokenDescription: "JSON key path with fallback value"
@@ -93,6 +157,16 @@ struct SettingsView: View {
                 Section("About Ficha") {
                     LabeledContent("License", value: "GPL-3.0-or-later (Free & Open Source)")
                     LabeledContent("Renderer", value: "Native SwiftUI + WidgetKit")
+                    if let privacy = URL(string: "https://biermancollective.com/privacy-policy") {
+                        Link(destination: privacy) {
+                            Label("Privacy Policy", systemImage: "hand.raised")
+                        }
+                    }
+                    if let support = URL(string: "https://github.com/andrew-bierman/ficha/issues") {
+                        Link(destination: support) {
+                            Label("Support", systemImage: "questionmark.circle")
+                        }
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -111,6 +185,30 @@ struct SettingsView: View {
             .onAppear {
                 themeStore = FichaThemeStore()
             }
+        }
+    }
+
+    private func copyLibraryPackToPasteboard() {
+        let pack = FichaCatalogPack(
+            name: "My Ficha Widgets",
+            summary: "Exported from Ficha Settings",
+            documents: store.documents,
+            themes: themeStore.customThemes
+        )
+        do {
+            let json = try FichaCatalogPackCodec().encode(pack)
+            #if canImport(UIKit)
+            UIPasteboard.general.string = json
+            #elseif canImport(AppKit)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(json, forType: .string)
+            #endif
+            packExportError = nil
+            packExportStatus = "Copied \(pack.documents.count) widgets and \(pack.themes.count) custom themes."
+            AccessibilityNotification.Announcement(packExportStatus ?? "Widget pack copied.").post()
+        } catch {
+            packExportStatus = nil
+            packExportError = error.localizedDescription
         }
     }
 }

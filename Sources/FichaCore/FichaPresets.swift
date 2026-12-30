@@ -490,10 +490,226 @@ public enum FichaPresets {
             category: .quickLaunchers,
             subtitle: "Liquid Glass climate readout, interactive room/scene toggles, and hourly energy chart across small, medium, and large",
             tags: ["liquid glass", "smart home", "climate", "scenes", "energy", "interactive", "family layouts"]
+        ),
+
+        // MARK: Liquid Glass Studio Expansion (10)
+        PresetCatalogEntry(
+            document: glassRoSleepRecovery,
+            category: .interactiveHabits,
+            subtitle: "Ro-class Liquid Glass sleep score ring, Deep/REM stages, 7-night bar chart, and rested check-in across Home & Lock Screen",
+            tags: ["liquid glass", "sleep", "recovery", "health", "stages", "chart", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassWidgetsmithWorldClock,
+            category: .clocksTime,
+            subtitle: "Widgetsmith-style Liquid Glass multi-city world clock across small, medium, large, desktop extra large, and Lock Screen",
+            tags: ["liquid glass", "world clock", "time zones", "cities", "widgetsmith", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassPomodoroDeepWork,
+            category: .clocksTime,
+            subtitle: "Liquid Glass live Pomodoro sprint timer with completion counter, weekly focus chart, and Lock Screen rings",
+            tags: ["liquid glass", "pomodoro", "timer", "focus", "sprint", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassSavingsMilestone,
+            category: .financeMarkets,
+            subtitle: "Liquid Glass savings vault ring, monthly deposit pace, balance growth chart, and quick boost button",
+            tags: ["liquid glass", "savings", "finance", "goal", "vault", "chart", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassGitHubPRVelocity,
+            category: .developerDashboards,
+            subtitle: "Liquid Glass GitHub PR merge velocity, CI pass rate trend, and open PRs across small through desktop extra large",
+            tags: ["liquid glass", "github", "pr", "ci", "devops", "velocity", "developer", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassGoldenHourSolar,
+            category: .weatherEnvironment,
+            subtitle: "Liquid Glass sunrise, solar noon, golden hour countdown, and daylight arc across Home Screen and Lock Screen",
+            tags: ["liquid glass", "golden hour", "sunrise", "sunset", "solar", "weather", "photography", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassFramedPhotoGlass,
+            category: .quotesNotesPhotos,
+            subtitle: "Widgetsmith-style Liquid Glass photo frame with floating glass caption, location badge, and camera metadata",
+            tags: ["liquid glass", "photo", "frame", "caption", "camera", "widgetsmith", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassHabitStreakMatrix,
+            category: .interactiveHabits,
+            subtitle: "Liquid Glass habit streak flame counter, interactive daily habit toggles, and 7-day completion trend",
+            tags: ["liquid glass", "streak", "habits", "interactive", "toggles", "chart", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassCountdownAtelier,
+            category: .countdownsProgress,
+            subtitle: "Liquid Glass event countdown atelier with live relative timers, readiness rings, and multi-milestone cards",
+            tags: ["liquid glass", "countdown", "milestones", "events", "timer", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassLockScreenVitalStrip,
+            category: .lockScreenStandBy,
+            subtitle: "Accentable Liquid Glass executive StandBy and Lock Screen strip with next meeting, weather, and unread badge",
+            tags: ["liquid glass", "lock screen", "standby", "executive", "agenda", "accentable", "accessory"]
+        ),
+
+        // MARK: Liquid Glass Atelier Expansion (10)
+        PresetCatalogEntry(
+            document: glassMorningBriefing,
+            category: .clocksTime,
+            subtitle: "Live greeting, clock, day-elapsed ring, weather pill, and top schedule across small through desktop extra large and Lock Screen",
+            tags: ["liquid glass", "morning", "briefing", "greeting", "clock", "agenda", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassYearProgressEditorial,
+            category: .countdownsProgress,
+            subtitle: "Widgetsmith-style editorial Liquid Glass day, month, and year percentages with live progress rings across Home & Lock Screen",
+            tags: ["liquid glass", "year", "month", "day", "percent", "editorial", "rings", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassRoBiometricsVitals,
+            category: .interactiveHabits,
+            subtitle: "Ro-class clinical Liquid Glass VO2 Max, resting heart rate, SpO2, 7-day HRV trend, and check-in toggle",
+            tags: ["liquid glass", "biometrics", "vitals", "vo2", "spo2", "hrv", "health", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassInteractiveReadingLog,
+            category: .interactiveHabits,
+            subtitle: "Interactive Liquid Glass daily reading page tracker with +/- buttons, goal progress bar, and 7-day bar chart",
+            tags: ["liquid glass", "reading", "books", "pages", "tracker", "interactive", "chart", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassPodcastNowPlaying,
+            category: .quotesNotesPhotos,
+            subtitle: "Liquid Glass podcast studio card with episode artwork, chapter progress bar, and interactive bookmark toggle",
+            tags: ["liquid glass", "podcast", "audio", "media", "episode", "artwork", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassSolarMoonPhase,
+            category: .weatherEnvironment,
+            subtitle: "Liquid Glass lunar illumination ring, moon phase, sunrise/sunset arc, daylight duration, and blue hour times",
+            tags: ["liquid glass", "moon", "lunar", "solar", "sunrise", "sunset", "astronomy", "weather", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassCryptoMultiChainPulse,
+            category: .financeMarkets,
+            subtitle: "Liquid Glass digital asset desk with BTC/ETH/SOL/LINK prices, dominance, gas readout, and 7-day trajectory",
+            tags: ["liquid glass", "crypto", "bitcoin", "ethereum", "markets", "finance", "sparkline", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassServerClusterTelemetry,
+            category: .developerDashboards,
+            subtitle: "Liquid Glass cluster uptime, p50/p95/p99 latency badges, pod capacity gauge, and throughput area chart",
+            tags: ["liquid glass", "cluster", "server", "devops", "latency", "uptime", "telemetry", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassFocusQuickDock,
+            category: .quickLaunchers,
+            subtitle: "Liquid Glass deep-link studio command dock with live greeting header and interactive focus-mode toggle",
+            tags: ["liquid glass", "dock", "launcher", "shortcuts", "focus", "greeting", "interactive", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassStandByChronograph,
+            category: .lockScreenStandBy,
+            subtitle: "Accentable Liquid Glass StandBy chronograph with live greeting, day-elapsed ring, alarm, and desktop display",
+            tags: ["liquid glass", "standby", "chronograph", "lock screen", "greeting", "alarm", "accentable", "accessory"]
+        ),
+
+        // MARK: Liquid Glass Centennial Expansion (15 -> 100 Total Presets, 50 Liquid Glass)
+        PresetCatalogEntry(
+            document: glassAnalogChronoDesk,
+            category: .clocksTime,
+            subtitle: "Executive Liquid Glass desktop & StandBy chronograph with 24h/12h clock, calendar week, and day progress ring",
+            tags: ["liquid glass", "chrono", "clock", "desk", "week", "greeting", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassTimezoneOverlapBar,
+            category: .clocksTime,
+            subtitle: "Liquid Glass distributed team timezone grid across SF, NYC, London, and Tokyo with live overlap bar",
+            tags: ["liquid glass", "timezones", "team", "remote", "world clock", "overlap", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassQuarterOKRTracker,
+            category: .countdownsProgress,
+            subtitle: "Liquid Glass quarterly OKR scorecard with weighted key-result gauges and live monthly pacing",
+            tags: ["liquid glass", "okr", "goals", "quarter", "milestones", "progress", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassMarathonTrainingArc,
+            category: .countdownsProgress,
+            subtitle: "Liquid Glass marathon race-day countdown with weekly mileage gauge, pace readout, and 7-day run chart",
+            tags: ["liquid glass", "marathon", "running", "race", "countdown", "training", "chart", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassRoMacroNutrition,
+            category: .interactiveHabits,
+            subtitle: "Ro-class Liquid Glass calorie ring, protein/carb/fat macro bars, interactive +25g/+250 kcal buttons, and meal check-in",
+            tags: ["liquid glass", "macros", "nutrition", "protein", "calories", "health", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassMeditationBreathwork,
+            category: .interactiveHabits,
+            subtitle: "Liquid Glass breathwork & mindfulness tracker with interactive minute buttons, 7-day calm chart, and wind-down toggle",
+            tags: ["liquid glass", "meditation", "breathwork", "mindfulness", "calm", "interactive", "chart", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassTravelCompanionDock,
+            category: .quickLaunchers,
+            subtitle: "Liquid Glass travel launcher dock with destination clock, currency rate, deep-link tiles, and packing toggle",
+            tags: ["liquid glass", "travel", "dock", "launcher", "maps", "wallet", "interactive", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassAICreditsUsageDeck,
+            category: .developerDashboards,
+            subtitle: "Liquid Glass AI token budget, daily spend gauge, p95 TTFT latency, tok/s throughput, and 7-day volume chart",
+            tags: ["liquid glass", "ai", "llm", "tokens", "spend", "latency", "developer", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassIncidentSLABoard,
+            category: .developerDashboards,
+            subtitle: "Liquid Glass SRE on-call board with 30-day SLA error budget ring, active incidents, MTTR, and weekly alert chart",
+            tags: ["liquid glass", "sre", "on-call", "sla", "incidents", "mttr", "devops", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassAlpineSnowPowder,
+            category: .weatherEnvironment,
+            subtitle: "Liquid Glass mountain snow report with 24h fresh powder, base depth, summit temp, lift status, and 7-day snowfall chart",
+            tags: ["liquid glass", "snow", "powder", "ski", "mountain", "weather", "chart", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassMarineTideSwell,
+            category: .weatherEnvironment,
+            subtitle: "Liquid Glass coastal surf & marine card with swell period, wind, water temp, high/low tides, and hourly tide curve",
+            tags: ["liquid glass", "surf", "tide", "swell", "ocean", "marine", "weather", "chart", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassMonthlyBudgetEnvelope,
+            category: .financeMarkets,
+            subtitle: "Liquid Glass monthly spend envelopes with safe-to-spend daily balance, interactive -$15 log button, and category gauges",
+            tags: ["liquid glass", "budget", "envelopes", "spending", "finance", "interactive", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassDividendYieldTracker,
+            category: .financeMarkets,
+            subtitle: "Liquid Glass annual dividend income, portfolio yield, next ex-dividend payout pill, and quarterly payout chart",
+            tags: ["liquid glass", "dividends", "yield", "income", "finance", "investing", "chart", "extraLarge", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassDailyJournalPrompt,
+            category: .quotesNotesPhotos,
+            subtitle: "Rotating multi-entry Liquid Glass serif daily journal prompt with live greeting, gratitude toggle, and entry counter",
+            tags: ["liquid glass", "journal", "prompt", "reflection", "gratitude", "serif", "rotation", "interactive", "family layouts"]
+        ),
+        PresetCatalogEntry(
+            document: glassCentennialStandBySuite,
+            category: .lockScreenStandBy,
+            subtitle: "All-7-family Liquid Glass & StandBy command suite combining live clock, greeting, day/year rings, weather, and next event",
+            tags: ["liquid glass", "standby", "lock screen", "suite", "clock", "greeting", "extraLarge", "accentable", "accessory"]
         )
     ]
 
-    /// Flat list of all 65 preset documents (preserves `FichaPresets.all` API and storage seeding).
+    /// Flat list of all 100 preset documents (preserves `FichaPresets.all` API and storage seeding).
     public static let all: [WidgetDocument] = catalog.map(\.document)
 
     public static func entries(for category: PresetCategory) -> [PresetCatalogEntry] {

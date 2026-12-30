@@ -78,6 +78,8 @@ struct BuilderLayerTree: View {
     let onWrap: ([Int], WidgetNodeType) -> Void
     let onDelete: ([Int]) -> Void
     var onAddComponent: () -> Void = {}
+    /// Optional per-node-path `FichaLayoutAuditor` findings surfaced inline on matching layer rows.
+    var findingsByPath: [[Int]: [FichaLayoutFinding]] = [:]
 
     /// Child-index paths whose descendants are currently hidden in the outline.
     @State private var collapsedPaths: Set<[Int]> = []
@@ -86,13 +88,17 @@ struct BuilderLayerTree: View {
         Self.flatten(root: root, collapsedPaths: collapsedPaths)
     }
 
+    private var collapsiblePaths: [[Int]] {
+        Self.flatten(root: root).filter(\.hasChildren).map(\.path)
+    }
+
     private var selectedRow: BuilderLayerRow? {
         guard let selectedPath else { return nil }
-        return Self.flatten(root: root).first { $0.path == selectedPath }
+        return Self.selectedRow(in: root, at: selectedPath)
     }
 
     var body: some View {
-        Section("Layers") {
+        Section {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(rows) { row in
                     rowView(row)
@@ -101,6 +107,23 @@ struct BuilderLayerTree: View {
             .padding(.vertical, 4)
 
             Button("Add Component", systemImage: "plus", action: onAddComponent)
+        } header: {
+            HStack {
+                Text("Layers")
+                Spacer()
+                if !collapsiblePaths.isEmpty {
+                    let allCollapsed = collapsedPaths.count >= collapsiblePaths.count
+                    Button(allCollapsed ? "Expand All" : "Collapse All") {
+                        if allCollapsed {
+                            collapsedPaths.removeAll()
+                        } else {
+                            collapsedPaths = Set(collapsiblePaths)
+                        }
+                    }
+                    .font(.caption)
+                    .buttonStyle(.borderless)
+                }
+            }
         }
 
         if let selectedRow {
@@ -110,6 +133,28 @@ struct BuilderLayerTree: View {
                 Text("Selected Layer")
             }
         }
+    }
+
+    /// Resolves `selectedPath` in O(depth) without flattening the entire tree.
+    static func selectedRow(in root: WidgetNode, at path: [Int]) -> BuilderLayerRow? {
+        var current = root
+        var siblingIndex = 0
+        var siblingCount = 1
+        for index in path {
+            guard let children = current.children, children.indices.contains(index) else {
+                return nil
+            }
+            siblingIndex = index
+            siblingCount = children.count
+            current = children[index]
+        }
+        return BuilderLayerRow(
+            path: path,
+            node: current,
+            depth: path.count,
+            siblingIndex: siblingIndex,
+            siblingCount: siblingCount
+        )
     }
 
     /// Depth-first list of nodes with their child-index paths. The root node has path `[]`.
@@ -195,6 +240,27 @@ struct BuilderLayerTree: View {
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     }
                     Spacer(minLength: 0)
+                    if isCollapsed, let childCount = row.node.children?.count, childCount > 0 {
+                        Text("+\(childCount)")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(.quaternary, in: Capsule())
+                    }
+                    if row.node.modifiers?.surface == .liquidGlass {
+                        Image(systemName: "sparkles")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    if let rowFindings = findingsByPath[row.path], !rowFindings.isEmpty {
+                        let hasError = rowFindings.contains { $0.severity == .error }
+                        Image(systemName: hasError ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .font(.caption2)
+                            .foregroundStyle(hasError ? .red : .orange)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .padding(.vertical, 5)
                 .padding(.horizontal, 6)
@@ -210,7 +276,11 @@ struct BuilderLayerTree: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(Self.accessibilityLabel(for: row.node, isSelected: isSelected)))
+            .accessibilityLabel(Text(Self.accessibilityLabel(
+                for: row.node,
+                isSelected: isSelected,
+                findingCount: findingsByPath[row.path]?.count ?? 0
+            )))
             .accessibilityAddTraits(isSelected ? .isSelected : AccessibilityTraits())
         }
     }
@@ -310,9 +380,18 @@ struct BuilderLayerTree: View {
         }
     }
 
-    private static func accessibilityLabel(for node: WidgetNode, isSelected: Bool) -> String {
+    private static func accessibilityLabel(for node: WidgetNode, isSelected: Bool, findingCount: Int = 0) -> String {
         let summary = previewText(for: node)
-        let base = summary.isEmpty ? node.type.layerDisplayName : "\(node.type.layerDisplayName), \(summary)"
-        return isSelected ? "\(base), selected" : base
+        var parts: [String] = [summary.isEmpty ? node.type.layerDisplayName : "\(node.type.layerDisplayName), \(summary)"]
+        if node.modifiers?.surface == .liquidGlass {
+            parts.append("Liquid Glass")
+        }
+        if findingCount > 0 {
+            parts.append(findingCount == 1 ? "1 layout issue" : "\(findingCount) layout issues")
+        }
+        if isSelected {
+            parts.append("selected")
+        }
+        return parts.joined(separator: ", ")
     }
 }

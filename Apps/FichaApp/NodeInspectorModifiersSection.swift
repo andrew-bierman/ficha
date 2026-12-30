@@ -40,17 +40,46 @@ extension NodeInspectorView {
             InspectorHexColorPicker(
                 title: "Foreground",
                 hex: modHex(\.foregroundHex, fallback: accentHex),
-                fallback: accentHex
+                fallback: accentHex,
+                onClear: node.modifiers?.foregroundHex != nil
+                    ? { updateModifiers { $0.foregroundHex = nil } }
+                    : nil
             )
-            InspectorHexColorPicker(
-                title: "Background",
-                hex: modHex(\.background, fallback: "#1E293B"),
-                fallback: "#1E293B"
-            )
-            InspectorNumberField(title: "Opacity", value: modOptional(\.opacity), placeholder: "1")
+            Toggle("Liquid Glass Surface", isOn: liquidGlassSurfaceBinding)
+            if node.modifiers?.surface == .liquidGlass {
+                Text("Liquid Glass surface overrides solid background and applies default padding & corner radius.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                InspectorHexColorPicker(
+                    title: "Background",
+                    hex: modHex(\.background, fallback: "#1E293B"),
+                    fallback: "#1E293B",
+                    onClear: node.modifiers?.background != nil
+                        ? { updateModifiers { $0.background = nil } }
+                        : nil
+                )
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Opacity")
+                    Spacer()
+                    Text("\(Int(round((node.modifiers?.opacity ?? 1.0) * 100)))%")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: opacitySliderBinding, in: 0...1, step: 0.05)
+                    .accessibilityLabel(Text("Opacity"))
+            }
             InspectorNumberField(title: "Corner Radius", value: modOptional(\.cornerRadius), placeholder: "0")
             InspectorNumberField(title: "Padding", value: modOptional(\.padding), placeholder: "0")
             Toggle("Widget Accentable", isOn: accentableBinding)
+            if node.modifiers != nil {
+                Button("Reset All Modifiers", systemImage: "arrow.counterclockwise", role: .destructive) {
+                    node.modifiers = nil
+                    onChange()
+                }
+            }
         }
     }
 
@@ -74,6 +103,29 @@ extension NodeInspectorView {
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Button("Fill Width") {
+                        applyFramePreset(maxWidth: "infinity", maxHeight: node.modifiers?.frame?.maxHeight)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    Button("Fill Both") {
+                        applyFramePreset(maxWidth: "infinity", maxHeight: "infinity")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    if node.modifiers?.frame != nil {
+                        Button("Auto Size") {
+                            updateModifiers { $0.frame = nil }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+            }
         }
     }
 
@@ -86,6 +138,17 @@ extension NodeInspectorView {
         guard modifiers != old else { return }
         node.modifiers = modifiers == WidgetNodeModifiers() ? nil : modifiers
         onChange()
+    }
+
+    private func applyFramePreset(maxWidth: String?, maxHeight: String?) {
+        updateModifiers { modifiers in
+            var frame = modifiers.frame ?? WidgetFrame()
+            frame.maxWidth = maxWidth
+            frame.maxHeight = maxHeight
+            let isEmpty = frame.width == nil && frame.height == nil
+                && frame.maxWidth == nil && frame.maxHeight == nil
+            modifiers.frame = isEmpty ? nil : frame
+        }
     }
 
     private func modOptional<T: Equatable>(
@@ -111,6 +174,39 @@ extension NodeInspectorView {
                 guard let newValue else { return }
                 updateModifiers { modifiers in
                     modifiers[keyPath: keyPath] = newValue
+                }
+            }
+        )
+    }
+
+    private var liquidGlassSurfaceBinding: Binding<Bool> {
+        Binding(
+            get: { node.modifiers?.surface == .liquidGlass },
+            set: { isOn in
+                updateModifiers { modifiers in
+                    if isOn {
+                        modifiers.surface = .liquidGlass
+                        if (modifiers.padding ?? 0) <= 0 {
+                            modifiers.padding = 12
+                        }
+                        if (modifiers.cornerRadius ?? 0) <= 0 {
+                            modifiers.cornerRadius = 16
+                        }
+                    } else {
+                        modifiers.surface = nil
+                    }
+                }
+            }
+        )
+    }
+
+    private var opacitySliderBinding: Binding<Double> {
+        Binding(
+            get: { min(max(node.modifiers?.opacity ?? 1.0, 0), 1) },
+            set: { newValue in
+                let clamped = (min(max(newValue, 0), 1) * 20).rounded() / 20
+                updateModifiers { modifiers in
+                    modifiers.opacity = clamped >= 1.0 ? nil : clamped
                 }
             }
         )

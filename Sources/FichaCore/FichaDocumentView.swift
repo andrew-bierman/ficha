@@ -1,0 +1,115 @@
+import SwiftUI
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
+
+/// Renders a complete `WidgetDocument` including its background, accent, and recursive `root` node.
+/// Shared by both `FichaApp` (live previews) and `FichaWidget` (WidgetKit extension) for 100% identical rendering.
+public struct FichaDocumentView: View {
+    public let document: WidgetDocument
+    public let family: WidgetFamilyKind
+    public let data: [String: Any]
+    public let images: [String: Data]
+    public let now: Date
+    /// Child-index path of the node highlighted by the builder (root is `[]`); `nil` disables highlighting.
+    public let selectedPath: [Int]?
+    /// Whether to render the document background inside the view's `ZStack`.
+    /// `FichaWidget` passes `false` and supplies `FichaDocumentBackgroundView` via `.containerBackground(for: .widget)`.
+    public let showsBackground: Bool
+
+    public init(
+        document: WidgetDocument,
+        family: WidgetFamilyKind? = nil,
+        data: [String: Any] = [:],
+        images: [String: Data] = [:],
+        now: Date = Date(),
+        selectedPath: [Int]? = nil,
+        showsBackground: Bool = true
+    ) {
+        self.document = document
+        self.family = family ?? document.family
+        self.data = data
+        self.images = images
+        self.now = now
+        self.selectedPath = selectedPath
+        self.showsBackground = showsBackground
+    }
+
+    /// Resolves only the active `family`'s root node against `document.theme` instead of cloning
+    /// every entry in `document.familyLayouts` on each render.
+    public static func resolvedActiveRoot(for document: WidgetDocument, family: WidgetFamilyKind) -> WidgetNode {
+        let activeRoot = document.resolvedRoot(for: family)
+        guard let theme = document.theme else { return activeRoot }
+        return WidgetThemeResolver.resolve(activeRoot, theme: theme, isRoot: true)
+    }
+
+    public var body: some View {
+        let rootNode = Self.resolvedActiveRoot(for: document, family: family)
+        let content = ZStack {
+            if showsBackground {
+                FichaDocumentBackgroundView(document: document, family: family)
+            }
+            FichaNodeRenderer(
+                node: rootNode,
+                accentHex: document.resolvedAccentHex,
+                data: data,
+                images: images,
+                now: now,
+                selectedPath: selectedPath
+            )
+        }
+
+        if let rawURL = document.widgetURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !rawURL.isEmpty,
+           let url = URL(string: rawURL),
+           FichaURLPolicy.isAllowedLinkURL(url) {
+            content.widgetURL(url)
+        } else {
+            content
+        }
+    }
+}
+
+/// Renders a `WidgetDocument`'s background for both in-app previews and WidgetKit `.containerBackground(for: .widget)`.
+public struct FichaDocumentBackgroundView: View {
+    public let document: WidgetDocument
+    public let family: WidgetFamilyKind
+
+    public init(document: WidgetDocument, family: WidgetFamilyKind) {
+        self.document = document
+        self.family = family
+    }
+
+    public var body: some View {
+        let background = document.resolvedBackground
+        if family.isAccessory {
+            Color.clear
+        } else {
+            switch background.type {
+            case .solid:
+                Color(hex: background.hex ?? "#0F172A") ?? Color(red: 0.06, green: 0.09, blue: 0.16)
+            case .gradient:
+                let start = Color(hex: background.startHex ?? "#0F172A") ?? .black
+                let end = Color(hex: background.endHex ?? "#1E293B") ?? .gray
+                let direction = background.direction ?? .topLeadingToBottomTrailing
+                LinearGradient(
+                    colors: [start, end],
+                    startPoint: direction.startPoint,
+                    endPoint: direction.endPoint
+                )
+            case .system:
+                Color.clear
+            case .liquidGlass:
+                if #available(iOS 26.0, macOS 26.0, *) {
+                    Color.clear
+                        .glassEffect(
+                            .regular,
+                            in: RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous)
+                        )
+                } else {
+                    Rectangle().fill(.ultraThinMaterial)
+                }
+            }
+        }
+    }
+}

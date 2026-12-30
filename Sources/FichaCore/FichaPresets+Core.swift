@@ -175,7 +175,78 @@ extension FichaPresets {
                 )
             ],
             modifiers: WidgetNodeModifiers(padding: 16)
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("server.rack", size: 13, color: "#10B981"),
+                            textNode("{{service}}", size: 12, weight: .semibold, color: "#F9FAFB", lineLimit: 1),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 6
+                    ),
+                    WidgetNode(type: .spacer),
+                    textNode("{{requestsPerMin}}", size: 28, weight: .bold, color: "#FFFFFF", design: .monospaced, lineLimit: 1, monospacedDigit: true),
+                    hstackNode(
+                        [
+                            textNode("req/m", size: 11, weight: .medium, color: "#9CA3AF"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{delta}}", color: "#10B981", background: "#064E3B", size: 10, padding: 4, cornerRadius: 6)
+                        ],
+                        spacing: 4
+                    )
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 14
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("server.rack", size: 16, color: "#10B981"),
+                            textNode("{{service}}", size: 17, weight: .bold, color: "#F9FAFB"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{status}}", systemName: "checkmark.circle.fill", color: "#34D399", background: "#064E3B", size: 11, padding: 6, cornerRadius: 8)
+                        ],
+                        spacing: 8
+                    ),
+                    WidgetNode(type: .divider),
+                    hstackNode(
+                        [
+                            vstackNode(
+                                [
+                                    textNode("THROUGHPUT", size: 10, weight: .bold, color: "#9CA3AF"),
+                                    textNode("{{requestsPerMin}}", size: 38, weight: .bold, color: "#FFFFFF", design: .monospaced, monospacedDigit: true),
+                                    textNode("requests / min", size: 12, color: "#9CA3AF")
+                                ],
+                                spacing: 3,
+                                alignment: .leading
+                            ),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{delta}}", systemName: "arrow.up.right", color: "#10B981", background: "#1F2937", size: 13, weight: .bold, padding: 8, cornerRadius: 10)
+                        ],
+                        spacing: 12,
+                        alignment: .bottom
+                    ),
+                    WidgetNode(type: .spacer),
+                    gaugeNode(label: "30-Day Uptime", value: 0.994, valueTemplate: "{{uptime}}", minValue: 0, maxValue: 1, style: .linear, color: "#10B981")
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 18
+            ),
+            .accessoryRectangular: vstackNode(
+                [
+                    textNode("{{service}} · {{status}}", size: 12, weight: .bold, lineLimit: 1, accentable: true),
+                    textNode("{{requestsPerMin}} req/m ({{delta}})", size: 13, weight: .semibold, lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 2,
+                alignment: .leading
+            )
+        ]
     )
 
     /// 3. Countdown (Small)
@@ -253,7 +324,54 @@ extension FichaPresets {
                 )
             ],
             modifiers: WidgetNodeModifiers(padding: 14)
-        )
+        ),
+        familyLayouts: [
+            .medium: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            badgeNode("GOAL", systemName: "flag.fill", color: "#FBBF24", background: "#451A03", size: 10, weight: .bold, padding: 5, cornerRadius: 6),
+                            WidgetNode(type: .spacer),
+                            textNode("{{daysLeft}}d", size: 42, weight: .heavy, color: "#FEF3C7", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                            textNode("{{event}}", size: 14, weight: .semibold, color: "#D6D3D1", lineLimit: 1)
+                        ],
+                        spacing: 6,
+                        alignment: .leading
+                    ),
+                    WidgetNode(type: .spacer),
+                    vstackNode(
+                        [
+                            gaugeNode(label: "Ready", value: 0.72, valueTemplate: "{{progress}}", minValue: 0, maxValue: 1, style: .circularCapacity, color: "#F59E0B"),
+                            textNode("Readiness", size: 11, weight: .semibold, color: "#FDE68A")
+                        ],
+                        spacing: 6,
+                        alignment: .center,
+                        padding: 10,
+                        background: "#FFFFFF0A",
+                        cornerRadius: 14
+                    )
+                ],
+                spacing: 12,
+                padding: 16
+            ),
+            .accessoryCircular: gaugeNode(
+                label: "Goal",
+                value: 0.72,
+                valueTemplate: "{{progress}}",
+                minValue: 0,
+                maxValue: 1,
+                style: .circularCapacity,
+                accentable: true
+            ),
+            .accessoryRectangular: vstackNode(
+                [
+                    textNode("{{event}}", size: 12, weight: .bold, lineLimit: 1, accentable: true),
+                    textNode("{{daysLeft}} days left", size: 16, weight: .heavy, design: .rounded, lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 2,
+                alignment: .leading
+            )
+        ]
     )
 
     /// 4. Sparkline Monitor (Medium)
@@ -343,7 +461,52 @@ extension FichaPresets {
                 )
             ],
             modifiers: WidgetNodeModifiers(padding: 16)
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("waveform.path.ecg", size: 13, color: "#C084FC"),
+                            textNode("{{cluster}}", size: 11, weight: .semibold, color: "#F3E8FF", design: .monospaced, lineLimit: 1),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 5
+                    ),
+                    textNode("{{latencyMs}}", size: 28, weight: .bold, color: "#C084FC", design: .monospaced, lineLimit: 1, monospacedDigit: true),
+                    sparklineNode(valuesKey: "series", color: "#A855F7", height: 48),
+                    textNode("p95 · {{date.time}}", size: 10, color: "#9CA3AF", design: .monospaced, monospacedDigit: true)
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 14
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("waveform.path.ecg", size: 16, color: "#C084FC"),
+                            textNode("{{cluster}}", size: 16, weight: .bold, color: "#F3E8FF", design: .monospaced),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{latencyMs}}", color: "#F3E8FF", background: "#581C87", size: 13, weight: .bold, padding: 6, cornerRadius: 8)
+                        ],
+                        spacing: 8
+                    ),
+                    chartNode(valuesKey: "series", chartType: .area, showAxes: true, color: "#A855F7", height: 170, frameMaxWidth: "infinity"),
+                    hstackNode(
+                        [
+                            textNode("p95 latency · last 12 samples", size: 12, color: "#9CA3AF"),
+                            WidgetNode(type: .spacer),
+                            textNode("Updated {{date.time}}", size: 12, color: "#C084FC", design: .monospaced, monospacedDigit: true)
+                        ],
+                        spacing: 6
+                    )
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 18
+            )
+        ]
     )
 
     /// 5. Daily Focus (Large)
@@ -475,7 +638,47 @@ extension FichaPresets {
                 )
             ],
             modifiers: WidgetNodeModifiers(padding: 18)
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("FOCUS", size: 10, weight: .bold, color: "#F472B6"),
+                            WidgetNode(type: .spacer),
+                            symbolNode("sparkles", size: 13, color: "#EC4899")
+                        ],
+                        spacing: 4
+                    ),
+                    textNode("• {{task1}}", size: 12, weight: .semibold, color: "#F4F4F5", lineLimit: 1),
+                    textNode("• {{task2}}", size: 12, weight: .medium, color: "#E4E4E7", lineLimit: 1),
+                    WidgetNode(type: .spacer),
+                    gaugeNode(label: "Progress", value: 0.67, valueTemplate: "{{completion}}", minValue: 0, maxValue: 1, style: .linear, color: "#EC4899")
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 14
+            ),
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("DAILY FOCUS · {{date.short}}", size: 11, weight: .bold, color: "#F472B6"),
+                            WidgetNode(type: .spacer),
+                            symbolNode("sparkles", size: 15, color: "#EC4899")
+                        ],
+                        spacing: 6
+                    ),
+                    textNode("✓ {{task1}}", size: 13, weight: .semibold, color: "#F4F4F5", lineLimit: 1),
+                    textNode("✓ {{task2}}", size: 13, weight: .medium, color: "#E4E4E7", lineLimit: 1),
+                    textNode("○ {{task3}}", size: 13, weight: .regular, color: "#A1A1AA", lineLimit: 1),
+                    gaugeNode(label: "Daily Progress", value: 0.67, valueTemplate: "{{completion}}", minValue: 0, maxValue: 1, style: .linear, color: "#EC4899")
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 14
+            )
+        ]
     )
 
     /// 6. Interactive Habit Counter (Medium) — AppIntent button & toggle state
@@ -572,7 +775,41 @@ extension FichaPresets {
                 )
             ],
             modifiers: WidgetNodeModifiers(padding: 16)
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("drop.fill", size: 14, color: "#22D3EE"),
+                            textNode("{{habit}}", size: 13, weight: .semibold, color: "#F8FAFC", lineLimit: 1),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 6
+                    ),
+                    textNode("{{state.water_cups | 0}} / {{goal}}", size: 30, weight: .bold, color: "#F8FAFC", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                    WidgetNode(type: .spacer),
+                    hstackNode(
+                        [
+                            buttonNode(symbol: "minus", label: "", action: WidgetNodeAction(type: .incrementState, stateKey: "water_cups", delta: -1), color: "#94A3B8", background: "#1E293B", padding: 7, cornerRadius: 9, size: 12),
+                            buttonNode(symbol: "plus", label: "Cup", action: WidgetNodeAction(type: .incrementState, stateKey: "water_cups", delta: 1), color: "#FFFFFF", background: "#0EA5E9", padding: 7, cornerRadius: 9, size: 12)
+                        ],
+                        spacing: 6
+                    )
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 14
+            ),
+            .accessoryCircular: gaugeNode(
+                label: "Cups",
+                valueTemplate: "{{state.water_cups | 0}}",
+                minValue: 0,
+                maxValue: 8,
+                style: .circularCapacity,
+                accentable: true
+            )
+        ]
     )
 
     /// 7. Lock Screen Focus Timer (Accessory Rectangular + Circular/Inline variants)
@@ -728,6 +965,41 @@ extension FichaPresets {
             ],
             modifiers: WidgetNodeModifiers(padding: 14)
         ),
+        familyLayouts: [
+            .medium: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            badgeNode("LIVE TIMER", systemName: "bolt.fill", color: "#E9D5FF", background: "#581C87", size: 10, weight: .bold, padding: 5, cornerRadius: 6),
+                            textNode("{{mission}}", size: 18, weight: .bold, color: "#FFFFFF", lineLimit: 1),
+                            liveDateNode(target: "{{target}}", style: .relative, size: 24, weight: .heavy, color: "#E9D5FF", design: .rounded, lineLimit: 1, monospacedDigit: true)
+                        ],
+                        spacing: 6,
+                        alignment: .leading
+                    ),
+                    WidgetNode(type: .spacer),
+                    gaugeNode(label: "Year", valueTemplate: "{{date.yearProgress}}", minValue: 0, maxValue: 1, style: .circularCapacity, color: "#A855F7")
+                ],
+                spacing: 12,
+                padding: 16
+            ),
+            .accessoryRectangular: vstackNode(
+                [
+                    textNode("{{mission}}", size: 12, weight: .bold, lineLimit: 1, accentable: true),
+                    liveDateNode(target: "{{target}}", style: .relative, size: 15, weight: .bold, design: .rounded, lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 2,
+                alignment: .leading
+            ),
+            .accessoryInline: hstackNode(
+                [
+                    symbolNode("timer", size: 11, accentable: true),
+                    textNode("{{mission}} ·", size: 12, weight: .semibold, accentable: true),
+                    liveDateNode(target: "{{target}}", style: .relative, size: 12, weight: .bold, monospacedDigit: true)
+                ],
+                spacing: 4
+            )
+        ],
         widgetURL: "ficha://widget/launch-timer",
         relevance: WidgetRelevance(score: 75, durationMinutes: 120)
     )
@@ -849,6 +1121,38 @@ extension FichaPresets {
             modifiers: WidgetNodeModifiers(padding: 16)
         ),
         familyLayouts: [
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("{{title}}", size: 14, weight: .bold, color: "#FAFAFA"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{total}}", systemName: "waveform.path.ecg", color: "#34D399", background: "#064E3B", size: 11, padding: 5, cornerRadius: 7)
+                        ],
+                        spacing: 6
+                    ),
+                    chartNode(
+                        valuesKey: "counts",
+                        chartType: .bar,
+                        labelsKey: "days",
+                        showAxes: true,
+                        color: "#34D399",
+                        height: 82,
+                        frameMaxWidth: "infinity"
+                    ),
+                    hstackNode(
+                        [
+                            textNode("P95 {{p95}}", size: 11, weight: .semibold, color: "#34D399", monospacedDigit: true),
+                            WidgetNode(type: .spacer),
+                            textNode("Errors {{errors}}", size: 11, weight: .medium, color: "#94A3B8", monospacedDigit: true)
+                        ],
+                        spacing: 6
+                    )
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 14
+            ),
             .extraLarge: vstackNode(
                 [
                     hstackNode(

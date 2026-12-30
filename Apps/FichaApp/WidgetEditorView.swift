@@ -1,13 +1,8 @@
 import SwiftUI
 import FichaCore
 import WidgetKit
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
-private enum StudioMode: String, CaseIterable, Identifiable {
+enum WidgetEditorStudioMode: String, CaseIterable, Identifiable {
     case visual
     case json
 
@@ -26,22 +21,23 @@ struct WidgetEditorView: View {
     @Bindable var store: FichaStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var builder: WidgetBuilderState
-    @State private var savedDocument: WidgetDocument
+    @State var builder: WidgetBuilderState
+    @State var savedDocument: WidgetDocument
     @State private var themeStore = FichaThemeStore()
-    @State private var sampleJSONText: String
+    @State var sampleJSONText: String
     @State private var previewData: [String: Any] = [:]
     @State private var previewImages: [String: Data] = [:]
-    @State private var studioMode: StudioMode = .visual
+    @State var studioMode: WidgetEditorStudioMode = .visual
     @State private var previewScheme: BuilderPreviewColorScheme = .dark
     @State private var previewBackdrop: BuilderPreviewBackdrop = .wallpaper
     @State private var statusMessage: String?
-    @State private var showingExportSheet = false
-    @State private var copiedExportJSON = false
-    @State private var showingSchemaHelp = false
-    @State private var showingDocumentInspector = false
-    @State private var showingNodeInspector = false
-    @State private var showingAddComponentSheet = false
+    @State var showingExportSheet = false
+    @State var copiedExportJSON = false
+    @State var copyExportFeedbackToken = 0
+    @State var showingSchemaHelp = false
+    @State var showingDocumentInspector = false
+    @State var showingNodeInspector = false
+    @State var showingAddComponentSheet = false
 
     init(store: FichaStore, document: WidgetDocument) {
         self.store = store
@@ -62,11 +58,11 @@ struct WidgetEditorView: View {
 
     // MARK: - Derived Bindings
 
-    private var document: WidgetDocument {
+    var document: WidgetDocument {
         builder.document
     }
 
-    private var hasUnsavedChanges: Bool {
+    var hasUnsavedChanges: Bool {
         builder.document != savedDocument
     }
 
@@ -126,7 +122,7 @@ struct WidgetEditorView: View {
         )
     }
 
-    private func nodeBinding(at path: [Int], fallback: WidgetNode) -> Binding<WidgetNode> {
+    func nodeBinding(at path: [Int], fallback: WidgetNode) -> Binding<WidgetNode> {
         Binding(
             get: { builder.node(at: path) ?? fallback },
             set: { newNode in
@@ -165,7 +161,7 @@ struct WidgetEditorView: View {
             }
 
             Picker("Editor Mode", selection: $studioMode) {
-                ForEach(StudioMode.allCases) { mode in
+                ForEach(WidgetEditorStudioMode.allCases) { mode in
                     Text(mode.displayName).tag(mode)
                 }
             }
@@ -182,63 +178,7 @@ struct WidgetEditorView: View {
         .navigationTitle(document.name.isEmpty ? "Edit Widget" : document.name)
         .duoPrefersToolbarItemsCompression()
         .toolbar {
-            #if os(iOS) && compiler(>=6.4)
-            if #available(iOS 27.0, *) {
-                ToolbarItemGroup(placement: .bottomBar) {
-                    Button("Undo", systemImage: "arrow.uturn.backward") {
-                        builder.undo()
-                    }
-                    .keyboardShortcut("z", modifiers: .command)
-                    .disabled(!builder.canUndo)
-                    Button("Redo", systemImage: "arrow.uturn.forward") {
-                        builder.redo()
-                    }
-                    .keyboardShortcut("z", modifiers: [.command, .shift])
-                    .disabled(!builder.canRedo)
-                }
-                ToolbarItem(placement: .topBarPinnedTrailing) {
-                    Button(
-                        "Save",
-                        systemImage: hasUnsavedChanges ? "checkmark.circle.fill" : "checkmark",
-                        action: saveChanges
-                    )
-                    .keyboardShortcut("s", modifiers: .command)
-                    .disabled(!builder.jsonErrors.isEmpty)
-                    .accessibilityValue(hasUnsavedChanges ? "Unsaved changes" : "Saved")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Export JSON", systemImage: "square.and.arrow.up") {
-                        showingExportSheet = true
-                    }
-                    .keyboardShortcut("e", modifiers: .command)
-                }
-                ToolbarOverflowMenu {
-                    Button("Add Component", systemImage: "plus.rectangle.on.rectangle") {
-                        showingAddComponentSheet = true
-                    }
-                    .keyboardShortcut("a", modifiers: [.command, .shift])
-                    Button("Document Inspector", systemImage: "slider.horizontal.3") {
-                        showingDocumentInspector = true
-                    }
-                    .keyboardShortcut("i", modifiers: .command)
-                    Button("Visual Mode", systemImage: "rectangle.3.group") {
-                        studioMode = .visual
-                    }
-                    .keyboardShortcut("1", modifiers: .command)
-                    Button("JSON Mode", systemImage: "curlybraces") {
-                        studioMode = .json
-                    }
-                    .keyboardShortcut("2", modifiers: .command)
-                    Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
-                        showingSchemaHelp = true
-                    }
-                }
-            } else {
-                editorFallbackToolbar
-            }
-            #else
-            editorFallbackToolbar
-            #endif
+            editorToolbarContent
         }
         .sheet(isPresented: $showingExportSheet) {
             exportSheet
@@ -265,7 +205,7 @@ struct WidgetEditorView: View {
         }
         .onChange(of: showingDocumentInspector) { _, isShowing in
             if !isShowing {
-                themeStore = FichaThemeStore()
+                themeStore.loadThemes()
             }
         }
         .sheet(isPresented: $showingNodeInspector) {
@@ -361,179 +301,6 @@ struct WidgetEditorView: View {
         #endif
     }
 
-    @ViewBuilder
-    private var nodeInspectorSheet: some View {
-        if let path = builder.selectedPath, let node = builder.node(at: path) {
-            NodeInspectorView(
-                node: nodeBinding(at: path, fallback: node),
-                accentHex: builder.document.resolvedAccentHex,
-                sampleJSON: sampleJSONText,
-                onChange: {}
-            )
-            .formPresentationSizing()
-        } else {
-            NavigationStack {
-                ContentUnavailableView(
-                    "No Layer Selected",
-                    systemImage: "square.stack.3d.up",
-                    description: Text("Select a layer in Visual mode to edit its properties.")
-                )
-                .navigationTitle("Node Inspector")
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", systemImage: "checkmark") { showingNodeInspector = false }
-                            .keyboardShortcut(.defaultAction)
-                    }
-                }
-                .duoDisableVerticalToolbar()
-            }
-            .formPresentationSizing()
-        }
-    }
-
-    private var exportSheet: some View {
-        NavigationStack {
-            ScrollView {
-                Text(builder.jsonText)
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-            }
-            .navigationTitle("Export JSON")
-            .toolbar {
-                #if os(iOS) && compiler(>=6.4)
-                if #available(iOS 27.0, *) {
-                    ToolbarItemGroup(placement: .topBarLeading) {
-                        exportShareLink
-                        exportCopyButton
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", systemImage: "checkmark") { showingExportSheet = false }
-                            .keyboardShortcut(.defaultAction)
-                    }
-                } else {
-                    exportSheetFallbackToolbar
-                }
-                #else
-                exportSheetFallbackToolbar
-                #endif
-            }
-            .onDisappear { copiedExportJSON = false }
-        }
-        .formPresentationSizing()
-    }
-
-    @ToolbarContentBuilder
-    private var editorFallbackToolbar: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            Button(
-                "Save",
-                systemImage: hasUnsavedChanges ? "checkmark.circle.fill" : "checkmark",
-                action: saveChanges
-            )
-            .keyboardShortcut("s", modifiers: .command)
-            .disabled(!builder.jsonErrors.isEmpty)
-            .accessibilityValue(hasUnsavedChanges ? "Unsaved changes" : "Saved")
-        }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("Undo", systemImage: "arrow.uturn.backward") {
-                builder.undo()
-            }
-            .keyboardShortcut("z", modifiers: .command)
-            .disabled(!builder.canUndo)
-        }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("Redo", systemImage: "arrow.uturn.forward") {
-                builder.redo()
-            }
-            .keyboardShortcut("z", modifiers: [.command, .shift])
-            .disabled(!builder.canRedo)
-        }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("Add Component", systemImage: "plus.rectangle.on.rectangle") {
-                showingAddComponentSheet = true
-            }
-            .keyboardShortcut("a", modifiers: [.command, .shift])
-        }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("Export JSON", systemImage: "square.and.arrow.up") {
-                showingExportSheet = true
-            }
-            .keyboardShortcut("e", modifiers: .command)
-        }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("Document Inspector", systemImage: "slider.horizontal.3") {
-                showingDocumentInspector = true
-            }
-            .keyboardShortcut("i", modifiers: .command)
-        }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("Visual Mode", systemImage: "rectangle.3.group") {
-                studioMode = .visual
-            }
-            .keyboardShortcut("1", modifiers: .command)
-        }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("JSON Mode", systemImage: "curlybraces") {
-                studioMode = .json
-            }
-            .keyboardShortcut("2", modifiers: .command)
-        }
-        ToolbarItem(placement: .secondaryAction) {
-            Button("JSON Schema", systemImage: "doc.text.magnifyingglass") {
-                showingSchemaHelp = true
-            }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var exportSheetFallbackToolbar: some ToolbarContent {
-        #if os(iOS)
-        ToolbarItemGroup(placement: .topBarLeading) {
-            exportShareLink
-            exportCopyButton
-        }
-        #else
-        ToolbarItemGroup(placement: .cancellationAction) {
-            exportShareLink
-            exportCopyButton
-        }
-        #endif
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Done", systemImage: "checkmark") { showingExportSheet = false }
-                .keyboardShortcut(.defaultAction)
-        }
-    }
-
-    private var exportShareLink: some View {
-        ShareLink(item: builder.jsonText, subject: Text(builder.document.name)) {
-            Label("Share", systemImage: "square.and.arrow.up")
-        }
-    }
-
-    private var exportCopyButton: some View {
-        Button(
-            copiedExportJSON ? "Copied" : "Copy",
-            systemImage: copiedExportJSON ? "checkmark" : "doc.on.doc"
-        ) {
-            copyExportJSONToPasteboard()
-        }
-    }
-
-    private func copyExportJSONToPasteboard() {
-        #if canImport(UIKit)
-        UIPasteboard.general.string = builder.jsonText
-        #elseif canImport(AppKit)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(builder.jsonText, forType: .string)
-        #endif
-        copiedExportJSON = true
-    }
-
     // MARK: - JSON Editing
 
     private func handleJSONChange(_ raw: String) {
@@ -586,13 +353,22 @@ struct WidgetEditorView: View {
         previewData = mergingStateValues(into: fetched)
     }
 
-    private func refreshPreviewDataAndImages() async {
+    func refreshPreviewDataAndImages() async {
         refreshPreviewData()
         guard !FichaScreenshotConfig.current.isEnabled else { return }
         previewImages = await FichaDataFetcher().prefetchImages(for: document, data: previewData)
     }
 
-    private func saveChanges() {
+    func revertChanges() {
+        guard hasUnsavedChanges else { return }
+        _ = builder.setDocument(savedDocument)
+        builder.setActiveFamily(savedDocument.family)
+        sampleJSONText = savedDocument.dataSource?.sampleJSON ?? "{\n  \"title\": \"Hello\"\n}"
+        refreshPreviewData()
+        statusMessage = "Reverted unsaved changes"
+    }
+
+    func saveChanges() {
         let documentErrors = FichaValidator().validate(builder.document)
         guard builder.jsonErrors.isEmpty, documentErrors.isEmpty else { return }
         store.upsert(builder.document)

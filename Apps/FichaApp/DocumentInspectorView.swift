@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import FichaCore
 
@@ -32,9 +33,11 @@ struct DocumentInspectorView: View {
     }
 
     var body: some View {
+        let quality = FichaCatalogQualityAnalyzer.analyze(document)
         NavigationStack {
             Form {
                 identitySection
+                widgetKitReadinessSection(quality: quality)
                 themeSection
                 backgroundSection
                 Section("Accent") {
@@ -43,6 +46,22 @@ struct DocumentInspectorView: View {
                         hex: accentBinding,
                         fallback: document.accentHex
                     )
+                    if document.theme == nil,
+                       document.background.type == .solid || document.background.type == .gradient {
+                        let customContrast = FichaThemeContrastAuditor.audit(
+                            WidgetTheme(
+                                name: document.name,
+                                background: document.background,
+                                accentHex: document.accentHex
+                            )
+                        )
+                        LabeledContent("Accent Contrast") {
+                            contrastLabel(
+                                grade: customContrast.accentGrade,
+                                ratio: customContrast.minimumAccentContrast
+                            )
+                        }
+                    }
                 }
                 Section("Deep Link") {
                     TextField("widgetURL", text: optionalBinding(\.widgetURL), prompt: Text("myapp://widget"))
@@ -88,6 +107,42 @@ struct DocumentInspectorView: View {
         }
     }
 
+    private func widgetKitReadinessSection(quality: FichaDocumentQualityScore) -> some View {
+        let capabilities: [String] = [
+            quality.isLiquidGlass ? "Liquid Glass" : nil,
+            quality.isInteractive ? "Interactive" : nil,
+            quality.isMultiFamily ? "Multi-Family" : nil
+        ].compactMap { $0 }
+
+        return Section("WidgetKit & Sizing") {
+            LabeledContent("Supported Sizes") {
+                Text(quality.supportedFamilies.map(\.displayName).joined(separator: ", "))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            LabeledContent("Capabilities") {
+                Text(capabilities.isEmpty ? "Standard" : capabilities.joined(separator: " · "))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            LabeledContent("Health") {
+                if quality.isProductionReady {
+                    Label("Production Ready", systemImage: "checkmark.shield.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.green)
+                } else {
+                    Label(
+                        "\(quality.validationErrorCount) schema · \(quality.auditErrorCount) errors · \(quality.auditWarningCount) warnings",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle((quality.validationErrorCount + quality.auditErrorCount) > 0 ? .red : .orange)
+                    .monospacedDigit()
+                }
+            }
+        }
+    }
+
     private var themeSection: some View {
         Section("Theme") {
             Picker("Preset Theme", selection: themeSelectionBinding) {
@@ -97,7 +152,31 @@ struct DocumentInspectorView: View {
                 }
             }
             if let activeTheme = document.theme {
-                LabeledContent("Foreground", value: activeTheme.foregroundHex ?? "Inherited")
+                LabeledContent("Surface", value: backgroundKindTitle(activeTheme.background.type))
+                LabeledContent("Palette") {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color(hex: activeTheme.accentHex) ?? .accentColor)
+                            .frame(width: 14, height: 14)
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
+                        if let fg = activeTheme.foregroundHex {
+                            Circle()
+                                .fill(Color(hex: fg) ?? .primary)
+                                .frame(width: 14, height: 14)
+                                .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5))
+                        }
+                        Text(activeTheme.accentHex)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                let themeContrast = FichaThemeContrastAuditor.audit(activeTheme)
+                LabeledContent("Readability") {
+                    contrastLabel(
+                        grade: themeContrast.foregroundGrade,
+                        ratio: themeContrast.minimumForegroundContrast
+                    )
+                }
                 if let design = activeTheme.fontDesign {
                     LabeledContent("Font Design", value: design.rawValue.capitalized)
                 }
@@ -242,7 +321,17 @@ struct DocumentInspectorView: View {
     }
 
     private var timelineSection: some View {
-        Section("Timeline & Smart Stack") {
+        let budget = FichaSmartStackAdvisor.analyze(document)
+        return Section("Timeline & Smart Stack") {
+            LabeledContent("Reload Budget") {
+                reloadBudgetLabel(budget)
+            }
+            if let tip = budget.recommendations.first {
+                Text(tip.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             TextField("entriesPath", text: optionalBinding(\.entriesPath), prompt: Text("items"))
                 .autocorrectionDisabled()
                 #if os(iOS)
@@ -255,6 +344,58 @@ struct DocumentInspectorView: View {
                 InspectorNumberField(title: "Score", value: relevanceScoreBinding, placeholder: "50")
                 InspectorIntField(title: "Duration (minutes)", value: relevanceDurationBinding, placeholder: "60")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func reloadBudgetLabel(_ advice: FichaSmartStackAdvice) -> some View {
+        switch advice.budgetHealth {
+        case .optimal:
+            Label("Optimal · \(advice.estimatedDailyReloads)/day", systemImage: "checkmark.shield.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.green)
+                .monospacedDigit()
+        case .moderate:
+            Label("Moderate · \(advice.estimatedDailyReloads)/day", systemImage: "clock.badge.exclamationmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.orange)
+                .monospacedDigit()
+        case .aggressive:
+            Label("Aggressive · \(advice.estimatedDailyReloads)/day", systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.red)
+                .monospacedDigit()
+        }
+    }
+
+    @ViewBuilder
+    private func contrastLabel(grade: FichaContrastGrade, ratio: Double?) -> some View {
+        let ratioText = ratio.map { String(format: "%.1f:1", $0) }
+        switch grade {
+        case .aaa:
+            Label(ratioText.map { "WCAG AAA · \($0)" } ?? "WCAG AAA", systemImage: "checkmark.seal.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.green)
+                .monospacedDigit()
+        case .aa:
+            Label(ratioText.map { "WCAG AA · \($0)" } ?? "WCAG AA", systemImage: "checkmark.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.green)
+                .monospacedDigit()
+        case .aaLarge:
+            Label(ratioText.map { "Large Text · \($0)" } ?? "Large Text", systemImage: "exclamationmark.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.orange)
+                .monospacedDigit()
+        case .low:
+            Label(ratioText.map { "Low Contrast · \($0)" } ?? "Low Contrast", systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.red)
+                .monospacedDigit()
+        case .dynamic:
+            Label("Adaptive Surface", systemImage: "sparkles")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
         }
     }
 }

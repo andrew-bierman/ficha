@@ -111,7 +111,101 @@ extension FichaPresets {
             spacing: 8,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("clock.fill", size: 12, color: "#FDE68A"),
+                            textNode("SPLIT-FLAP", size: 9, weight: .black, color: "#94A3B8"),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    zstackNode(
+                        [
+                            textNode("{{date.time}}", size: 32, weight: .black, color: "#F8FAFC", design: .monospaced, lineLimit: 1, monospacedDigit: true),
+                            shapeNode(kind: .rectangle, color: "#020617", height: 2, maxWidth: "infinity", opacity: 0.85)
+                        ],
+                        alignment: .center,
+                        padding: 8,
+                        background: "#1E293B",
+                        cornerRadius: 12,
+                        frame: WidgetFrame(height: 68, maxWidth: "infinity")
+                    ),
+                    hstackNode(
+                        [
+                            textNode("{{date.weekdayShort}} {{date.short}}", size: 11, weight: .bold, color: "#FDE68A", lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            textNode("{{date.year}}", size: 10, weight: .semibold, color: "#64748B", monospacedDigit: true)
+                        ],
+                        spacing: 4
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 12
+            ),
+            .extraLarge: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("clock.fill", size: 18, color: "#FDE68A"),
+                            textNode("RETRO SPLIT-FLAP BOARD", size: 13, weight: .black, color: "#94A3B8"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{date.weekday}}", systemName: "calendar", color: "#FEF3C7", background: "#78350F", size: 12, padding: 6, cornerRadius: 8)
+                        ],
+                        spacing: 8
+                    ),
+                    hstackNode(
+                        [
+                            zstackNode(
+                                [
+                                    textNode("{{date.time}}", size: 96, weight: .black, color: "#F8FAFC", design: .monospaced, lineLimit: 1, monospacedDigit: true),
+                                    shapeNode(kind: .rectangle, color: "#020617", height: 3, maxWidth: "infinity", opacity: 0.85)
+                                ],
+                                alignment: .center,
+                                padding: 16,
+                                background: "#1E293B",
+                                cornerRadius: 18,
+                                frame: WidgetFrame(height: 180, maxWidth: "infinity")
+                            ),
+                            zstackNode(
+                                [
+                                    vstackNode(
+                                        [
+                                            textNode("{{date.day}}", size: 64, weight: .black, color: "#FDE68A", design: .serif, monospacedDigit: true),
+                                            textNode("{{date.month}} {{date.year}}", size: 15, weight: .bold, color: "#94A3B8")
+                                        ],
+                                        spacing: 2,
+                                        alignment: .center
+                                    ),
+                                    shapeNode(kind: .rectangle, color: "#020617", height: 3, maxWidth: "infinity", opacity: 0.85)
+                                ],
+                                alignment: .center,
+                                padding: 16,
+                                background: "#1E293B",
+                                cornerRadius: 18,
+                                frame: WidgetFrame(width: 210, height: 180)
+                            )
+                        ],
+                        spacing: 14
+                    ),
+                    hstackNode(
+                        [
+                            textNode("{{date.time12}}", size: 14, weight: .semibold, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer),
+                            textNode("Day {{date.dayProgress}}", size: 13, weight: .semibold, color: "#94A3B8", monospacedDigit: true)
+                        ],
+                        spacing: 8
+                    )
+                ],
+                spacing: 16,
+                alignment: .leading,
+                padding: 20
+            )
+        ]
     )
 
     /// 11. Editorial Serif Date & Time (Small)
@@ -163,7 +257,63 @@ extension FichaPresets {
             spacing: 4,
             alignment: .leading,
             padding: 16
-        )
+        ),
+        familyLayouts: [
+            .medium: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            textNode("{{date.month}} {{date.year}}", size: 13, weight: .bold, color: "#57534E"),
+                            textNode("{{date.day}}", size: 54, weight: .black, color: "#1C1917", design: .serif, lineLimit: 1, monospacedDigit: true),
+                            textNode("{{date.weekday}}", size: 15, weight: .semibold, color: "#44403C")
+                        ],
+                        spacing: 4,
+                        alignment: .leading
+                    ),
+                    WidgetNode(type: .spacer),
+                    vstackNode(
+                        [
+                            symbolNode("sun.max.fill", size: 18, weight: .semibold, color: "#B45309"),
+                            WidgetNode(type: .spacer),
+                            textNode("{{date.time12}}", size: 22, weight: .bold, color: "#1C1917", design: .serif, monospacedDigit: true),
+                            textNode("{{date.iso}}", size: 11, weight: .medium, color: "#78716C", monospacedDigit: true)
+                        ],
+                        spacing: 4,
+                        alignment: .trailing
+                    )
+                ],
+                spacing: 12,
+                padding: 18
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("{{date.month}} {{date.year}}", size: 16, weight: .bold, color: "#57534E"),
+                            WidgetNode(type: .spacer),
+                            symbolNode("sun.max.fill", size: 18, weight: .semibold, color: "#B45309")
+                        ],
+                        spacing: 6
+                    ),
+                    WidgetNode(type: .spacer),
+                    textNode("{{date.day}}", size: 70, weight: .black, color: "#1C1917", design: .serif, lineLimit: 1, monospacedDigit: true),
+                    textNode("{{date.weekday}}", size: 24, weight: .semibold, color: "#44403C", design: .serif),
+                    WidgetNode(type: .spacer),
+                    gaugeNode(label: "Day Progress", valueTemplate: "{{date.dayProgress}}", style: .linear, color: "#B45309"),
+                    hstackNode(
+                        [
+                            textNode("{{date.iso}}", size: 13, weight: .medium, color: "#78716C", monospacedDigit: true),
+                            WidgetNode(type: .spacer),
+                            textNode("{{date.time12}}", size: 16, weight: .bold, color: "#1C1917", design: .serif, monospacedDigit: true)
+                        ],
+                        spacing: 6
+                    )
+                ],
+                spacing: 10,
+                alignment: .leading,
+                padding: 20
+            )
+        ]
     )
 
     /// 12. World Clock Trio (Medium)
@@ -243,7 +393,46 @@ extension FichaPresets {
             spacing: 10,
             alignment: .leading,
             padding: 14
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("globe.americas.fill", size: 12, color: "#38BDF8"),
+                            textNode("WORLD", size: 10, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    hstackNode([textNode("{{city1}}", size: 11, weight: .semibold, color: "#94A3B8", lineLimit: 1), WidgetNode(type: .spacer), textNode("{{time1}}", size: 14, weight: .bold, color: "#F8FAFC", monospacedDigit: true)], spacing: 4),
+                    hstackNode([textNode("{{city2}}", size: 11, weight: .semibold, color: "#94A3B8", lineLimit: 1), WidgetNode(type: .spacer), textNode("{{time2}}", size: 14, weight: .bold, color: "#F8FAFC", monospacedDigit: true)], spacing: 4),
+                    hstackNode([textNode("{{city3}}", size: 11, weight: .semibold, color: "#94A3B8", lineLimit: 1), WidgetNode(type: .spacer), textNode("{{time3}}", size: 14, weight: .bold, color: "#93C5FD", monospacedDigit: true)], spacing: 4)
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 14
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("globe.americas.fill", size: 16, color: "#38BDF8"),
+                            textNode("WORLD CLOCK TRIO", size: 13, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("Local {{date.time}}", systemName: "clock", color: "#E0F2FE", background: "#075985", size: 11, padding: 5, cornerRadius: 7)
+                        ],
+                        spacing: 6
+                    ),
+                    vstackNode([worldCityColumn(city: "{{city1}}", time: "{{time1}}", day: "{{day1}}", symbol: "sun.max.fill", accent: "#FDE68A")], padding: 12, background: "#FFFFFF10", cornerRadius: 12, frame: WidgetFrame(maxWidth: "infinity")),
+                    vstackNode([worldCityColumn(city: "{{city2}}", time: "{{time2}}", day: "{{day2}}", symbol: "sun.max.fill", accent: "#FDE68A")], padding: 12, background: "#FFFFFF10", cornerRadius: 12, frame: WidgetFrame(maxWidth: "infinity")),
+                    vstackNode([worldCityColumn(city: "{{city3}}", time: "{{time3}}", day: "{{day3}}", symbol: "moon.stars.fill", accent: "#93C5FD")], padding: 12, background: "#FFFFFF10", cornerRadius: 12, frame: WidgetFrame(maxWidth: "infinity"))
+                ],
+                spacing: 10,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
     )
 
     // MARK: - Countdowns & Progress
@@ -309,7 +498,61 @@ extension FichaPresets {
             spacing: 6,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("{{date.year}}", size: 13, weight: .black, color: "#F8FAFC", monospacedDigit: true),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{quarter}}", color: "#FEF3C7", background: "#6D28D9", size: 9, padding: 3, cornerRadius: 5)
+                        ],
+                        spacing: 4
+                    ),
+                    gaugeNode(label: "Year", valueTemplate: "{{date.yearProgress}}", style: .linear, color: "#8B5CF6"),
+                    gaugeNode(label: "Quarter {{quarter}}", valueTemplate: "{{quarterProgress}}", style: .linear, color: "#F59E0B"),
+                    gaugeNode(label: "{{date.month}}", valueTemplate: "{{date.monthProgress}}", style: .linear, color: "#38BDF8")
+                ],
+                spacing: 7,
+                alignment: .leading,
+                padding: 12
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("chart.bar.fill", size: 16, color: "#C4B5FD"),
+                            textNode("{{date.year}} HORIZON", size: 14, weight: .black, color: "#F8FAFC"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{quarter}}", color: "#FEF3C7", background: "#6D28D9", size: 11, padding: 5, cornerRadius: 7)
+                        ],
+                        spacing: 6
+                    ),
+                    hstackNode(
+                        [
+                            vstackNode([gaugeNode(label: "Day", valueTemplate: "{{date.dayProgress}}", style: .circularCapacity, color: "#38BDF8"), textNode("Day", size: 11, weight: .bold, color: "#BAE6FD")], spacing: 4, alignment: .center, padding: 10, background: "#FFFFFF0A", cornerRadius: 12, frame: WidgetFrame(maxWidth: "infinity")),
+                            vstackNode([gaugeNode(label: "Month", valueTemplate: "{{date.monthProgress}}", style: .circularCapacity, color: "#F59E0B"), textNode("{{date.month}}", size: 11, weight: .bold, color: "#FDE68A", lineLimit: 1)], spacing: 4, alignment: .center, padding: 10, background: "#FFFFFF0A", cornerRadius: 12, frame: WidgetFrame(maxWidth: "infinity")),
+                            vstackNode([gaugeNode(label: "Year", valueTemplate: "{{date.yearProgress}}", style: .circularCapacity, color: "#8B5CF6"), textNode("{{date.year}}", size: 11, weight: .bold, color: "#DDD6FE", monospacedDigit: true)], spacing: 4, alignment: .center, padding: 10, background: "#FFFFFF0A", cornerRadius: 12, frame: WidgetFrame(maxWidth: "infinity"))
+                        ],
+                        spacing: 8
+                    ),
+                    gaugeNode(label: "Quarter {{quarter}}", valueTemplate: "{{quarterProgress}}", style: .linear, color: "#F59E0B"),
+                    gaugeNode(label: "Year {{date.year}}", valueTemplate: "{{date.yearProgress}}", style: .linear, color: "#8B5CF6"),
+                    WidgetNode(type: .spacer),
+                    liveDateNode(style: .date, size: 12, weight: .semibold, color: "#C7D2FE", design: .rounded)
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 16
+            ),
+            .accessoryCircular: gaugeNode(
+                label: "Year",
+                valueTemplate: "{{date.yearProgress}}",
+                style: .circularCapacity,
+                accentable: true
+            )
+        ]
     )
 
     /// 14. Trip Countdown Hero (Medium)
@@ -420,7 +663,38 @@ extension FichaPresets {
             alignment: .bottom,
             padding: 0,
             frame: WidgetFrame(maxWidth: "infinity", maxHeight: "infinity")
-        )
+        ),
+        familyLayouts: [
+            .small: zstackNode(
+                [
+                    imageNode(url: "{{heroImage}}", systemName: "airplane", label: "Trip hero image", contentMode: .fill, height: 170, maxWidth: "infinity", cornerRadius: 0),
+                    shapeNode(kind: .roundedRectangle, color: "#020617", height: 170, maxWidth: "infinity", cornerRadius: 0, opacity: 0.45),
+                    vstackNode(
+                        [
+                            hstackNode([symbolNode("airplane", size: 12, color: "#FDE68A"), textNode("{{destination}}", size: 12, weight: .bold, color: "#FFFFFF", lineLimit: 1), WidgetNode(type: .spacer)], spacing: 4),
+                            WidgetNode(type: .spacer),
+                            textNode("{{countdown.2027-07-01}}d", size: 34, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                            textNode("{{gate}}", size: 10, weight: .semibold, color: "#FDE68A", lineLimit: 1)
+                        ],
+                        spacing: 4,
+                        alignment: .leading,
+                        padding: 12,
+                        frame: WidgetFrame(maxWidth: "infinity")
+                    )
+                ],
+                alignment: .bottom,
+                padding: 0,
+                frame: WidgetFrame(maxWidth: "infinity", maxHeight: "infinity")
+            ),
+            .accessoryRectangular: vstackNode(
+                [
+                    textNode("{{destination}}", size: 12, weight: .bold, lineLimit: 1, accentable: true),
+                    textNode("{{countdown.2027-07-01}}d · {{gate}}", size: 12, weight: .semibold, lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 2,
+                alignment: .leading
+            )
+        ]
     )
 
     // MARK: - Interactive Habits & Checklists
@@ -576,7 +850,61 @@ extension FichaPresets {
             spacing: 8,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("square.grid.2x2.fill", size: 12, color: "#7DD3FC"),
+                            textNode("TALLY", size: 10, weight: .black, color: "#E0F2FE"),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    gridNode(
+                        [
+                            tallyTile(symbol: "drop.fill", title: "Water", countTemplate: "{{state.water_tally | 0}}", stateKey: "water_tally", symbolColor: "#7DD3FC", background: "#075985"),
+                            tallyTile(symbol: "figure.walk", title: "Steps", countTemplate: "{{state.steps_tally | 0}}", stateKey: "steps_tally", symbolColor: "#86EFAC", background: "#166534")
+                        ],
+                        columns: 2,
+                        spacing: 6
+                    ),
+                    textNode("Tap to increment", size: 9, weight: .medium, color: "#BAE6FD")
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 12
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("square.grid.2x2.fill", size: 16, color: "#7DD3FC"),
+                            textNode("DAILY HABIT TALLIES", size: 13, weight: .black, color: "#E0F2FE"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("Interactive", systemName: "hand.tap.fill", color: "#E0F2FE", background: "#0369A1", size: 11, padding: 5, cornerRadius: 7)
+                        ],
+                        spacing: 6
+                    ),
+                    gridNode(
+                        [
+                            tallyTile(symbol: "drop.fill", title: "Water", countTemplate: "{{state.water_tally | 0}}", stateKey: "water_tally", symbolColor: "#7DD3FC", background: "#075985"),
+                            tallyTile(symbol: "figure.walk", title: "Steps", countTemplate: "{{state.steps_tally | 0}}", stateKey: "steps_tally", symbolColor: "#86EFAC", background: "#166534"),
+                            tallyTile(symbol: "book.fill", title: "Pages", countTemplate: "{{state.pages_tally | 0}}", stateKey: "pages_tally", symbolColor: "#FDE68A", background: "#854D0E"),
+                            tallyTile(symbol: "brain.head.profile", title: "Focus", countTemplate: "{{state.focus_tally | 0}}", stateKey: "focus_tally", symbolColor: "#F0ABFC", background: "#6B21A8")
+                        ],
+                        columns: 2,
+                        spacing: 12
+                    ),
+                    WidgetNode(type: .spacer),
+                    textNode("Each tile logs directly to App Group state via AppIntents", size: 11, weight: .medium, color: "#BAE6FD")
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
     )
 
     /// 17. Mood & Energy Check-In (Small + Medium)
@@ -732,7 +1060,45 @@ extension FichaPresets {
             spacing: 6,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .medium: hstackNode(
+                [
+                    vstackNode(
+                        [
+                            hstackNode([symbolNode("timer", size: 14, color: "#FB923C"), textNode("{{sessionLabel}}", size: 14, weight: .bold, color: "#FFF7ED"), WidgetNode(type: .spacer)], spacing: 6),
+                            liveDateNode(target: "{{sessionEnd}}", style: .timer, size: 38, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                            textNode("{{breakHint}}", size: 11, weight: .semibold, color: "#FDBA74")
+                        ],
+                        spacing: 6,
+                        alignment: .leading
+                    ),
+                    WidgetNode(type: .spacer),
+                    vstackNode(
+                        [
+                            textNode("{{state.sessions | 0}} done", size: 16, weight: .bold, color: "#FDBA74", monospacedDigit: true),
+                            buttonNode(symbol: "plus", label: "Log", action: WidgetNodeAction(type: .incrementState, stateKey: "sessions", delta: 1), color: "#FFFFFF", background: "#EA580C", padding: 8, cornerRadius: 10, size: 12),
+                            buttonNode(symbol: "arrow.clockwise", label: "Sync", action: WidgetNodeAction(type: .refresh), color: "#E7E5E4", background: "#44403C", padding: 7, cornerRadius: 10, size: 11)
+                        ],
+                        spacing: 6,
+                        alignment: .center,
+                        padding: 10,
+                        background: "#FFFFFF0A",
+                        cornerRadius: 12
+                    )
+                ],
+                spacing: 12,
+                padding: 14
+            ),
+            .accessoryRectangular: vstackNode(
+                [
+                    textNode("{{sessionLabel}} · {{state.sessions | 0}} done", size: 12, weight: .bold, lineLimit: 1, monospacedDigit: true, accentable: true),
+                    liveDateNode(target: "{{sessionEnd}}", style: .timer, size: 16, weight: .black, design: .rounded, lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 2,
+                alignment: .leading
+            )
+        ]
     )
 
     // MARK: - Quick Launchers & Smart Home
@@ -852,7 +1218,46 @@ extension FichaPresets {
             spacing: 8,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("person.2.fill", size: 12, color: "#93C5FD"),
+                            textNode("VIP", size: 10, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    contactCard(name: "{{contact1}}", phone: "15550101", email: "alex@example.com", symbol: "person.crop.circle.fill", color: "#60A5FA"),
+                    contactCard(name: "{{contact2}}", phone: "15550102", email: "jordan@example.com", symbol: "person.crop.circle.fill", color: "#34D399")
+                ],
+                spacing: 6,
+                alignment: .leading,
+                padding: 12
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("person.2.fill", size: 15, color: "#93C5FD"),
+                            textNode("VIP SPEED DIAL", size: 13, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("4 contacts", systemName: "phone.fill", color: "#E0F2FE", background: "#1D4ED8", size: 10, padding: 5, cornerRadius: 7)
+                        ],
+                        spacing: 6
+                    ),
+                    contactCard(name: "{{contact1}}", phone: "15550101", email: "alex@example.com", symbol: "person.crop.circle.fill", color: "#60A5FA"),
+                    contactCard(name: "{{contact2}}", phone: "15550102", email: "jordan@example.com", symbol: "person.crop.circle.fill", color: "#34D399"),
+                    contactCard(name: "{{contact3}}", phone: "15550103", email: "sam@example.com", symbol: "person.crop.circle.fill", color: "#A78BFA"),
+                    contactCard(name: "{{contact4}}", phone: "15550104", email: "riley@example.com", symbol: "person.crop.circle.fill", color: "#FBBF24")
+                ],
+                spacing: 10,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
     )
 
     /// 21. Smart Home Scene Pad (Medium)
@@ -918,6 +1323,59 @@ extension FichaPresets {
             spacing: 8,
             alignment: .leading,
             padding: 12
-        )
+        ),
+        familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("house.fill", size: 12, color: "#38BDF8"),
+                            textNode("SCENES", size: 10, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer)
+                        ],
+                        spacing: 4
+                    ),
+                    gridNode(
+                        [
+                            buttonTile(symbol: "sunrise.fill", title: "Morning", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/morning", method: "POST"), symbolColor: "#FDE68A", background: "#78350F", height: 50),
+                            buttonTile(symbol: "moon.stars.fill", title: "Night", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/goodnight", method: "POST"), symbolColor: "#93C5FD", background: "#1E3A8A", height: 50)
+                        ],
+                        columns: 2,
+                        spacing: 6
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 12
+            ),
+            .large: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("house.fill", size: 16, color: "#38BDF8"),
+                            textNode("SMART HOME SCENES", size: 13, weight: .black, color: "#CBD5E1"),
+                            WidgetNode(type: .spacer),
+                            liveDateNode(style: .time, size: 13, weight: .bold, color: "#7DD3FC", monospacedDigit: true)
+                        ],
+                        spacing: 6
+                    ),
+                    gridNode(
+                        [
+                            buttonTile(symbol: "sunrise.fill", title: "Morning", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/morning", method: "POST"), symbolColor: "#FDE68A", background: "#78350F", height: 84),
+                            buttonTile(symbol: "brain.head.profile", title: "Focus", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/focus", method: "POST"), symbolColor: "#C4B5FD", background: "#3730A3", height: 84),
+                            buttonTile(symbol: "film.fill", title: "Movie", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/movie", method: "POST"), symbolColor: "#F9A8D4", background: "#831843", height: 84),
+                            buttonTile(symbol: "moon.stars.fill", title: "Goodnight", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/scene/goodnight", method: "POST"), symbolColor: "#93C5FD", background: "#1E3A8A", height: 84)
+                        ],
+                        columns: 2,
+                        spacing: 12
+                    ),
+                    WidgetNode(type: .spacer),
+                    textNode("Triggers HTTPS webhooks directly from Home Screen", size: 11, color: "#94A3B8")
+                ],
+                spacing: 12,
+                alignment: .leading,
+                padding: 16
+            )
+        ]
     )
 }
