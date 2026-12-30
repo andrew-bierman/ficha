@@ -46,11 +46,16 @@ jobs:
   verify:
     needs: qa-lint
     if: github.event.repository.private == false && needs.qa-lint.outputs.apple_changed == 'true'
-    runs-on: macos-26
+    # Same-repository runs use the Mac mini; fork pull requests stay on GitHub's Macs.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macmini"]') || 'macos-26' }}
     timeout-minutes: 25
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
     steps:
+      - name: Select Xcode
+        # The pinned Xcode on GitHub's Macs; the Mac mini keeps its installed one.
+        run: |
+          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_26.5.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
       - uses: actions/checkout@v4
 
       - name: Run FichaCore tests

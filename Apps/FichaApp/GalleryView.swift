@@ -273,12 +273,23 @@ private struct PresetCard: View {
     let onCustomize: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var sampleData: [String: Any] = [:]
-    @State private var prefetchedImages: [String: Data] = [:]
     @State private var previewFamily: WidgetFamilyKind
 
     private var preset: WidgetDocument { entry.document }
     private var families: [WidgetFamilyKind] { availableFamilies(for: preset) }
+
+    private var sampleData: [String: Any] {
+        var data = FichaTimelinePlanner.sampleData(for: preset)
+        let stateValues = FichaStateStore.shared.allValues()
+        if !stateValues.isEmpty {
+            var mergedState = (data["state"] as? [String: Any]) ?? [:]
+            for (key, value) in stateValues {
+                mergedState[key] = value
+            }
+            data["state"] = mergedState
+        }
+        return data
+    }
 
     init(
         entry: PresetCatalogEntry,
@@ -328,8 +339,7 @@ private struct PresetCard: View {
             WidgetPreviewFrame(
                 document: preset,
                 family: previewFamily,
-                data: sampleData,
-                images: prefetchedImages
+                data: sampleData
             )
 
             HStack(spacing: 8) {
@@ -346,12 +356,6 @@ private struct PresetCard: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onChange(of: preferredFamily) { _, newFamily in
             previewFamily = newFamily
-        }
-        .task(id: preset.id) {
-            // Gallery previews must never hit the network; use bundled sampleJSON only.
-            let payload = await FichaDataFetcher().fetchWidgetPayload(for: preset, allowNetwork: false)
-            sampleData = payload.data
-            prefetchedImages = payload.images
         }
     }
 }

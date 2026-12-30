@@ -75,6 +75,12 @@ public struct FichaValidator: Sendable {
     public static let maxSampleJSONBytes = 64 * 1024
     public static let maxSeriesValues = 500
 
+    private static let isoDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
     public init() {}
 
     /// Decodes and validates a raw JSON string into a `WidgetDocument`.
@@ -87,11 +93,8 @@ public struct FichaValidator: Sendable {
             return .failure(FichaValidationFailure([.inputTooLarge(bytes: data.count, limit: Self.maxInputBytes)]))
         }
 
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-
         do {
-            let document = try decoder.decode(WidgetDocument.self, from: data)
+            let document = try Self.isoDecoder.decode(WidgetDocument.self, from: data)
             let errors = validate(document)
             return errors.isEmpty ? .success(document) : .failure(FichaValidationFailure(errors))
         } catch let DecodingError.dataCorrupted(context) {
