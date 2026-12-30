@@ -771,4 +771,60 @@ final class WidgetBuilderStateTests: XCTestCase {
         XCTAssertEqual(nodeView.selectedPath, [0])
         XCTAssertEqual(nodeView.node, doc.root)
     }
+
+    // MARK: - Adapted Family Overrides, All-Sizes Generation & Autofix
+
+    func testAddAdaptedOverrideAndGenerateMissingFamilyLayoutsSupportUndoRedo() {
+        let state = WidgetBuilderState(document: FichaPresets.minimalClock)
+        XCTAssertEqual(FichaTimelinePlanner.supportedFamilies(for: state.document), [.small])
+
+        XCTAssertTrue(state.addAdaptedOverride(for: .accessoryCircular))
+        XCTAssertTrue(state.hasOverride(for: .accessoryCircular))
+        XCTAssertFalse(state.addAdaptedOverride(for: .accessoryCircular), "Duplicate override should return false")
+        XCTAssertFalse(state.addAdaptedOverride(for: .small), "Primary family should not be added as override")
+        XCTAssertTrue(FichaLayoutAuditor().audit(state.document).isEmpty)
+
+        XCTAssertTrue(state.generateMissingFamilyLayouts())
+        XCTAssertEqual(Set(FichaTimelinePlanner.supportedFamilies(for: state.document)), Set(WidgetFamilyKind.allCases))
+        XCTAssertTrue(FichaLayoutAuditor().audit(state.document).isEmpty)
+        XCTAssertFalse(state.generateMissingFamilyLayouts(), "Calling again when all families exist is a no-op")
+
+        state.undo()
+        XCTAssertEqual(Set(FichaTimelinePlanner.supportedFamilies(for: state.document)), [.small, .accessoryCircular])
+        state.undo()
+        XCTAssertEqual(FichaTimelinePlanner.supportedFamilies(for: state.document), [.small])
+        state.redo()
+        XCTAssertEqual(Set(FichaTimelinePlanner.supportedFamilies(for: state.document)), [.small, .accessoryCircular])
+    }
+
+    func testApplyLayoutAutofixAndActiveFamilyFindingsByPath() {
+        let brokenDoc = WidgetDocument(
+            name: "Unpadded Oversized",
+            family: .small,
+            root: WidgetNode(
+                type: .vstack,
+                children: [
+                    WidgetNode(
+                        type: .text,
+                        text: "Huge",
+                        modifiers: WidgetNodeModifiers(font: .size(96), weight: .bold)
+                    )
+                ]
+            )
+        )
+        let state = WidgetBuilderState(document: brokenDoc)
+
+        let findingsBefore = state.activeFamilyFindingsByPath
+        XCTAssertNotNil(findingsBefore[[]], "Root should be flagged for missing Home Screen edge padding")
+        XCTAssertNotNil(findingsBefore[[0]], "Child text should be flagged for oversized font")
+
+        let fixResult = state.applyLayoutAutofix()
+        XCTAssertFalse(fixResult.appliedFixes.isEmpty)
+        XCTAssertTrue(fixResult.isClean)
+        XCTAssertTrue(state.activeFamilyFindingsByPath.isEmpty)
+        XCTAssertTrue(state.canUndo)
+
+        state.undo()
+        XCTAssertFalse(state.activeFamilyFindingsByPath.isEmpty)
+    }
 }

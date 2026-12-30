@@ -96,6 +96,56 @@ public final class WidgetBuilderState {
         return applyDocumentChange(updated)
     }
 
+    /// Synthesizes a sizing-audit-clean `familyLayouts[family]` override via `FichaFamilyLayoutAdapter`.
+    /// Returns `false` if `family` is the primary family or already has an override.
+    @discardableResult
+    public func addAdaptedOverride(for family: WidgetFamilyKind) -> Bool {
+        guard family != document.family, document.familyLayouts?[family] == nil else { return false }
+        var layouts = document.familyLayouts ?? [:]
+        layouts[family] = FichaFamilyLayoutAdapter.adapt(document, to: family)
+        var updated = document
+        updated.familyLayouts = layouts
+        return applyDocumentChange(updated)
+    }
+
+    /// Generates sizing-audit-clean overrides for any families in `families` not yet declared,
+    /// preserving all existing hand-crafted `familyLayouts`. Undoable and syncs JSON.
+    @discardableResult
+    public func generateMissingFamilyLayouts(
+        for families: [WidgetFamilyKind] = WidgetFamilyKind.allCases
+    ) -> Bool {
+        let expanded = FichaFamilyLayoutAdapter.expanding(document, to: families, overwriteExisting: false)
+        return applyDocumentChange(expanded)
+    }
+
+    /// Runs `FichaLayoutAutofixer.fix(_:)` on the current document and commits the repaired tree
+    /// onto the undo stack when any fixes were applied.
+    @discardableResult
+    public func applyLayoutAutofix() -> FichaLayoutAutofixResult {
+        let result = FichaLayoutAutofixer.fix(document)
+        if !result.appliedFixes.isEmpty {
+            _ = applyDocumentChange(result.document)
+        }
+        return result
+    }
+
+    /// Audits the active preview family (including un-overridden preview families) and groups
+    /// `FichaLayoutFinding` items by node path for inline layer-tree diagnostics.
+    public var activeFamilyFindingsByPath: [[Int]: [FichaLayoutFinding]] {
+        var target = document
+        if activeFamily != document.family && document.familyLayouts?[activeFamily] == nil {
+            var layouts = document.familyLayouts ?? [:]
+            layouts[activeFamily] = document.root
+            target.familyLayouts = layouts
+        }
+        let findings = FichaLayoutAuditor().audit(target).filter { $0.family == activeFamily }
+        var grouped: [[Int]: [FichaLayoutFinding]] = [:]
+        for finding in findings {
+            grouped[finding.nodePath, default: []].append(finding)
+        }
+        return grouped
+    }
+
     /// Convenience: forks an override for `activeFamily`.
     @discardableResult
     public func addOverrideForActiveFamily() -> Bool {

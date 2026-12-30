@@ -48,6 +48,10 @@ extension WidgetEditorView {
                     showingDocumentInspector = true
                 }
                 .keyboardShortcut("i", modifiers: .command)
+                Button("Generate All 7 Sizes", systemImage: "square.grid.2x2.fill") {
+                    generateAllWidgetSizes()
+                }
+                .disabled(hasAllWidgetFamilies)
                 Button("Refresh Preview", systemImage: "arrow.clockwise") {
                     Task { await refreshPreviewDataAndImages() }
                 }
@@ -182,6 +186,10 @@ extension WidgetEditorView {
                 showingDocumentInspector = true
             }
             .keyboardShortcut("i", modifiers: .command)
+            Button("Generate All 7 Sizes", systemImage: "square.grid.2x2.fill") {
+                generateAllWidgetSizes()
+            }
+            .disabled(hasAllWidgetFamilies)
         }
         ToolbarItemGroup(placement: .secondaryAction) {
             Button("Refresh Preview", systemImage: "arrow.clockwise") {
