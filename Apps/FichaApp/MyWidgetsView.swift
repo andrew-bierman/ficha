@@ -16,20 +16,28 @@ struct MyWidgetsView: View {
     @State private var importError: String?
     @State private var searchText = ""
     @State private var familyFilter: WidgetFamilyKind?
+    @State private var liquidGlassOnly = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
 
     private var trimmedQuery: String {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var hasActiveFilter: Bool {
+        familyFilter != nil || liquidGlassOnly
+    }
+
     private var availableFamilies: [WidgetFamilyKind] {
-        let present = Set(store.documents.map(\.family))
+        let present = Set(store.documents.flatMap { FichaTimelinePlanner.supportedFamilies(for: $0) })
         return WidgetFamilyKind.allCases.filter { present.contains($0) }
     }
 
     private var filteredDocuments: [WidgetDocument] {
         store.documents.filter { doc in
-            if let familyFilter, doc.family != familyFilter {
+            if let familyFilter, !FichaTimelinePlanner.supportedFamilies(for: doc).contains(familyFilter) {
+                return false
+            }
+            if liquidGlassOnly && doc.resolvedBackground.type != .liquidGlass {
                 return false
             }
             guard !trimmedQuery.isEmpty else { return true }
@@ -134,6 +142,7 @@ struct MyWidgetsView: View {
                     Button("Clear Filters") {
                         searchText = ""
                         familyFilter = nil
+                        liquidGlassOnly = false
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -141,34 +150,44 @@ struct MyWidgetsView: View {
         }
         .toolbar {
             ToolbarItem(placement: .automatic) {
-                if availableFamilies.count > 1 {
+                if availableFamilies.count > 1 || !store.documents.isEmpty {
                     Menu {
                         Button {
-                            familyFilter = nil
+                            liquidGlassOnly.toggle()
                         } label: {
-                            Label("All Sizes", systemImage: familyFilter == nil ? "checkmark" : "square.grid.2x2")
+                            Label(
+                                "Liquid Glass Only",
+                                systemImage: liquidGlassOnly ? "checkmark.circle.fill" : "sparkles"
+                            )
                         }
-                        Divider()
-                        ForEach(availableFamilies) { family in
+                        if availableFamilies.count > 1 {
+                            Divider()
                             Button {
-                                familyFilter = family
+                                familyFilter = nil
                             } label: {
-                                Label(
-                                    family.displayName,
-                                    systemImage: familyFilter == family ? "checkmark" : "rectangle"
-                                )
+                                Label("All Sizes", systemImage: familyFilter == nil ? "checkmark" : "square.grid.2x2")
+                            }
+                            ForEach(availableFamilies) { family in
+                                Button {
+                                    familyFilter = family
+                                } label: {
+                                    Label(
+                                        family.displayName,
+                                        systemImage: familyFilter == family ? "checkmark" : "rectangle"
+                                    )
+                                }
                             }
                         }
                     } label: {
                         Label(
-                            familyFilter?.displayName ?? "Filter",
-                            systemImage: familyFilter == nil
-                                ? "line.3.horizontal.decrease.circle"
-                                : "line.3.horizontal.decrease.circle.fill"
+                            filterButtonTitle,
+                            systemImage: hasActiveFilter
+                                ? "line.3.horizontal.decrease.circle.fill"
+                                : "line.3.horizontal.decrease.circle"
                         )
                     }
-                    .accessibilityLabel("Filter by widget size")
-                    .accessibilityValue(familyFilter?.displayName ?? "All Sizes")
+                    .accessibilityLabel("Filter widgets")
+                    .accessibilityValue(filterButtonTitle)
                 }
             }
             #if os(iOS) && compiler(>=6.4)
@@ -189,8 +208,20 @@ struct MyWidgetsView: View {
         }
     }
 
+    private var filterButtonTitle: String {
+        switch (familyFilter, liquidGlassOnly) {
+        case (let family?, true): return "\(family.displayName) · Glass"
+        case (let family?, false): return family.displayName
+        case (nil, true): return "Liquid Glass"
+        case (nil, false): return "Filter"
+        }
+    }
+
     private var addWidgetMenu: some View {
         Menu {
+            Button("New Liquid Glass Widget", systemImage: "sparkles", action: addLiquidGlassWidget)
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+
             Button("New Blank Widget", systemImage: "plus", action: addBlankWidget)
                 .keyboardShortcut("n", modifiers: .command)
 
@@ -203,7 +234,7 @@ struct MyWidgetsView: View {
         } label: {
             Label("Add Widget", systemImage: "plus")
         }
-        .accessibilityHint(Text("Create a blank widget or import widget JSON"))
+        .accessibilityHint(Text("Create a Liquid Glass widget, blank widget, or import widget JSON"))
     }
 
     // MARK: Import
@@ -281,6 +312,119 @@ struct MyWidgetsView: View {
 
     // MARK: Actions
 
+    private func addLiquidGlassWidget() {
+        let glassWidget = WidgetDocument(
+            name: "Liquid Glass Studio",
+            family: .small,
+            refreshMinutes: 30,
+            accentHex: "#38BDF8",
+            background: .liquidGlass,
+            root: WidgetNode(
+                type: .vstack,
+                spacing: 8,
+                alignment: .leading,
+                children: [
+                    WidgetNode(
+                        type: .hstack,
+                        spacing: 5,
+                        alignment: .center,
+                        children: [
+                            WidgetNode(
+                                type: .symbol,
+                                systemName: "sparkles",
+                                modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8", font: .size(12), weight: .semibold, accentable: true)
+                            ),
+                            WidgetNode(
+                                type: .text,
+                                text: "{{date.greeting}}",
+                                modifiers: WidgetNodeModifiers(foregroundHex: "#E2E8F0", font: .size(12), weight: .semibold, design: .rounded, lineLimit: 1)
+                            )
+                        ]
+                    ),
+                    WidgetNode(
+                        type: .text,
+                        text: "{{date.time}}",
+                        modifiers: WidgetNodeModifiers(foregroundHex: "#FFFFFF", font: .size(30), weight: .bold, design: .rounded, lineLimit: 1, accentable: true, monospacedDigit: true)
+                    ),
+                    WidgetNode(type: .spacer),
+                    WidgetNode(
+                        type: .hstack,
+                        spacing: 6,
+                        alignment: .center,
+                        children: [
+                            WidgetNode(
+                                type: .text,
+                                text: "{{date.weekday}} · {{date.month}} {{date.day}}",
+                                modifiers: WidgetNodeModifiers(foregroundHex: "#F8FAFC", font: .size(11), weight: .medium, design: .rounded, lineLimit: 1)
+                            )
+                        ],
+                        modifiers: WidgetNodeModifiers(padding: 8, surface: .liquidGlass, cornerRadius: 12)
+                    )
+                ],
+                modifiers: WidgetNodeModifiers(padding: 14)
+            ),
+            familyLayouts: [
+                .medium: WidgetNode(
+                    type: .hstack,
+                    spacing: 14,
+                    alignment: .center,
+                    children: [
+                        WidgetNode(
+                            type: .vstack,
+                            spacing: 6,
+                            alignment: .leading,
+                            children: [
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{date.greeting}}",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8", font: .size(13), weight: .semibold, design: .rounded, lineLimit: 1, accentable: true)
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{date.time}}",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#FFFFFF", font: .size(38), weight: .bold, design: .rounded, lineLimit: 1, monospacedDigit: true)
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{date.weekday}}, {{date.month}} {{date.day}}",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#CBD5E1", font: .size(12), weight: .medium, lineLimit: 1)
+                                )
+                            ]
+                        ),
+                        WidgetNode(type: .spacer),
+                        WidgetNode(
+                            type: .vstack,
+                            spacing: 6,
+                            alignment: .center,
+                            children: [
+                                WidgetNode(
+                                    type: .symbol,
+                                    systemName: "sun.horizon.fill",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8", font: .size(20), weight: .semibold, accentable: true)
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "{{date.dayPercent}}%",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#FFFFFF", font: .size(15), weight: .bold, design: .rounded, lineLimit: 1, monospacedDigit: true)
+                                ),
+                                WidgetNode(
+                                    type: .text,
+                                    text: "Day Elapsed",
+                                    modifiers: WidgetNodeModifiers(foregroundHex: "#94A3B8", font: .size(10), weight: .medium, lineLimit: 1)
+                                )
+                            ],
+                            modifiers: WidgetNodeModifiers(padding: 10, surface: .liquidGlass, cornerRadius: 16)
+                        )
+                    ],
+                    modifiers: WidgetNodeModifiers(padding: 16)
+                )
+            ]
+        )
+        store.upsert(glassWidget)
+        WidgetCenter.shared.reloadAllTimelines()
+        selectedID = glassWidget.id
+    }
+
     private func addBlankWidget() {
         let blank = WidgetDocument(
             name: "New Widget",
@@ -346,9 +490,17 @@ private struct WidgetRow: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(document.name)
-                    .font(.headline)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                HStack(spacing: 5) {
+                    Text(document.name)
+                        .font(.headline)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    if isLiquidGlass {
+                        Image(systemName: "sparkles")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                }
                 Text(subtitleText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -359,8 +511,19 @@ private struct WidgetRow: View {
         .accessibilityLabel(Text(accessibilitySummary))
     }
 
+    private var isLiquidGlass: Bool {
+        document.resolvedBackground.type == .liquidGlass
+    }
+
+    private var supportedFamilyCount: Int {
+        FichaTimelinePlanner.supportedFamilies(for: document).count
+    }
+
     private var subtitleText: String {
-        let base = "\(document.family.displayName) · Every \(document.refreshMinutes)m"
+        let sizePart = supportedFamilyCount > 1
+            ? "\(document.family.displayName) +\(supportedFamilyCount - 1)"
+            : document.family.displayName
+        let base = "\(sizePart) · Every \(document.refreshMinutes)m"
         if let themeName = document.theme?.name, !themeName.isEmpty {
             return "\(base) · \(themeName)"
         }
@@ -370,7 +533,14 @@ private struct WidgetRow: View {
     private var accessibilitySummary: String {
         let minutes = document.refreshMinutes
         let refreshText = minutes == 1 ? "refreshes every minute" : "refreshes every \(minutes) minutes"
-        var parts = [document.name, document.family.displayName, refreshText]
+        var parts = [document.name, document.family.displayName]
+        if supportedFamilyCount > 1 {
+            parts.append("\(supportedFamilyCount) supported sizes")
+        }
+        if isLiquidGlass {
+            parts.append("Liquid Glass")
+        }
+        parts.append(refreshText)
         if let themeName = document.theme?.name, !themeName.isEmpty {
             parts.append("\(themeName) theme")
         }
