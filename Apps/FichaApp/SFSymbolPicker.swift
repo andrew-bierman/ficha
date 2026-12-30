@@ -147,7 +147,25 @@ enum SFSymbolCatalog {
         CuratedSFSymbol(name: "lock.fill", keywords: "security lock private", category: .system),
         CuratedSFSymbol(name: "key.fill", keywords: "security key password", category: .system),
         CuratedSFSymbol(name: "shield.fill", keywords: "security protect shield", category: .system),
-        CuratedSFSymbol(name: "eye.slash.fill", keywords: "privacy hidden hide", category: .system)
+        CuratedSFSymbol(name: "eye.slash.fill", keywords: "privacy hidden hide", category: .system),
+        CuratedSFSymbol(name: "bed.double.fill", keywords: "sleep standby night rest", category: .health),
+        CuratedSFSymbol(name: "waveform.path.ecg", keywords: "heart health readiness vitals ecg", category: .health),
+        CuratedSFSymbol(name: "lungs.fill", keywords: "breath meditation mindfulness health", category: .health),
+        CuratedSFSymbol(name: "trophy.fill", keywords: "goal award streak winner", category: .health),
+        CuratedSFSymbol(name: "snowflake", keywords: "weather snow powder winter ski", category: .weather),
+        CuratedSFSymbol(name: "water.waves", keywords: "ocean tide surf marine weather", category: .weather),
+        CuratedSFSymbol(name: "humidity.fill", keywords: "weather moisture dew humidity", category: .weather),
+        CuratedSFSymbol(name: "aqi.medium", keywords: "air quality pollen environment", category: .weather),
+        CuratedSFSymbol(name: "chart.xyaxis.line", keywords: "sparkline trend graph analytics", category: .data),
+        CuratedSFSymbol(name: "gauge.with.dots.needle.67percent", keywords: "readiness dial meter gauge", category: .data),
+        CuratedSFSymbol(name: "cpu.fill", keywords: "developer cpu system compute", category: .data),
+        CuratedSFSymbol(name: "memorychip.fill", keywords: "developer ram memory hardware", category: .data),
+        CuratedSFSymbol(name: "terminal.fill", keywords: "developer cli code shell", category: .data),
+        CuratedSFSymbol(name: "checklist", keywords: "habit tasks todo routine", category: .system),
+        CuratedSFSymbol(name: "sparkles.rectangle.stack", keywords: "liquid glass showcase widgets", category: .system),
+        CuratedSFSymbol(name: "applewatch", keywords: "watch device wearable battery", category: .system),
+        CuratedSFSymbol(name: "iphone", keywords: "phone device mobile battery", category: .system),
+        CuratedSFSymbol(name: "macbook", keywords: "laptop mac desktop computer", category: .system)
     ]
 
     static func matches(_ query: String, category: SFSymbolCategory? = nil) -> [CuratedSFSymbol] {
@@ -169,6 +187,14 @@ struct SFSymbolPicker: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var searchText = ""
     @State private var selectedCategory: SFSymbolCategory?
+
+    private var trimmedSearch: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canApplyCustomSymbol: Bool {
+        !trimmedSearch.isEmpty && !trimmedSearch.contains(" ") && !results.contains { $0.name == trimmedSearch }
+    }
 
     private var results: [CuratedSFSymbol] {
         SFSymbolCatalog.matches(searchText, category: selectedCategory)
@@ -199,6 +225,36 @@ struct SFSymbolPicker: View {
                         .padding(.horizontal, 4)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(Text("Selected symbol: \(selection)"))
+                    }
+
+                    if canApplyCustomSymbol {
+                        Button {
+                            selection = trimmedSearch
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: trimmedSearch)
+                                    .font(.title3)
+                                    .foregroundStyle(.tint)
+                                    .frame(width: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Use Custom Symbol")
+                                        .font(.subheadline.weight(.semibold))
+                                    Text(trimmedSearch)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "arrow.right.circle.fill")
+                                    .foregroundStyle(.tint)
+                            }
+                            .padding(10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(Color.accentColor.opacity(0.10))
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     if results.isEmpty {
