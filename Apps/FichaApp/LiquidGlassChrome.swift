@@ -91,3 +91,15 @@ struct LiquidGlassBackdropChipModifier: ViewModifier {
         }
     }
 }
+
+/// Icon and title side by side, for a label used as a row's value: a plain `Label` there stretches the whole
+/// row on iOS 27.
+struct InlineValueLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+                .accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}

@@ -40,8 +40,10 @@ public struct FichaDocumentView: View {
     public static func resolvedActiveRoot(for document: WidgetDocument, family: WidgetFamilyKind) -> WidgetNode {
         let activeRoot = document.resolvedRoot(for: family)
         guard let theme = document.theme else { return activeRoot }
-        return WidgetThemeResolver.resolve(activeRoot, theme: theme, isRoot: true)
+        return WidgetThemeResolver.resolve(activeRoot, theme: theme, originalAccentHex: document.accentHex)
     }
+
+    @Environment(\.colorScheme) private var colorScheme
 
     public var body: some View {
         let rootNode = Self.resolvedActiveRoot(for: document, family: family)
@@ -58,6 +60,7 @@ public struct FichaDocumentView: View {
                 selectedPath: selectedPath
             )
         }
+        .environment(\.colorScheme, family.isAccessory ? colorScheme : document.appearance ?? colorScheme)
 
         if let rawURL = document.widgetURL?.trimmingCharacters(in: .whitespacesAndNewlines),
            !rawURL.isEmpty,
@@ -74,6 +77,7 @@ public struct FichaDocumentView: View {
 public struct FichaDocumentBackgroundView: View {
     public let document: WidgetDocument
     public let family: WidgetFamilyKind
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(document: WidgetDocument, family: WidgetFamilyKind) {
         self.document = document
@@ -81,6 +85,11 @@ public struct FichaDocumentBackgroundView: View {
     }
 
     public var body: some View {
+        surface.environment(\.colorScheme, document.appearance ?? colorScheme)
+    }
+
+    @ViewBuilder
+    private var surface: some View {
         let background = document.resolvedBackground
         if family.isAccessory {
             Color.clear
@@ -103,13 +112,37 @@ public struct FichaDocumentBackgroundView: View {
                 if #available(iOS 26.0, macOS 26.0, *) {
                     Color.clear
                         .glassEffect(
-                            .regular,
+                            // Dark glass is tinted so light text stays readable over a white backdrop.
+                            document.appearance == .light ? .regular : .regular.tint(.black.opacity(0.4)),
                             in: RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous)
                         )
                 } else {
                     Rectangle().fill(.ultraThinMaterial)
                 }
             }
+        }
+    }
+}
+
+extension WidgetDocument {
+    /// The appearance the widget's colors were chosen for, so text without an explicit color and glass surfaces
+    /// do not flip with the system setting. `nil` follows the system (the `.system` background).
+    var appearance: ColorScheme? {
+        let background = resolvedBackground
+        func luminance(_ hex: String?) -> Double? {
+            hex.flatMap(FichaThemeContrastAuditor.relativeLuminance(of:))
+        }
+        switch background.type {
+        case .solid:
+            return (luminance(background.hex) ?? 0) > 0.4 ? .light : .dark
+        case .gradient:
+            let stops = [luminance(background.startHex) ?? 0, luminance(background.endHex) ?? 0]
+            return (stops[0] + stops[1]) / 2 > 0.4 ? .light : .dark
+        case .liquidGlass:
+            // Glass is authored for light text; only a theme with dark text asks for light glass.
+            return (luminance(theme?.foregroundHex) ?? 1) < 0.2 ? .light : .dark
+        case .system:
+            return nil
         }
     }
 }

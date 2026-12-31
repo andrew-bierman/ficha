@@ -28,7 +28,7 @@ public enum FichaThemes {
     public static let sunsetCoral = WidgetTheme(
         id: UUID(uuidString: "10000000-0000-0000-0000-000000000003")!,
         name: "Sunset Coral",
-        background: .gradient("#FB7185", "#F59E0B", direction: .topLeadingToBottomTrailing),
+        background: .gradient("#BE123C", "#B45309", direction: .topLeadingToBottomTrailing),
         accentHex: "#FEF08A",
         foregroundHex: "#FFFBEB",
         fontDesign: .rounded,
@@ -303,18 +303,27 @@ public enum FichaThemes {
 }
 
 /// Applies a `WidgetTheme` to a `WidgetDocument` or `WidgetNode` tree in a single pass.
-/// Theme values act as defaults; any explicit property or modifier on a node wins.
+/// Theme values act as defaults; explicit node properties win, except colors that the theme's background
+/// would make unreadable (see `FichaThemeColorAdapter`).
 public enum WidgetThemeResolver {
     public static func resolve(_ document: WidgetDocument) -> WidgetDocument {
         guard let theme = document.theme else { return document }
         var resolved = document
         resolved.background = theme.background
         resolved.accentHex = theme.accentHex
-        resolved.root = resolve(document.root, theme: theme, isRoot: true)
+        resolved.root = resolve(document.root, theme: theme, originalAccentHex: document.accentHex)
         if let layouts = document.familyLayouts {
-            resolved.familyLayouts = layouts.mapValues { resolve($0, theme: theme, isRoot: true) }
+            resolved.familyLayouts = layouts.mapValues {
+                resolve($0, theme: theme, originalAccentHex: document.accentHex)
+            }
         }
         return resolved
+    }
+
+    /// Resolves a whole layout tree: theme defaults first, then the widget's own colors fitted to the theme.
+    public static func resolve(_ root: WidgetNode, theme: WidgetTheme, originalAccentHex: String) -> WidgetNode {
+        let defaulted = resolve(root, theme: theme, isRoot: true)
+        return FichaThemeColorAdapter.adapt(defaulted, theme: theme, originalAccentHex: originalAccentHex)
     }
 
     public static func resolve(_ node: WidgetNode, theme: WidgetTheme, isRoot: Bool = false) -> WidgetNode {
