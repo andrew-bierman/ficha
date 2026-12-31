@@ -6,6 +6,8 @@ import WidgetKit
 struct FichaNodeModifierApplier: ViewModifier {
     let modifiers: WidgetNodeModifiers?
     let defaultAccentable: Bool
+    /// The system circular gauge strokes slightly outside its bounds, so a square clip would shave its ring.
+    var overdraws = false
 
     #if canImport(WidgetKit)
     @Environment(\.widgetRenderingMode) private var widgetRenderingMode
@@ -44,7 +46,10 @@ struct FichaNodeModifierApplier: ViewModifier {
                 )
                 .background(resolvedBackground(modifiers))
                 .modifier(FichaNodeSurfaceModifier(surface: modifiers.surface, cornerRadius: cornerRadius))
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .clipShape(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .inset(by: overdraws && cornerRadius == 0 ? -16 : 0)
+                )
                 .overlay {
                     if let border = modifiers.border, let borderColor = Color(hex: border.hex) {
                         RoundedRectangle(

@@ -40,7 +40,12 @@ public struct FichaDocumentView: View {
     public static func resolvedActiveRoot(for document: WidgetDocument, family: WidgetFamilyKind) -> WidgetNode {
         let activeRoot = document.resolvedRoot(for: family)
         guard let theme = document.theme else { return activeRoot }
-        return WidgetThemeResolver.resolve(activeRoot, theme: theme, originalAccentHex: document.accentHex)
+        var root = WidgetThemeResolver.resolve(activeRoot, theme: theme, originalAccentHex: document.accentHex)
+        // The theme's border belongs to the widget's edge (drawn with the background), not around the content.
+        if activeRoot.modifiers?.border == nil {
+            root.modifiers?.border = nil
+        }
+        return root
     }
 
     @Environment(\.colorScheme) private var colorScheme
@@ -85,7 +90,14 @@ public struct FichaDocumentBackgroundView: View {
     }
 
     public var body: some View {
-        surface.environment(\.colorScheme, document.appearance ?? colorScheme)
+        surface
+            .environment(\.colorScheme, document.appearance ?? colorScheme)
+            .overlay {
+                if !family.isAccessory, let border = document.theme?.border, let color = Color(hex: border.hex) {
+                    RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous)
+                        .strokeBorder(color, lineWidth: min(max(border.width ?? 1, 0), 50))
+                }
+            }
     }
 
     @ViewBuilder
