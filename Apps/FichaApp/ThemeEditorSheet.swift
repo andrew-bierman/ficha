@@ -229,6 +229,7 @@ struct ThemeEditorSheet: View {
     @ViewBuilder
     private func contrastLabel(grade: FichaContrastGrade, ratio: Double?) -> some View {
         let ratioText = ratio.map { String(format: "%.1f:1", $0) }
+        Group {
         switch grade {
         case .aaa:
             Label(ratioText.map { "WCAG AAA · \($0)" } ?? "WCAG AAA", systemImage: "checkmark.seal.fill")
@@ -255,5 +256,7 @@ struct ThemeEditorSheet: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
         }
+        }
+        .labelStyle(InlineValueLabelStyle())
     }
 }

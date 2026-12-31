@@ -226,7 +226,7 @@ jobs:
         for bundle in "$APP/Contents/PlugIns/FichaWidgetExtension.appex" "$APP"; do
           codesign -d --entitlements - --xml "$bundle" > "$RUNNER_TEMP/ent.plist"
           /usr/libexec/PlistBuddy -c "Add :com.apple.security.application-groups array" \
-            -c "Add :com.apple.security.application-groups: string group.com.biermancollective.ficha.shared" \
+            -c "Add :com.apple.security.application-groups: string group.com.biermancollective.ficha" \
             "$RUNNER_TEMP/ent.plist"
           codesign --force --sign - --entitlements "$RUNNER_TEMP/ent.plist" "$bundle"
         done

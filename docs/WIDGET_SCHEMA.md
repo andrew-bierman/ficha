@@ -327,7 +327,7 @@ A `WidgetTheme` is a reusable style bundle attachable to any `WidgetDocument` (a
 | :-: | :--- | :--- | :--- | :--- | :--- | :--- | :-: | :--- |
 | 1 | **Midnight Slate** | `10000000-0000-0000-0000-000000000001` | Solid `#0F172A` | `#38BDF8` | `#F8FAFC` | `default` / `medium` | `16` | — |
 | 2 | **Liquid Glass** | `10000000-0000-0000-0000-000000000002` | `liquidGlass` | `#38BDF8` | `#FFFFFF` | `rounded` / `medium` | `20` | — |
-| 3 | **Sunset Coral** | `10000000-0000-0000-0000-000000000003` | Gradient `#FB7185 → #F59E0B` (`topLeadingToBottomTrailing`) | `#FEF08A` | `#FFFBEB` | `rounded` / `semibold` | `18` | — |
+| 3 | **Sunset Coral** | `10000000-0000-0000-0000-000000000003` | Gradient `#BE123C → #B45309` (`topLeadingToBottomTrailing`) | `#FEF08A` | `#FFFBEB` | `rounded` / `semibold` | `18` | — |
 | 4 | **Forest Moss** | `10000000-0000-0000-0000-000000000004` | Gradient `#064E3B → #0F766E` (`topToBottom`) | `#34D399` | `#ECFDF5` | `default` / `regular` | `16` | — |
 | 5 | **Paper Light** | `10000000-0000-0000-0000-000000000005` | Solid `#F8FAFC` | `#2563EB` | `#0F172A` | `serif` / `regular` | `14` | Border `#CBD5E1` (1pt, r14) |
 | 6 | **Terminal Mono** | `10000000-0000-0000-0000-000000000006` | Solid `#09090B` | `#22C55E` | `#4ADE80` | `monospaced` / `medium` | `10` | Border `#22C55E` (1pt, r10), spacing `6` |

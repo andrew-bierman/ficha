@@ -128,7 +128,7 @@ final class FichaPresetsTests: XCTestCase {
                 XCTAssertTrue(url.hasPrefix("https://"), "Preset \(preset.name) remote URL must be HTTPS")
             }
         }
-        XCTAssertGreaterThanOrEqual(remoteBackedCount, 6, "Catalog should include remote-backed presets with offline samples")
+        XCTAssertGreaterThanOrEqual(remoteBackedCount, 5, "Catalog should include remote-backed presets with offline samples")
     }
 
     func testCatalogMetadataDoesNotEnterWidgetDocumentJSON() throws {

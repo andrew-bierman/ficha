@@ -56,7 +56,8 @@ public struct FichaNodeRenderer: View {
             .modifier(
                 FichaNodeModifierApplier(
                     modifiers: node.modifiers,
-                    defaultAccentable: Self.isHeroAccentableNode(node)
+                    defaultAccentable: Self.isHeroAccentableNode(node),
+                    overdraws: node.type == .gauge
                 )
             )
 

@@ -47,7 +47,8 @@ struct WidgetPreviewFrame: View {
             images: images,
             now: now
         )
-        .modifier(OptionalPreviewColorScheme(colorScheme: colorScheme))
+        // Lock screen previews sit on a near-black card, so they are always drawn as dark.
+        .modifier(OptionalPreviewColorScheme(colorScheme: family.isAccessory ? .dark : colorScheme))
         .frame(width: base.width, height: base.height)
         .background(family.isAccessory ? Color.black.opacity(0.85) : Color.clear)
         .clipShape(RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous))

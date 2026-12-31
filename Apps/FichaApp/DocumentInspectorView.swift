@@ -47,6 +47,7 @@ struct DocumentInspectorView: View {
                         hex: accentBinding,
                         fallback: document.accentHex
                     )
+                    .disabled(document.theme != nil)
                     if document.theme == nil,
                        document.background.type == .solid || document.background.type == .gradient {
                         let customContrast = FichaThemeContrastAuditor.audit(
@@ -131,6 +132,7 @@ struct DocumentInspectorView: View {
                     Label("Production Ready", systemImage: "checkmark.shield.fill")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.green)
+                        .labelStyle(InlineValueLabelStyle())
                 } else {
                     Label(
                         "\(quality.validationErrorCount) schema · \(quality.auditErrorCount) errors · \(quality.auditWarningCount) warnings",
@@ -139,6 +141,7 @@ struct DocumentInspectorView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle((quality.validationErrorCount + quality.auditErrorCount) > 0 ? .red : .orange)
                     .monospacedDigit()
+                    .labelStyle(InlineValueLabelStyle())
                 }
             }
         }
@@ -198,7 +201,7 @@ struct DocumentInspectorView: View {
     }
 
     private var backgroundSection: some View {
-        Section("Background") {
+        Section {
             Picker("Style", selection: backgroundTypeBinding) {
                 ForEach(WidgetBackground.Kind.allCases, id: \.self) { kind in
                     Text(backgroundKindTitle(kind)).tag(kind)
@@ -237,7 +240,14 @@ struct DocumentInspectorView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        } header: {
+            Text("Background")
+        } footer: {
+            if let theme = document.theme {
+                Text("\(theme.name) sets the background and accent. Clear the theme to edit them.")
+            }
         }
+        .disabled(document.theme != nil)
     }
 
     private var dataSourceSection: some View {
@@ -399,6 +409,7 @@ struct DocumentInspectorView: View {
     @ViewBuilder
     private func contrastLabel(grade: FichaContrastGrade, ratio: Double?) -> some View {
         let ratioText = ratio.map { String(format: "%.1f:1", $0) }
+        Group {
         switch grade {
         case .aaa:
             Label(ratioText.map { "WCAG AAA · \($0)" } ?? "WCAG AAA", systemImage: "checkmark.seal.fill")
@@ -425,5 +436,7 @@ struct DocumentInspectorView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
         }
+        }
+        .labelStyle(InlineValueLabelStyle())
     }
 }

@@ -30,7 +30,7 @@ targets:
       # `xcodegen generate` rewrites this file from these properties; without them it writes an empty dict.
       properties:
         com.apple.security.application-groups:
-          - group.com.biermancollective.ficha.shared
+          - group.com.biermancollective.ficha
     dependencies:
       - package: FichaCore
         product: FichaCore
@@ -65,7 +65,7 @@ targets:
       # `xcodegen generate` rewrites this file from these properties; without them it writes an empty dict.
       properties:
         com.apple.security.application-groups:
-          - group.com.biermancollective.ficha.shared
+          - group.com.biermancollective.ficha
     info:
       path: Apps/FichaWidget/Info.plist
       properties:

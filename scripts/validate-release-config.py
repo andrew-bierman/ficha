@@ -24,7 +24,7 @@ REQUIRED_PROJECT_YML_FRAGMENTS = (
     "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone:",
     "NSExtensionPointIdentifier: com.apple.widgetkit-extension",
     # Declared as entitlement properties so `xcodegen generate` cannot write empty entitlements.
-    "- group.com.biermancollective.ficha.shared",
+    "- group.com.biermancollective.ficha",
     '"ENABLE_APP_SANDBOX[sdk=macosx*]": YES',
     '"ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*]": YES',
 )
