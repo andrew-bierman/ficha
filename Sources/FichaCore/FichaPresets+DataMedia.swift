@@ -726,11 +726,11 @@ extension FichaPresets {
         accentHex: "#34D399",
         background: .gradient("#111827", "#0F172A", direction: .topLeadingToBottomTrailing),
         dataSource: WidgetDataSource(
-            url: "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=1d&interval=15m",
+            url: "",
             sampleJSON: """
             {
-              "ticker": "AAPL",
-              "company": "Apple Inc.",
+              "ticker": "ACME",
+              "company": "Sample data",
               "price": "$243.18",
               "change": "+1.24%",
               "dayHigh": "$244.02",
