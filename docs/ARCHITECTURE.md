@@ -29,7 +29,7 @@ flowchart TB
     end
 
     subgraph Shared["Shared App Group Container"]
-        AG["UserDefaults Suite\ngroup.com.biermancollective.ficha.shared"]
+        AG["UserDefaults Suite\ngroup.com.biermancollective.ficha"]
     end
 
     App -->|embeds| Ext
@@ -83,7 +83,7 @@ flowchart TB
 Both `Apps/FichaApp/FichaApp.entitlements` and `Apps/FichaWidget/FichaWidget.entitlements` declare the same App Group container:
 
 ```text
-group.com.biermancollective.ficha.shared
+group.com.biermancollective.ficha
 ```
 
 All three persistence stores open `UserDefaults(suiteName: FichaStore.appGroupID)` and fall back to `UserDefaults.standard` in unsigned local builds or unit tests where the App Group container is absent. `FichaStore.isAppGroupAvailable` checks `FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:)` and surfaces an explicit warning banner in `SettingsView` whenever shared storage is unreachable.

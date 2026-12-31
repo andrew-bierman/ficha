@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 public final class FichaStore {
-    nonisolated public static let appGroupID = "group.com.biermancollective.ficha.shared"
+    nonisolated public static let appGroupID = "group.com.biermancollective.ficha"
     nonisolated static let storageKey = "ficha.widget.documents.v1"
     nonisolated static let corruptBackupKey = "ficha.widget.documents.v1.corrupt"
 
