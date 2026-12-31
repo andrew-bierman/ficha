@@ -23,6 +23,8 @@ targets:
       - macOS
     sources:
       - path: Apps/FichaApp
+        excludes:
+          - ExportOptions-AppStore.plist
     entitlements:
       path: Apps/FichaApp/FichaApp.entitlements
       # `xcodegen generate` rewrites this file from these properties; without them it writes an empty dict.
@@ -87,3 +89,32 @@ targets:
         SKIP_INSTALL: YES
         "ENABLE_APP_SANDBOX[sdk=macosx*]": YES
         "ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*]": YES
+
+  # App Review demo walkthrough; see docs/app-review/. Simulator only, not part of CI or releases.
+  FichaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/FichaUITests
+    dependencies:
+      - target: FichaApp
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.10"
+        TEST_TARGET_NAME: FichaApp
+
+schemes:
+  # Declaring any scheme turns off Xcode's automatic ones, so the app scheme CI and releases build is explicit.
+  FichaApp:
+    build:
+      targets:
+        FichaApp: all
+  FichaDemoWalkthrough:
+    build:
+      targets:
+        FichaApp: all
+        FichaUITests: [test]
+    test:
+      targets:
+        - FichaUITests
