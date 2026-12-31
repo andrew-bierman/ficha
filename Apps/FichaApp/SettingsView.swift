@@ -30,20 +30,19 @@ struct SettingsView: View {
                     LabeledContent("Curated Themes", value: "\(FichaThemes.all.count) premade · \(themeStore.customThemes.count) custom")
                     LabeledContent("Theme Readability", value: "\(contrastReport.aaCompliantStaticThemes) WCAG AA+ · \(contrastReport.dynamicThemes) Adaptive")
                     if auditReport.totalDocuments > 0 {
+                        // A `Label` as the value stretches the whole row on iOS 27, so compose it by hand.
                         LabeledContent("Sizing Health") {
-                            if auditReport.errorCount == 0 && auditReport.warningCount == 0 {
-                                Label("All \(auditReport.totalDocuments) clean", systemImage: "checkmark.shield.fill")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.green)
-                            } else {
-                                Label(
-                                    "\(auditReport.cleanDocuments)/\(auditReport.totalDocuments) clean · \(auditReport.errorCount)E \(auditReport.warningCount)W",
-                                    systemImage: "exclamationmark.triangle.fill"
-                                )
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(auditReport.errorCount > 0 ? .red : .orange)
-                                .monospacedDigit()
+                            let isClean = auditReport.errorCount == 0 && auditReport.warningCount == 0
+                            HStack(spacing: 4) {
+                                Image(systemName: isClean ? "checkmark.shield.fill" : "exclamationmark.triangle.fill")
+                                    .accessibilityHidden(true)
+                                Text(isClean
+                                    ? "All \(auditReport.totalDocuments) clean"
+                                    : "\(auditReport.cleanDocuments)/\(auditReport.totalDocuments) clean · \(auditReport.errorCount)E \(auditReport.warningCount)W")
                             }
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(isClean ? .green : auditReport.errorCount > 0 ? .red : .orange)
+                            .monospacedDigit()
                         }
                         LabeledContent("Reload Budget", value: "\(smartStackSummary.optimalBudgetCount)/\(smartStackSummary.totalDocuments) optimal · avg \(Int(smartStackSummary.averageEstimatedDailyReloads.rounded()))/day")
                     }

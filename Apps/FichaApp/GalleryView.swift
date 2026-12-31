@@ -354,21 +354,40 @@ private struct PresetCard: View {
                 data: sampleData
             )
 
-            HStack(spacing: 8) {
-                Button("Use Preset", systemImage: "plus.square.on.square") {
-                    onUse(effectiveDocument)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityLabel(Text("Use \(preset.name) preset"))
+            // Full labels where they fit; on narrow screens the secondary actions shrink to icons
+            // so the primary buttons are never squeezed into wrapped, truncated text.
+            ViewThatFits(in: .horizontal) {
+                actionRow(compact: false)
+                actionRow(compact: true)
+            }
+            .controlSize(.small)
+        }
+        .padding()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .onChange(of: preferredFamily) { _, newFamily in
+            previewFamily = newFamily
+        }
+    }
 
-                Button("Customize", systemImage: "slider.horizontal.3") {
-                    onCustomize(effectiveDocument)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel(Text("Customize \(preset.name)"))
+    private func actionRow(compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button("Use Preset", systemImage: "plus.square.on.square") {
+                onUse(effectiveDocument)
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityLabel(Text("Use \(preset.name) preset"))
+            .fixedSize()
 
-                Spacer(minLength: 0)
+            Button("Customize", systemImage: "slider.horizontal.3") {
+                onCustomize(effectiveDocument)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel(Text("Customize \(preset.name)"))
+            .fixedSize()
 
+            Spacer(minLength: 0)
+
+            Group {
                 if families.count > 1 {
                     Button("All Sizes", systemImage: "rectangle.3.group", action: onInspectAllSizes)
                         .buttonStyle(.bordered)
@@ -390,12 +409,8 @@ private struct PresetCard: View {
                 }
                 .accessibilityLabel(Text("Preview theme for \(preset.name)"))
             }
-            .controlSize(.small)
-        }
-        .padding()
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .onChange(of: preferredFamily) { _, newFamily in
-            previewFamily = newFamily
+            .labelStyle(SecondaryActionLabelStyle(compact: compact))
+            .fixedSize()
         }
     }
 
@@ -406,6 +421,19 @@ private struct PresetCard: View {
             .padding(.vertical, 2)
             .foregroundStyle(.secondary)
             .background(Color.secondary.opacity(0.14), in: Capsule())
+    }
+}
+
+private struct SecondaryActionLabelStyle: LabelStyle {
+    let compact: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            if !compact {
+                configuration.title
+            }
+        }
     }
 }
 
