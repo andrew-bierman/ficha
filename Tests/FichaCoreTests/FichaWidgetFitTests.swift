@@ -48,6 +48,35 @@ final class FichaWidgetFitTests: XCTestCase {
         XCTAssertEqual(cropped, [], "\(cropped.count):\n" + cropped.joined(separator: "\n"))
     }
 
+    /// Nothing in a circular Lock Screen slot is long enough to be cut off.
+    func testCircularSlotsHoldOnlyShortValues() {
+        var long: [String] = []
+        for preset in FichaPresets.all {
+            let data = FichaTimelinePlanner.sampleData(for: preset)
+            let engine = FichaTemplateEngine()
+            func visit(_ node: WidgetNode) {
+                if node.type == .text || node.type == .badge {
+                    let text = engine.render(node.text ?? "", data: data, now: Date())
+                    if text.count > FichaCircularLayout.maxCharacters { long.append("\(preset.name): \(text)") }
+                }
+                node.children?.forEach(visit)
+            }
+            visit(FichaDocumentView.displayedRoot(for: preset, family: .accessoryCircular, data: data))
+        }
+        XCTAssertEqual(long, [], long.joined(separator: "\n"))
+    }
+
+    func testShortValue() {
+        XCTAssertEqual(FichaCircularLayout.shortValue("42%"), "42%")
+        XCTAssertEqual(FichaCircularLayout.shortValue("Yield 3.42%"), "3.42%")
+        XCTAssertEqual(FichaCircularLayout.shortValue("6.2 ft @ 14s"), "6.2 ft")
+        XCTAssertEqual(FichaCircularLayout.shortValue("70° · Eco"), "70°")
+        XCTAssertEqual(FichaCircularLayout.shortValue("Fri · Jan 1"), "Fri")
+        XCTAssertNil(FichaCircularLayout.shortValue("January 2027"))
+        XCTAssertNil(FichaCircularLayout.shortValue("Good Morning"))
+        XCTAssertNil(FichaCircularLayout.shortValue("San Francisco"))
+    }
+
     /// A large widget is not one or two short lines in an empty card.
     func testLargeWidgetsFillTheCard() {
         var sparse: [String] = []
