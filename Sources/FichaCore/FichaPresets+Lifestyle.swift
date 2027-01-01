@@ -1050,7 +1050,7 @@ extension FichaPresets {
             sampleJSON: """
             {
               "sessionLabel": "Deep Work",
-              "sessionEnd": "today 23:59",
+              "sessionEnd": "in 25m",
               "breakHint": "Break · 5 min"
             }
             """

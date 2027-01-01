@@ -100,6 +100,10 @@ public struct FichaTemplateEngine: Sendable {
         if rendered.hasPrefix("today ") {
             return FormatterCache.shared.todayAt(rendered.dropFirst("today ".count), now: now)
         }
+        // `"in 25m"`: that many minutes from `now`, for sample timers.
+        if rendered.hasPrefix("in "), rendered.hasSuffix("m"), let minutes = Int(rendered.dropFirst(3).dropLast()) {
+            return now.addingTimeInterval(TimeInterval(minutes * 60))
+        }
         return FormatterCache.shared.parseDate(rendered)
     }
 

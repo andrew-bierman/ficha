@@ -325,7 +325,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"task":"Ship Liquid Glass v2","endsAt":"today 23:59","goal":6,"minutes":[75,100,125,90,150,110,125],"days":["M","T","W","T","F","S","S"]}
+            {"task":"Ship Liquid Glass v2","endsAt":"in 25m","goal":6,"minutes":[75,100,125,90,150,110,125],"days":["M","T","W","T","F","S","S"]}
             """
         ),
         root: glassPomodoroMediumRoot,

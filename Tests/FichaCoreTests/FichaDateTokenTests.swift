@@ -44,6 +44,10 @@ final class FichaDateTokenTests: XCTestCase {
         XCTAssertEqual(engine.resolveDate("today 18:30", now: date(2027, 1, 1, 9)), date(2027, 1, 1, 18, 30))
     }
 
+    func testSampleTimersCountFromNow() {
+        XCTAssertEqual(engine.resolveDate("in 25m", now: date(2027, 1, 1, 9)), date(2027, 1, 1, 9, 25))
+    }
+
     func testNoPresetPrintsARawFraction() {
         let now = date(2027, 1, 1, 12)
         var raw: [String] = []
