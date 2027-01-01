@@ -1224,6 +1224,7 @@ extension FichaPresets {
                 text: "{{date.weekdayShort}} {{date.short}} · {{temp}} · {{unread}} unread",
                 modifiers: WidgetNodeModifiers(accentable: true, monospacedDigit: true)
             ),
+            .large: standByLargeRoot(badge: "{{status}}", symbol: "sparkles", accentHex: "#38BDF8", headline: "{{nextEvent}}", detail: "{{temp}} · {{unread}} unread"),
             .small: WidgetNode(
                 type: .vstack,
                 spacing: 6,

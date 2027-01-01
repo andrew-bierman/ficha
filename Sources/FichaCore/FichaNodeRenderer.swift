@@ -169,8 +169,16 @@ public struct FichaNodeRenderer: View {
 
         case .text:
             let rendered = Self.engine.render(node.text ?? "", data: data, now: now)
-            Text(rendered)
-                .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
+            if node.modifiers?.lineLimit == 1 || !rendered.contains(where: \.isWhitespace) {
+                // A value ("$234.10", "7h 52m", "Local") shrinks to its column rather than wrapping or truncating.
+                Text(rendered)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
+            } else {
+                Text(rendered)
+                    .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
+            }
 
         case .liveDate:
             let target = node.targetDate.flatMap { Self.engine.resolveDate($0, data: data, now: now) } ?? now
@@ -226,7 +234,8 @@ public struct FichaNodeRenderer: View {
                         HStack {
                             Text(labelText)
                                 .font(.caption2.weight(.medium))
-                                .foregroundStyle(.secondary)
+                                // Not `.secondary`: under the gauge's tint that is a faint tint, unreadable on dark cards.
+                                .foregroundStyle(Color.primary.opacity(0.75))
                             Spacer()
                             Text("\(percent)%")
                                 .font(.caption2.monospacedDigit().weight(.semibold))
@@ -344,6 +353,8 @@ public struct FichaNodeRenderer: View {
                     }
                 }
             }
+            // The system style is accent-blue text on the card, which cannot be read on the dark presets.
+            .toggleStyle(FichaToggleStyle(accent: Color(hex: accentHex) ?? .accentColor))
         }
     }
 
@@ -390,5 +401,23 @@ public struct FichaNodeRenderer: View {
             return Array(staticLabels.prefix(count))
         }
         return (0..<count).map { "\($0 + 1)" }
+    }
+}
+
+/// Label in the primary color with a checkmark and accent fill when on, so state and text both stay readable.
+struct FichaToggleStyle: ToggleStyle {
+    let accent: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            if configuration.isOn {
+                Image(systemName: "checkmark")
+            }
+            configuration.label
+        }
+        .foregroundStyle(Color.primary)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(configuration.isOn ? accent.opacity(0.4) : Color.primary.opacity(0.1), in: Capsule())
     }
 }

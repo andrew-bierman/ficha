@@ -1460,6 +1460,7 @@ extension FichaPresets {
                 text: "{{date.time}} · {{date.dayPercent}} · Alarm {{alarm}}",
                 modifiers: WidgetNodeModifiers(accentable: true, monospacedDigit: true)
             ),
+            .large: standByLargeRoot(badge: "StandBy", symbol: "bed.double.fill", accentHex: "#FB7185", headline: "{{nextEvent}}", detail: "Alarm {{alarm}} · {{temp}}"),
             .small: WidgetNode(
                 type: .vstack,
                 spacing: 6,
