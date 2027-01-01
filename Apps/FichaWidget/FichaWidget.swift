@@ -110,10 +110,19 @@ struct FichaWidgetEntryView: View {
             now: entry.date,
             showsBackground: false
         )
+        .environment(\.fichaUsesFlatGlass, Self.usesFlatGlass)
         .containerBackground(for: .widget) {
             FichaDocumentBackgroundView(document: entry.document, family: resolvedFamily)
+                .environment(\.fichaUsesFlatGlass, Self.usesFlatGlass)
         }
     }
+
+    /// Confirmed blank on the Mac desktop. Not checked on iPhone or iPad, which keep the glass effect.
+    #if os(macOS)
+    private static let usesFlatGlass = true
+    #else
+    private static let usesFlatGlass = false
+    #endif
 
     private var resolvedFamily: WidgetFamilyKind {
         FichaTimelinePlanner.familyKind(for: widgetFamily, fallback: entry.document.family)

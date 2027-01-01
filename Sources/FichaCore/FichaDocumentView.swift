@@ -3,6 +3,12 @@ import SwiftUI
 import WidgetKit
 #endif
 
+public extension EnvironmentValues {
+    /// Set by the widget extension where WidgetKit cannot draw `glassEffect`: a widget that uses it comes out
+    /// blank, content included. Glass is then drawn with plain fills.
+    @Entry var fichaUsesFlatGlass: Bool = false
+}
+
 /// Renders a complete `WidgetDocument` including its background, accent, and recursive `root` node.
 /// Shared by both `FichaApp` (live previews) and `FichaWidget` (WidgetKit extension) for 100% identical rendering.
 public struct FichaDocumentView: View {
@@ -83,6 +89,7 @@ public struct FichaDocumentBackgroundView: View {
     public let document: WidgetDocument
     public let family: WidgetFamilyKind
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.fichaUsesFlatGlass) private var usesFlatGlass
 
     public init(document: WidgetDocument, family: WidgetFamilyKind) {
         self.document = document
@@ -121,7 +128,14 @@ public struct FichaDocumentBackgroundView: View {
             case .system:
                 Color.clear
             case .liquidGlass:
-                if #available(iOS 26.0, macOS 26.0, *) {
+                if usesFlatGlass {
+                    LinearGradient(
+                        colors: (document.appearance == .light ? ["#F8FAFC", "#E2E8F0"] : ["#1E293B", "#0F172A"])
+                            .compactMap { Color(hex: $0) },
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                } else if #available(iOS 26.0, macOS 26.0, *) {
                     Color.clear
                         .glassEffect(
                             // Dark glass is tinted so light text stays readable over a white backdrop.
