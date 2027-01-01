@@ -388,12 +388,9 @@ extension FichaPresets {
                 ),
                 glassCard(
                     [
-                        WidgetNode(type: .text, text: "{{kr1Label}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, lineLimit: 1)),
-                        WidgetNode(type: .gauge, label: "KR1", valueTemplate: "{{kr1}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#34D399")),
-                        WidgetNode(type: .text, text: "{{kr2Label}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, lineLimit: 1)),
-                        WidgetNode(type: .gauge, label: "KR2", valueTemplate: "{{kr2}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#818CF8")),
-                        WidgetNode(type: .text, text: "{{kr3Label}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, lineLimit: 1)),
-                        WidgetNode(type: .gauge, label: "KR3", valueTemplate: "{{kr3}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#F59E0B"))
+                        WidgetNode(type: .gauge, label: "{{kr1Label}}", valueTemplate: "{{kr1}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#34D399")),
+                        WidgetNode(type: .gauge, label: "{{kr2Label}}", valueTemplate: "{{kr2}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#818CF8")),
+                        WidgetNode(type: .gauge, label: "{{kr3Label}}", valueTemplate: "{{kr3}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#F59E0B"))
                     ],
                     spacing: 4
                 )
@@ -891,7 +888,7 @@ extension FichaPresets {
     private static var glassTravelDockSmallRoot: WidgetNode {
         WidgetNode(
             type: .vstack,
-            spacing: 8,
+            spacing: 4,
             alignment: .leading,
             children: [
                 glassBadge("{{city}}", systemName: "airplane", accentHex: "#38BDF8"),
@@ -907,7 +904,7 @@ extension FichaPresets {
                     columns: 2
                 )
             ],
-            modifiers: WidgetNodeModifiers(padding: 12)
+            modifiers: WidgetNodeModifiers(padding: 9)
         )
     }
 
@@ -1655,12 +1652,9 @@ extension FichaPresets {
                 ),
                 glassCard(
                     [
-                        WidgetNode(type: .text, text: "Dining · {{dining}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, monospacedDigit: true)),
-                        WidgetNode(type: .gauge, label: "Dining", valueTemplate: "{{diningRatio}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#F59E0B")),
-                        WidgetNode(type: .text, text: "Groceries · {{groceries}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, monospacedDigit: true)),
-                        WidgetNode(type: .gauge, label: "Groceries", valueTemplate: "{{groceryRatio}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#34D399")),
-                        WidgetNode(type: .text, text: "Travel · {{travel}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, monospacedDigit: true)),
-                        WidgetNode(type: .gauge, label: "Travel", valueTemplate: "{{travelRatio}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8"))
+                        WidgetNode(type: .gauge, label: "Dining · {{dining}}", valueTemplate: "{{diningRatio}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#F59E0B")),
+                        WidgetNode(type: .gauge, label: "Groceries · {{groceries}}", valueTemplate: "{{groceryRatio}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#34D399")),
+                        WidgetNode(type: .gauge, label: "Travel · {{travel}}", valueTemplate: "{{travelRatio}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8"))
                     ],
                     spacing: 4
                 )
@@ -1672,7 +1666,7 @@ extension FichaPresets {
     private static var glassBudgetLargeRoot: WidgetNode {
         WidgetNode(
             type: .vstack,
-            spacing: 12,
+            spacing: 9,
             alignment: .leading,
             children: [
                 WidgetNode(

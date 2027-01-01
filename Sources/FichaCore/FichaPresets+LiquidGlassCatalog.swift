@@ -46,7 +46,7 @@ extension FichaPresets {
     private static var glassRoReadinessSmallRoot: WidgetNode {
         WidgetNode(
             type: .vstack,
-            spacing: 8,
+            spacing: 5,
             alignment: .leading,
             children: [
                 WidgetNode(
@@ -82,7 +82,7 @@ extension FichaPresets {
                     modifiers: WidgetNodeModifiers(padding: 6, surface: .liquidGlass, cornerRadius: 10, font: .style("caption2"), weight: .semibold)
                 )
             ],
-            modifiers: WidgetNodeModifiers(padding: 14)
+            modifiers: WidgetNodeModifiers(padding: 11)
         )
     }
 

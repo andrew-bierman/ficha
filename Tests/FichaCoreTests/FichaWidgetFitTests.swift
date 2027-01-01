@@ -27,30 +27,6 @@ final class FichaWidgetFitTests: XCTestCase {
         XCTAssertEqual(empty, [], empty.joined(separator: "\n"))
     }
 
-    /// Layouts already taller than their widget when this check was added. Fix and remove; never add.
-    private static let knownCropped: Set<String> = [
-        "Year / Quarter / Month Progress [small]",
-        "Year / Quarter / Month Progress [medium]",
-        "Daylight & Life Progress Rings [small]",
-        "Interactive Daily Checklist [small]",
-        "2×2 Habit Tally Grid [medium]",
-        "App & Shortcut Dock [small]",
-        "Weekly Metrics & Grid [small]",
-        "GitHub Repo Pulse [medium]",
-        "Studio Control Center [small]",
-        "Studio Control Center [medium]",
-        "AQI & UV Index Monitor [small]",
-        "Portfolio Breakdown Chart [small]",
-        "Pinned Sticky Note [medium]",
-        "Liquid Glass Readiness & Vitals [small]",
-        "Liquid Glass Year Progress Editorial [medium]",
-        "Liquid Glass Studio Dock [small]",
-        "Liquid Glass Quarter OKRs [medium]",
-        "Liquid Glass Travel Dock [small]",
-        "Liquid Glass Spend Envelope [medium]",
-        "Liquid Glass Spend Envelope [large]"
-    ]
-
     /// The smallest height the content can shrink to fits the widget, so nothing is cropped away.
     func testNothingIsTallerThanItsWidget() {
         var cropped: [String] = []
@@ -64,7 +40,7 @@ final class FichaWidgetFitTests: XCTestCase {
                 .frame(width: size.width)
                 let needed = NSHostingController(rootView: view)
                     .sizeThatFits(in: CGSize(width: size.width, height: 0)).height
-                if needed > size.height + 1, !Self.knownCropped.contains("\(preset.name) [\(family.rawValue)]") {
+                if needed > size.height + 1 {
                     cropped.append("\(preset.name) [\(family.rawValue)] \(Int(needed)) > \(Int(size.height))")
                 }
             }
