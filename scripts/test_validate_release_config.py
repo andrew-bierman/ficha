@@ -67,6 +67,14 @@ class ValidateReleaseConfigTests(unittest.TestCase):
             self.assertTrue(any("must be opaque" in p for p in problems), problems)
             self.assertTrue(any("unreferenced PNG file: Orphan.png" in p for p in problems), problems)
 
+    def test_submitted_marketing_version_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            submitted = validator.SUBMITTED_VERSIONS[0]
+            (root / "project.yml").write_text(f'    MARKETING_VERSION: "{submitted}"\n', encoding="utf-8")
+            problems = validator.validate_project_and_export(root)
+            self.assertTrue(any("already submitted to Apple" in p for p in problems), problems)
+
     def test_missing_project_key_and_bad_export_plist_caught(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

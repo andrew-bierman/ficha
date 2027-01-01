@@ -18,6 +18,9 @@ ASC_LIMITS = {
     "promotional_text": 170,
     "description": 4000,
 }
+# Versions already submitted to Apple on any platform. Never ship another build under one of these:
+# when you submit a version, add it here and bump MARKETING_VERSION in project.yml in the same change.
+SUBMITTED_VERSIONS = ("0.1.0",)
 REQUIRED_PROJECT_YML_FRAGMENTS = (
     "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO",
     "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad:",
@@ -215,6 +218,14 @@ def validate_project_and_export(root: Path) -> list[str]:
         team_id = team_match.group(1) if team_match else ""
         if not team_id:
             problems.append("project.yml missing DEVELOPMENT_TEAM")
+        versions = re.findall(r"^\s*MARKETING_VERSION:\s*[\"']?([0-9.]+)[\"']?\s*$", text, re.MULTILINE)
+        if not versions:
+            problems.append("project.yml missing MARKETING_VERSION")
+        for version in versions:
+            if version in SUBMITTED_VERSIONS:
+                problems.append(
+                    f"project.yml MARKETING_VERSION {version} was already submitted to Apple; use a new version"
+                )
 
     export_plist = root / "Apps/FichaApp/ExportOptions-AppStore.plist"
     if not export_plist.is_file():
