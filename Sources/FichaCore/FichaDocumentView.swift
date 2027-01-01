@@ -48,10 +48,22 @@ public struct FichaDocumentView: View {
         return root
     }
 
+    /// What a widget of `family` draws: a Lock Screen slot without its own layout gets a simple one, because the
+    /// Home Screen layout would only be cropped there.
+    public static func displayedRoot(for document: WidgetDocument, family: WidgetFamilyKind) -> WidgetNode {
+        var displayed = document
+        if family.isAccessory, family != document.family, document.familyLayouts?[family] == nil {
+            var layouts = document.familyLayouts ?? [:]
+            layouts[family] = FichaFamilyLayoutAdapter.adapt(document, to: family)
+            displayed.familyLayouts = layouts
+        }
+        return resolvedActiveRoot(for: displayed, family: family)
+    }
+
     @Environment(\.colorScheme) private var colorScheme
 
     public var body: some View {
-        let rootNode = Self.resolvedActiveRoot(for: document, family: family)
+        let rootNode = Self.displayedRoot(for: document, family: family)
         let content = ZStack {
             if showsBackground {
                 FichaDocumentBackgroundView(document: document, family: family)

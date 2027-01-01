@@ -188,7 +188,8 @@ struct FichaCircularGaugeView: View, Equatable {
 
     private var gauge: some View {
         Gauge(value: value, in: bounds) {
-            Text(label)
+            // The opening at the bottom of the ring holds only a few characters; longer names would read "Boardi…".
+            Text(label.count <= 6 ? label : "")
         } currentValueLabel: {
             Text("\(percent)%")
         }

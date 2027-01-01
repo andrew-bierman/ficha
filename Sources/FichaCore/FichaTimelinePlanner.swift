@@ -245,7 +245,11 @@ public enum FichaTimelinePlanner {
               let dict = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else {
             return [:]
         }
-        return dict
+        // Placeholders and previews draw this directly, so a rotating preset needs its first entry filled in.
+        guard let path = document.entriesPath, let first = (dict[path] as? [[String: Any]])?.first else {
+            return dict
+        }
+        return dict.merging(first) { current, _ in current }
     }
 
     /// Finest rate at which the built-in date tokens used anywhere in `document` (every family layout) change.

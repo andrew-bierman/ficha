@@ -366,6 +366,7 @@ extension FichaPresets {
                 text: "{{date.weekdayShort}} {{date.short}} · {{temp}} · Alarm {{alarm}}",
                 modifiers: WidgetNodeModifiers(accentable: true, monospacedDigit: true)
             ),
+            .large: standByLargeRoot(badge: "Alarm {{alarm}}", symbol: "alarm.fill", accentHex: "#F59E0B", headline: "{{temp}} · {{condition}}", detail: "Battery {{battery}}%"),
             .small: WidgetNode(
                 type: .vstack,
                 spacing: 6,
