@@ -78,7 +78,8 @@ def check(shots, names, rects):
         for label, box in boxes.items():
             share = edges(luma, box)
             print(f"{index:03d}\t{label}\t{share:.4f}\t{preset}")
-            if share < 0.002:
+            # A blank card scores 0; a sparse layout on an extra-large card can be under 0.002.
+            if share < 0.0003:
                 blank.append(f"{preset} ({label})")
     print(f"checked {len(presets)} presets in {len(boxes)} sizes, {len(blank)} blank")
     for entry in blank:
