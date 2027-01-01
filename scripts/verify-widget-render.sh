@@ -7,7 +7,8 @@
 #
 # The simulator lives in its own device set, so tools that slim the default simulators (disabling chronod,
 # which draws widgets) leave it alone. Set FICHA_SWEEP_UDID to reuse a prepared one, for example after
-# choosing the Tinted or Clear Home Screen style by hand.
+# choosing the Tinted or Clear Home Screen style by hand. A reused simulator can keep the last run's
+# timeline, which the check reports as screenshots that barely change; a new one never does.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -49,8 +50,6 @@ else
 fi
 sim boot "$udid" 2>/dev/null || true
 sim bootstatus "$udid" -b >/dev/null
-# A reused simulator keeps the last run's timeline until the app is removed.
-sim uninstall "$udid" $app 2>/dev/null || true
 sim install "$udid" "$derived/Build/Products/Release-iphonesimulator/FichaApp.app"
 sim launch "$udid" $app >/dev/null
 sleep 20
