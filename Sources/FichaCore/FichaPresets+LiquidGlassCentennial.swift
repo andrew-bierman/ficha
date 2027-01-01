@@ -14,7 +14,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"weekLabel":"W14","timezone":"PDT","nextBlock":"10:30 Deep Work"}
+            {"weekLabel":"W{{date.week}}","timezone":"{{date.timezone}}","nextBlock":"10:30 Deep Work"}
             """
         ),
         root: glassDeskChronoMediumRoot,
@@ -167,7 +167,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"sf":"09:41","nyc":"12:41","lon":"17:41","tok":"01:41","overlap":"SF ↔ LON · 2h left","overlapPct":0.68}
+            {"sf":"{{time.America/Los_Angeles}}","nyc":"{{time.America/New_York}}","lon":"{{time.Europe/London}}","tok":"{{time.Asia/Tokyo}}","overlap":"SF ↔ LON · 2h left","overlapPct":0.68}
             """
         ),
         root: glassTeamTZMediumRoot,
@@ -321,7 +321,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"quarter":"Q2 2026","overall":0.78,"overallPct":"78%","kr1Label":"100 Widget Catalog","kr1":0.92,"kr2Label":"99.95% Crash-Free","kr2":0.84,"kr3Label":"Sub-50ms Render","kr3":0.58}
+            {"quarter":"{{date.quarter}} {{date.year}}","overall":0.78,"overallPct":"78%","kr1Label":"100 Widget Catalog","kr1":0.92,"kr2Label":"99.95% Crash-Free","kr2":0.84,"kr3Label":"Sub-50ms Render","kr3":0.58}
             """
         ),
         root: glassOKRMediumRoot,
@@ -862,7 +862,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"city":"Tokyo","localTime":"18:45 JST","fxRate":"$1 = ¥154"}
+            {"city":"Tokyo","localTime":"{{time.Asia/Tokyo}} JST","fxRate":"$1 = ¥154"}
             """
         ),
         root: glassTravelDockMediumRoot,

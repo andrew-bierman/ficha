@@ -154,7 +154,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"c1Name":"San Francisco","c1Code":"SFO","c1Time":"09:41","c1Offset":"Local","c2Name":"New York","c2Code":"NYC","c2Time":"12:41","c2Offset":"+3h","c3Name":"London","c3Code":"LON","c3Time":"17:41","c3Offset":"+8h","c4Name":"Tokyo","c4Code":"TYO","c4Time":"02:41","c4Offset":"+17h"}
+            {"c1Name":"San Francisco","c1Code":"SFO","c1Time":"{{time.America/Los_Angeles}}","c1Offset":"Pacific","c2Name":"New York","c2Code":"NYC","c2Time":"{{time.America/New_York}}","c2Offset":"+3h","c3Name":"London","c3Code":"LON","c3Time":"{{time.Europe/London}}","c3Offset":"+8h","c4Name":"Tokyo","c4Code":"TYO","c4Time":"{{time.Asia/Tokyo}}","c4Offset":"+17h"}
             """
         ),
         root: glassWorldClockMediumRoot,
@@ -325,7 +325,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"task":"Ship Liquid Glass v2","endsAt":"2026-12-31T23:59:59Z","goal":6,"minutes":[75,100,125,90,150,110,125],"days":["M","T","W","T","F","S","S"]}
+            {"task":"Ship Liquid Glass v2","endsAt":"today 23:59","goal":6,"minutes":[75,100,125,90,150,110,125],"days":["M","T","W","T","F","S","S"]}
             """
         ),
         root: glassPomodoroMediumRoot,

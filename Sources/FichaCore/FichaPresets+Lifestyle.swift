@@ -328,14 +328,14 @@ extension FichaPresets {
             sampleJSON: """
             {
               "city1": "San Francisco",
-              "time1": "08:42",
-              "day1": "Mon",
+              "time1": "{{time.America/Los_Angeles}}",
+              "day1": "{{weekday.America/Los_Angeles}}",
               "city2": "New York",
-              "time2": "11:42",
-              "day2": "Mon",
+              "time2": "{{time.America/New_York}}",
+              "day2": "{{weekday.America/New_York}}",
               "city3": "Tokyo",
-              "time3": "01:42",
-              "day3": "Tue"
+              "time3": "{{time.Asia/Tokyo}}",
+              "day3": "{{weekday.Asia/Tokyo}}"
             }
             """
         ),
@@ -448,8 +448,8 @@ extension FichaPresets {
         dataSource: WidgetDataSource(
             sampleJSON: """
             {
-              "quarter": "Q4",
-              "quarterProgress": 0.92
+              "quarter": "{{date.quarter}}",
+              "quarterProgress": "{{date.quarterProgress}}"
             }
             """
         ),
@@ -994,7 +994,7 @@ extension FichaPresets {
             sampleJSON: """
             {
               "sessionLabel": "Deep Work",
-              "sessionEnd": "2026-12-28T15:30:00Z",
+              "sessionEnd": "today 23:59",
               "breakHint": "Break · 5 min"
             }
             """

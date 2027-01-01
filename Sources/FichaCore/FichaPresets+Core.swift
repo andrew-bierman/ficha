@@ -261,7 +261,7 @@ extension FichaPresets {
             sampleJSON: """
             {
               "event": "v1.0 Launch",
-              "daysLeft": "14",
+              "daysLeft": "{{countdown.2027-07-01}}",
               "progress": 0.72
             }
             """
@@ -824,7 +824,7 @@ extension FichaPresets {
             sampleJSON: """
             {
               "session": "Deep Work",
-              "endsAt": "2026-12-26T22:00:00Z"
+              "endsAt": "today 23:59"
             }
             """
         ),

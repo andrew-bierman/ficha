@@ -255,6 +255,10 @@ public enum FichaTimelinePlanner {
     /// Finest rate at which the built-in date tokens used anywhere in `document` (every family layout) change.
     public static func timeGranularity(for document: WidgetDocument) -> FichaTimeGranularity {
         var finest = FichaTimeGranularity.fixed
+        // Sample values may name clock tokens too.
+        forEachTemplateToken(in: document.dataSource?.sampleJSON ?? "") { name, _ in
+            finest = max(finest, granularity(ofToken: name))
+        }
         forEachLayoutNode(of: document) { node in
             forEachDateTemplate(in: node) { template in
                 forEachTemplateToken(in: template) { name, _ in
@@ -475,14 +479,16 @@ public enum FichaTimelinePlanner {
         case "date.time", "date.time12":
             return .minute
         case "date.dayProgress", "date.monthProgress", "date.yearProgress",
-             "date.dayPercent", "date.monthPercent", "date.yearPercent":
+             "date.dayPercent", "date.monthPercent", "date.yearPercent", "date.quarterProgress":
             return .progress
         case "date.greeting":
             return .hour
-        case "date.day", "date.weekday", "date.weekdayShort", "date.short", "date.month", "date.year", "date.iso":
+        case "date.day", "date.weekday", "date.weekdayShort", "date.short", "date.month", "date.year", "date.iso",
+             "date.quarter", "date.week", "date.timezone":
             return .day
         default:
-            return name.hasPrefix("countdown.") ? .day : .fixed
+            if name.hasPrefix("time.") { return .minute }
+            return name.hasPrefix("countdown.") || name.hasPrefix("weekday.") ? .day : .fixed
         }
     }
 
