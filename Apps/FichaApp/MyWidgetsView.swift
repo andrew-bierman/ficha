@@ -105,8 +105,10 @@ struct MyWidgetsView: View {
     @ViewBuilder
     private var splitView: some View {
         #if os(macOS)
-        // Not a NavigationSplitView: nested in the app's sidebar TabView, its detail column is inset by the
-        // app sidebar's width a second time, which leaves a wide empty gap beside the list.
+        // Never a NavigationSplitView here: nested in the app's `.sidebarAdaptable` TabView, which is a split
+        // view itself, the two resize each other until AppKit gives up and throws ("more Update Constraints in
+        // Window passes than there are views"), which crashes when this tab is showing at launch. Its detail
+        // column is also inset by the app sidebar's width a second time, leaving a wide gap beside the list.
         HSplitView {
             sidebar
                 .frame(minWidth: 220, idealWidth: 260, maxWidth: 360, maxHeight: .infinity)
