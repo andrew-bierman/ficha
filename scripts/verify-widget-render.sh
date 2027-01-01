@@ -49,6 +49,8 @@ else
 fi
 sim boot "$udid" 2>/dev/null || true
 sim bootstatus "$udid" -b >/dev/null
+# A reused simulator keeps the last run's timeline until the app is removed.
+sim uninstall "$udid" $app 2>/dev/null || true
 sim install "$udid" "$derived/Build/Products/Release-iphonesimulator/FichaApp.app"
 sim launch "$udid" $app >/dev/null
 sleep 20
@@ -63,13 +65,6 @@ echo "$start $interval" >"$group/render-sweep.txt"
 sim boot "$udid"
 sim bootstatus "$udid" -b >/dev/null
 sim ui "$udid" appearance "$appearance"
-# A reused simulator keeps the last run's timeline; installing again makes WidgetKit ask for a new one.
-sim install "$udid" "$derived/Build/Products/Release-iphonesimulator/FichaApp.app"
-sim launch "$udid" $app >/dev/null
-sleep 5
-sim terminate "$udid" $app
-sim launch "$udid" com.apple.mobilecal >/dev/null
-sim terminate "$udid" com.apple.mobilecal
 
 sleep $((start - $(date +%s)))
 count=$(($(wc -l <"$group/render-sweep-names.txt") + 1))

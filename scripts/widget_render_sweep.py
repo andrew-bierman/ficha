@@ -72,6 +72,7 @@ def check(shots, names, rects):
     boxes = {label: tuple(map(int, box.split(","))) for label, box in (part.split("=") for part in rects.split(";"))}
     presets = Path(names).read_text().splitlines()
     blank = []
+    seen = {label: set() for label in boxes}
     for index, preset in enumerate(presets):
         shot = Path(shots) / f"{index:03d}.png"
         luma = pixels(shot)[2]
@@ -79,11 +80,16 @@ def check(shots, names, rects):
             share = edges(luma, box)
             print(f"{index:03d}\t{label}\t{share:.4f}\t{preset}")
             # A blank card scores 0; a sparse layout on an extra-large card can be under 0.002.
+            seen[label].add(share)
             if share < 0.0003:
                 blank.append(f"{preset} ({label})")
     print(f"checked {len(presets)} presets in {len(boxes)} sizes, {len(blank)} blank")
     for entry in blank:
         print(f"BLANK: {entry}")
+    # Different presets look different. Near-identical pictures mean the widgets were not on screen.
+    static = [label for label, shares in seen.items() if len(shares) < len(presets) / 4]
+    if static:
+        sys.exit(f"screenshots barely change for {', '.join(static)}: the widgets were not drawing the sweep")
     sys.exit(1 if blank or not presets else 0)
 
 
