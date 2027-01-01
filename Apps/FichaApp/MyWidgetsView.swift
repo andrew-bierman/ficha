@@ -46,6 +46,15 @@ struct MyWidgetsView: View {
         return WidgetFamilyKind.allCases.filter { present.contains($0) }
     }
 
+    /// The Mac has no Lock Screen, so its sizes are not offered as filters there.
+    private func computeFilterFamilies() -> [WidgetFamilyKind] {
+        #if os(macOS)
+        computeAvailableFamilies().filter { !$0.isAccessory }
+        #else
+        computeAvailableFamilies()
+        #endif
+    }
+
     private func computeFilteredDocuments() -> [WidgetDocument] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let filterFamily = familyFilter
@@ -98,7 +107,8 @@ struct MyWidgetsView: View {
         #if os(macOS)
         // Never a NavigationSplitView here: nested in the app's `.sidebarAdaptable` TabView, which is a split
         // view itself, the two resize each other until AppKit gives up and throws ("more Update Constraints in
-        // Window passes than there are views"). It crashes when this tab is showing at launch.
+        // Window passes than there are views"), which crashes when this tab is showing at launch. Its detail
+        // column is also inset by the app sidebar's width a second time, leaving a wide gap beside the list.
         HSplitView {
             sidebar
                 .frame(minWidth: 220, idealWidth: 260, maxWidth: 360, maxHeight: .infinity)
@@ -158,7 +168,7 @@ struct MyWidgetsView: View {
 
     private var sidebar: some View {
         let visibleDocuments = computeFilteredDocuments()
-        let families = computeAvailableFamilies()
+        let families = computeFilterFamilies()
         return List(selection: $selectedID) {
             ForEach(visibleDocuments) { doc in
                 WidgetRow(document: doc)

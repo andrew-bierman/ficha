@@ -155,11 +155,10 @@ private struct FichaNodeSurfaceModifier: ViewModifier {
         switch surface {
         case .liquidGlass:
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            if #available(iOS 26.0, macOS 26.0, *) {
-                content.glassEffect(.regular, in: shape)
-            } else {
-                content.background(.ultraThinMaterial, in: shape)
-            }
+            // No `glassEffect`: it blanks the whole widget. See `FichaDocumentBackgroundView`.
+            content
+                .background(Color.primary.opacity(0.08), in: shape)
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
         case nil:
             content
         }
@@ -172,6 +171,7 @@ struct FichaCircularGaugeView: View, Equatable {
     let value: Double
     let bounds: ClosedRange<Double>
     let label: String
+    var symbol: String? = nil
     let percent: Int
     let tint: Color
 
@@ -189,7 +189,13 @@ struct FichaCircularGaugeView: View, Equatable {
 
     private var gauge: some View {
         Gauge(value: value, in: bounds) {
-            Text(label)
+            // The opening at the bottom of the ring holds only a few characters; longer names would read "Boardi…".
+            if let symbol {
+                Image(systemName: symbol)
+                    .accessibilityLabel(label)
+            } else {
+                Text(label.count <= 6 ? label : "")
+            }
         } currentValueLabel: {
             Text("\(percent)%")
         }

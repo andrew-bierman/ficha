@@ -251,12 +251,9 @@ extension FichaPresets {
                 ),
                 glassCard(
                     [
-                        WidgetNode(type: .text, text: "Day · {{date.dayPercent}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, monospacedDigit: true)),
                         WidgetNode(type: .gauge, label: "Day", valueTemplate: "{{date.dayProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8")),
-                        WidgetNode(type: .text, text: "{{date.month}} · {{date.monthPercent}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, monospacedDigit: true)),
-                        WidgetNode(type: .gauge, label: "Month", valueTemplate: "{{date.monthProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#34D399")),
-                        WidgetNode(type: .text, text: "{{date.year}} · {{date.yearPercent}}", modifiers: WidgetNodeModifiers(font: .style("caption2"), weight: .semibold, monospacedDigit: true)),
-                        WidgetNode(type: .gauge, label: "Year", valueTemplate: "{{date.yearProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#A855F7"))
+                        WidgetNode(type: .gauge, label: "{{date.month}}", valueTemplate: "{{date.monthProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#34D399")),
+                        WidgetNode(type: .gauge, label: "{{date.year}}", valueTemplate: "{{date.yearProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#A855F7"))
                     ],
                     spacing: 4
                 )
@@ -1298,7 +1295,7 @@ extension FichaPresets {
     private static var glassStudioDockSmallRoot: WidgetNode {
         WidgetNode(
             type: .vstack,
-            spacing: 8,
+            spacing: 5,
             alignment: .leading,
             children: [
                 glassBadge("{{date.greeting}}", systemName: "square.grid.2x2.fill", accentHex: "#60A5FA"),
@@ -1314,7 +1311,7 @@ extension FichaPresets {
                     columns: 2
                 )
             ],
-            modifiers: WidgetNodeModifiers(padding: 12)
+            modifiers: WidgetNodeModifiers(padding: 10)
         )
     }
 
@@ -1460,6 +1457,7 @@ extension FichaPresets {
                 text: "{{date.time}} · {{date.dayPercent}} · Alarm {{alarm}}",
                 modifiers: WidgetNodeModifiers(accentable: true, monospacedDigit: true)
             ),
+            .large: standByLargeRoot(badge: "StandBy", symbol: "bed.double.fill", accentHex: "#FB7185", headline: "{{nextEvent}}", detail: "Alarm {{alarm}} · {{temp}}"),
             .small: WidgetNode(
                 type: .vstack,
                 spacing: 6,

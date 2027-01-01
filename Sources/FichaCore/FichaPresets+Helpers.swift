@@ -708,4 +708,37 @@ extension FichaPresets {
             )
         )
     }
+
+    /// The large layout of the StandBy-style presets: a clock, the date, and two cards.
+    static func standByLargeRoot(
+        badge: String, symbol: String, accentHex: String, headline: String, detail: String
+    ) -> WidgetNode {
+        WidgetNode(
+            type: .vstack,
+            spacing: 10,
+            alignment: .leading,
+            children: [
+                glassBadge(badge, systemName: symbol, accentHex: accentHex),
+                WidgetNode(type: .spacer),
+                WidgetNode(type: .text, text: "{{date.time}}", modifiers: WidgetNodeModifiers(font: .size(64), weight: .bold, design: .rounded, lineLimit: 1, accentable: true, monospacedDigit: true)),
+                WidgetNode(type: .text, text: "{{date.weekday}}, {{date.short}}", modifiers: WidgetNodeModifiers(font: .style("title3"), weight: .semibold, lineLimit: 1)),
+                WidgetNode(type: .spacer),
+                glassCard(
+                    [
+                        WidgetNode(type: .text, text: headline, modifiers: WidgetNodeModifiers(font: .style("headline"), weight: .semibold, lineLimit: 2)),
+                        WidgetNode(type: .text, text: detail, modifiers: WidgetNodeModifiers(font: .style("subheadline"), lineLimit: 1))
+                    ],
+                    spacing: 4,
+                    padding: 12
+                ),
+                glassCard(
+                    [
+                        WidgetNode(type: .gauge, label: "Day Progress", valueTemplate: "{{date.dayProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: accentHex))
+                    ],
+                    padding: 12
+                )
+            ],
+            modifiers: WidgetNodeModifiers(padding: 16)
+        )
+    }
 }

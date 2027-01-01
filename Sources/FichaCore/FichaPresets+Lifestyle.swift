@@ -196,7 +196,7 @@ extension FichaPresets {
                         [
                             textNode("{{date.time12}}", size: 14, weight: .semibold, color: "#CBD5E1"),
                             WidgetNode(type: .spacer),
-                            textNode("Day {{date.dayProgress}}", size: 13, weight: .semibold, color: "#94A3B8", monospacedDigit: true)
+                            textNode("Day {{date.dayPercent}}", size: 13, weight: .semibold, color: "#94A3B8", monospacedDigit: true)
                         ],
                         spacing: 8
                     )
@@ -328,14 +328,14 @@ extension FichaPresets {
             sampleJSON: """
             {
               "city1": "San Francisco",
-              "time1": "08:42",
-              "day1": "Mon",
+              "time1": "{{time.America/Los_Angeles}}",
+              "day1": "{{weekday.America/Los_Angeles}}",
               "city2": "New York",
-              "time2": "11:42",
-              "day2": "Mon",
+              "time2": "{{time.America/New_York}}",
+              "day2": "{{weekday.America/New_York}}",
               "city3": "Tokyo",
-              "time3": "01:42",
-              "day3": "Tue"
+              "time3": "{{time.Asia/Tokyo}}",
+              "day3": "{{weekday.Asia/Tokyo}}"
             }
             """
         ),
@@ -448,8 +448,8 @@ extension FichaPresets {
         dataSource: WidgetDataSource(
             sampleJSON: """
             {
-              "quarter": "Q4",
-              "quarterProgress": 0.92
+              "quarter": "{{date.quarter}}",
+              "quarterProgress": "{{date.quarterProgress}}"
             }
             """
         ),
@@ -460,13 +460,13 @@ extension FichaPresets {
                         symbolNode("chart.bar.fill", size: 14, color: "#C4B5FD"),
                         textNode("{{date.year}} PROGRESS", size: 12, weight: .black, color: "#F8FAFC"),
                         WidgetNode(type: .spacer),
-                        badgeNode("Day {{date.dayProgress}}", systemName: "sun.max.fill", color: "#E0F2FE", background: "#0369A1", size: 9, padding: 4, cornerRadius: 6),
+                        badgeNode("Day {{date.dayPercent}}", systemName: "sun.max.fill", color: "#E0F2FE", background: "#0369A1", size: 9, padding: 4, cornerRadius: 6),
                         badgeNode("{{quarter}}", color: "#FEF3C7", background: "#6D28D9", size: 10, padding: 4, cornerRadius: 6)
                     ],
                     spacing: 6
                 ),
                 gaugeNode(
-                    label: "Year {{date.yearProgress}}",
+                    label: "Year",
                     valueTemplate: "{{date.yearProgress}}",
                     style: .linear,
                     color: "#8B5CF6",
@@ -500,6 +500,24 @@ extension FichaPresets {
             padding: 12
         ),
         familyLayouts: [
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("{{date.year}} PROGRESS", size: 12, weight: .black, color: "#F8FAFC"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{quarter}}", color: "#FEF3C7", background: "#6D28D9", size: 10, padding: 3, cornerRadius: 6)
+                        ],
+                        spacing: 6
+                    ),
+                    gaugeNode(label: "Year", valueTemplate: "{{date.yearProgress}}", style: .linear, color: "#8B5CF6", frame: WidgetFrame(maxWidth: "infinity")),
+                    gaugeNode(label: "Quarter {{quarter}}", valueTemplate: "{{quarterProgress}}", style: .linear, color: "#F59E0B", frame: WidgetFrame(maxWidth: "infinity")),
+                    gaugeNode(label: "{{date.month}}", valueTemplate: "{{date.monthProgress}}", style: .linear, color: "#38BDF8", frame: WidgetFrame(maxWidth: "infinity"))
+                ],
+                spacing: 4,
+                alignment: .leading,
+                padding: 12
+            ),
             .small: vstackNode(
                 [
                     hstackNode(
@@ -514,7 +532,7 @@ extension FichaPresets {
                     gaugeNode(label: "Quarter {{quarter}}", valueTemplate: "{{quarterProgress}}", style: .linear, color: "#F59E0B"),
                     gaugeNode(label: "{{date.month}}", valueTemplate: "{{date.monthProgress}}", style: .linear, color: "#38BDF8")
                 ],
-                spacing: 7,
+                spacing: 5,
                 alignment: .leading,
                 padding: 12
             ),
@@ -748,6 +766,18 @@ extension FichaPresets {
             padding: 12
         ),
         familyLayouts: [
+            .small: vstackNode(
+                [
+                    textNode("Checklist", size: 12, weight: .bold, color: "#FAFAFA"),
+                    toggleNode(symbol: "circle", label: "{{task1}}", stateKey: "todo_1", defaultValue: true, color: "#F9A8D4", size: 11),
+                    toggleNode(symbol: "circle", label: "{{task2}}", stateKey: "todo_2", defaultValue: false, color: "#F9A8D4", size: 11),
+                    toggleNode(symbol: "circle", label: "{{task3}}", stateKey: "todo_3", defaultValue: false, color: "#F9A8D4", size: 11),
+                    toggleNode(symbol: "circle", label: "{{task4}}", stateKey: "todo_4", defaultValue: false, color: "#F9A8D4", size: 11)
+                ],
+                spacing: 4,
+                alignment: .leading,
+                padding: 10
+            ),
             .large: vstackNode(
                 [
                     hstackNode(
@@ -852,6 +882,32 @@ extension FichaPresets {
             padding: 12
         ),
         familyLayouts: [
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("square.grid.2x2.fill", size: 13, color: "#7DD3FC"),
+                            textNode("HABIT TALLY", size: 11, weight: .black, color: "#E0F2FE"),
+                            WidgetNode(type: .spacer),
+                            badgeNode("Tap to add", systemName: "hand.tap.fill", color: "#E0F2FE", background: "#0369A1", size: 10, padding: 4, cornerRadius: 6)
+                        ],
+                        spacing: 6
+                    ),
+                    gridNode(
+                        [
+                            tallyTile(symbol: "drop.fill", title: "Water", countTemplate: "{{state.water_tally | 0}}", stateKey: "water_tally", symbolColor: "#7DD3FC", background: "#075985"),
+                            tallyTile(symbol: "figure.walk", title: "Steps", countTemplate: "{{state.steps_tally | 0}}", stateKey: "steps_tally", symbolColor: "#86EFAC", background: "#166534"),
+                            tallyTile(symbol: "book.fill", title: "Pages", countTemplate: "{{state.pages_tally | 0}}", stateKey: "pages_tally", symbolColor: "#FDE68A", background: "#854D0E"),
+                            tallyTile(symbol: "brain.head.profile", title: "Focus", countTemplate: "{{state.focus_tally | 0}}", stateKey: "focus_tally", symbolColor: "#F0ABFC", background: "#6B21A8")
+                        ],
+                        columns: 4,
+                        spacing: 6
+                    )
+                ],
+                spacing: 8,
+                alignment: .leading,
+                padding: 12
+            ),
             .small: vstackNode(
                 [
                     hstackNode(
@@ -994,7 +1050,7 @@ extension FichaPresets {
             sampleJSON: """
             {
               "sessionLabel": "Deep Work",
-              "sessionEnd": "2026-12-28T15:30:00Z",
+              "sessionEnd": "in 25m",
               "breakHint": "Break · 5 min"
             }
             """
@@ -1131,13 +1187,13 @@ extension FichaPresets {
                         actionTile(symbol: "gearshape.fill", title: "Settings", color: "#94A3B8", url: "x-apple.systempreferences:")
                     ],
                     columns: 2,
-                    spacing: 7,
+                    spacing: 5,
                     alignment: .leading
                 )
             ],
-            spacing: 8,
+            spacing: 5,
             alignment: .leading,
-            padding: 12
+            padding: 9
         ),
         familyLayouts: [
             .medium: vstackNode(

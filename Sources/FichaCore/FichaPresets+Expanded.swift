@@ -230,9 +230,9 @@ extension FichaPresets {
                 WidgetNode(type: .spacer),
                 gaugeNode(label: "{{date.month}}", valueTemplate: "{{date.monthProgress}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity"))
             ],
-            spacing: 6,
+            spacing: 3,
             alignment: .leading,
-            padding: 13
+            padding: 10
         ),
         familyLayouts: [
             .medium: vstackNode(
@@ -992,6 +992,64 @@ extension FichaPresets {
             padding: 18
         ),
         familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("server.rack", size: 13, color: "#38BDF8"),
+                            textNode("{{cluster}}", size: 12, weight: .bold, color: "#F8FAFC", design: .monospaced, lineLimit: 1)
+                        ],
+                        spacing: 5
+                    ),
+                    gaugeNode(label: "CPU Load", valueTemplate: "{{cpu}}", style: .linear, color: "#38BDF8", frame: WidgetFrame(maxWidth: "infinity")),
+                    gaugeNode(label: "Memory", valueTemplate: "{{ram}}", style: .linear, color: "#A78BFA", frame: WidgetFrame(maxWidth: "infinity")),
+                    gaugeNode(label: "NVMe Disk", valueTemplate: "{{disk}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity"))
+                ],
+                spacing: 5,
+                alignment: .leading,
+                padding: 12
+            ),
+            .medium: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            symbolNode("server.rack", size: 14, color: "#38BDF8"),
+                            textNode("{{cluster}}", size: 14, weight: .bold, color: "#F8FAFC", design: .monospaced, lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            badgeNode("Online", systemName: "checkmark.circle.fill", color: "#052E16", background: "#34D399", size: 10, padding: 3, cornerRadius: 6),
+                            buttonNode(symbol: "arrow.clockwise", label: "Sync", action: WidgetNodeAction(type: .refresh), color: "#E0F2FE", background: "#0369A1", padding: 4, cornerRadius: 7, size: 10)
+                        ],
+                        spacing: 6
+                    ),
+                    hstackNode(
+                        [
+                            vstackNode(
+                                [
+                                gaugeNode(label: "CPU Load", valueTemplate: "{{cpu}}", style: .linear, color: "#38BDF8", frame: WidgetFrame(maxWidth: "infinity")),
+                                gaugeNode(label: "Memory", valueTemplate: "{{ram}}", style: .linear, color: "#A78BFA", frame: WidgetFrame(maxWidth: "infinity")),
+                                gaugeNode(label: "NVMe Disk", valueTemplate: "{{disk}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity"))
+                                ],
+                                spacing: 4,
+                                alignment: .leading,
+                                frame: WidgetFrame(maxWidth: "infinity")
+                            ),
+                            vstackNode(
+                                [
+                                    buttonTile(symbol: "hammer.fill", title: "Build", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/build", method: "POST"), symbolColor: "#FDE68A", background: "#78350F", height: 48),
+                                    buttonTile(symbol: "paperplane.fill", title: "Deploy", action: WidgetNodeAction(type: .webhook, webhookURL: "https://hooks.example.com/ficha/deploy", method: "POST"), symbolColor: "#6EE7B7", background: "#064E3B", height: 48)
+                                ],
+                                spacing: 6,
+                                frame: WidgetFrame(width: 90)
+                            )
+                        ],
+                        spacing: 10,
+                        alignment: .top
+                    )
+                ],
+                spacing: 7,
+                alignment: .leading,
+                padding: 12
+            ),
             .large: vstackNode(
                 [
                     hstackNode(

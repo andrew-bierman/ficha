@@ -65,6 +65,15 @@ public enum FichaFamilyFilter: String, CaseIterable, Identifiable, Sendable, Has
 
     public var id: String { rawValue }
 
+    /// The filters to offer on this platform. The Mac has no Lock Screen.
+    public static var offered: [FichaFamilyFilter] {
+        #if os(macOS)
+        allCases.filter { $0 != .lockScreen }
+        #else
+        allCases
+        #endif
+    }
+
     public var title: String {
         switch self {
         case .all: "All"

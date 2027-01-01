@@ -48,10 +48,29 @@ public struct FichaDocumentView: View {
         return root
     }
 
+    /// What a widget of `family` draws: a Lock Screen slot without its own layout gets a simple one, because the
+    /// Home Screen layout would only be cropped there.
+    public static func displayedRoot(
+        for document: WidgetDocument,
+        family: WidgetFamilyKind,
+        data: [String: Any] = [:],
+        now: Date = Date()
+    ) -> WidgetNode {
+        var displayed = document
+        if family.isAccessory, family != document.family, document.familyLayouts?[family] == nil {
+            var layouts = document.familyLayouts ?? [:]
+            layouts[family] = FichaFamilyLayoutAdapter.adapt(document, to: family)
+            displayed.familyLayouts = layouts
+        }
+        let root = resolvedActiveRoot(for: displayed, family: family)
+        guard family == .accessoryCircular else { return root }
+        return FichaCircularLayout.fitted(root, document: document, data: data, now: now)
+    }
+
     @Environment(\.colorScheme) private var colorScheme
 
     public var body: some View {
-        let rootNode = Self.resolvedActiveRoot(for: document, family: family)
+        let rootNode = Self.displayedRoot(for: document, family: family, data: data, now: now)
         let content = ZStack {
             if showsBackground {
                 FichaDocumentBackgroundView(document: document, family: family)
@@ -121,16 +140,14 @@ public struct FichaDocumentBackgroundView: View {
             case .system:
                 Color.clear
             case .liquidGlass:
-                if #available(iOS 26.0, macOS 26.0, *) {
-                    Color.clear
-                        .glassEffect(
-                            // Dark glass is tinted so light text stays readable over a white backdrop.
-                            document.appearance == .light ? .regular : .regular.tint(.black.opacity(0.4)),
-                            in: RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous)
-                        )
-                } else {
-                    Rectangle().fill(.ultraThinMaterial)
-                }
+                // Plain fills, never `glassEffect`: WidgetKit cannot archive it, and a widget that uses it comes
+                // out blank, content included. The app previews draw through here too, so they match.
+                LinearGradient(
+                    colors: (document.appearance == .light ? ["#F8FAFC", "#E2E8F0"] : ["#1E293B", "#0F172A"])
+                        .compactMap { Color(hex: $0) },
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
             }
         }
     }

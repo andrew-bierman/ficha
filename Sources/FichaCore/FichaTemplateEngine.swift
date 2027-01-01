@@ -97,6 +97,13 @@ public struct FichaTemplateEngine: Sendable {
             return Date(timeIntervalSince1970: seconds)
         }
 
+        if rendered.hasPrefix("today ") {
+            return FormatterCache.shared.todayAt(rendered.dropFirst("today ".count), now: now)
+        }
+        // `"in 25m"`: that many minutes from `now`, for sample timers.
+        if rendered.hasPrefix("in "), rendered.hasSuffix("m"), let minutes = Int(rendered.dropFirst(3).dropLast()) {
+            return now.addingTimeInterval(TimeInterval(minutes * 60))
+        }
         return FormatterCache.shared.parseDate(rendered)
     }
 
@@ -178,13 +185,34 @@ public struct FichaTemplateEngine: Sendable {
         }
 
         if let value = lookup(keyPath: keySlice, in: data), let text = stringify(value) {
-            return text
+            return resolvingBuiltIns(in: text, now: now)
         }
 
         return fallbackSlice.map(String.init) ?? "—"
     }
 
+    /// A data value may itself name built-in tokens (`"{{time.Asia/Tokyo}} JST"`), so that sample data can show
+    /// today's date and live clocks. Only built-ins are resolved, and only one level deep.
+    private func resolvingBuiltIns(in value: String, now: Date) -> String {
+        guard value.contains("{{") else { return value }
+        var result = ""
+        var rest = Substring(value)
+        while let open = rest.range(of: "{{"), let close = rest[open.upperBound...].range(of: "}}") {
+            let name = rest[open.upperBound..<close.lowerBound]
+            result += rest[..<open.lowerBound]
+            result += resolveBuiltIn(Substring(name.trimmingCharacters(in: .whitespaces)), now: now)
+                ?? String(rest[open.lowerBound..<close.upperBound])
+            rest = rest[close.upperBound...]
+        }
+        return result + rest
+    }
+
     private func resolveBuiltIn(_ keyPath: Substring, now: Date) -> String? {
+        // `time.<IANA zone>` and `weekday.<IANA zone>`: the clock and day somewhere else.
+        for (prefix, format) in [("time.", "HH:mm"), ("weekday.", "EEE")] where keyPath.hasPrefix(prefix) {
+            guard let zone = TimeZone(identifier: String(keyPath.dropFirst(prefix.count))) else { return nil }
+            return Self.formatDate(now, format: format, timeZone: zone)
+        }
         if keyPath.hasPrefix("date.") {
             switch keyPath {
             case "date.time":
@@ -219,6 +247,14 @@ public struct FichaTemplateEngine: Sendable {
                 return "\(Int((FormatterCache.shared.yearProgress(for: now) * 100).rounded()))%"
             case "date.greeting":
                 return FormatterCache.shared.greeting(for: now)
+            case "date.quarter":
+                return "Q\(FormatterCache.shared.quarter(for: now))"
+            case "date.quarterProgress":
+                return Self.formatProgress(FormatterCache.shared.quarterProgress(for: now))
+            case "date.week":
+                return String(FormatterCache.shared.isoWeek(for: now))
+            case "date.timezone":
+                return TimeZone.current.abbreviation(for: now) ?? TimeZone.current.identifier
             default:
                 return nil
             }
@@ -339,8 +375,8 @@ public struct FichaTemplateEngine: Sendable {
         CFGetTypeID(number) == CFBooleanGetTypeID()
     }
 
-    private static func formatDate(_ date: Date, format: String) -> String {
-        FormatterCache.shared.formatDisplayDate(date, format: format)
+    private static func formatDate(_ date: Date, format: String, timeZone: TimeZone? = nil) -> String {
+        FormatterCache.shared.formatDisplayDate(date, format: format, timeZone: timeZone)
     }
 }
 
@@ -411,7 +447,7 @@ private final class FormatterCache: @unchecked Sendable {
         return gregorianFormatterLocked(for: format).date(from: raw)
     }
 
-    func formatDisplayDate(_ date: Date, format: String) -> String {
+    func formatDisplayDate(_ date: Date, format: String, timeZone: TimeZone? = nil) -> String {
         lock.lock()
         defer { lock.unlock() }
         let formatter: DateFormatter
@@ -424,6 +460,7 @@ private final class FormatterCache: @unchecked Sendable {
             displayFormatters[format] = created
             formatter = created
         }
+        formatter.timeZone = timeZone ?? TimeZone.current
         return formatter.string(from: date)
     }
 
@@ -441,6 +478,38 @@ private final class FormatterCache: @unchecked Sendable {
         let daysInMonth = calendar.range(of: .day, in: .month, for: now)?.count ?? 31
         let elapsed = (Double(day - 1) + fractionOfDayLocked(for: now, calendar: calendar)) / Double(daysInMonth)
         return min(max(elapsed, 0), 1)
+    }
+
+    func quarter(for now: Date) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return (progressCalendarLocked().component(.month, from: now) - 1) / 3 + 1
+    }
+
+    func quarterProgress(for now: Date) -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        let calendar = progressCalendarLocked()
+        let parts = calendar.dateComponents([.year, .month], from: now)
+        let firstMonth = ((parts.month ?? 1) - 1) / 3 * 3 + 1
+        guard let start = calendar.date(from: DateComponents(year: parts.year, month: firstMonth, day: 1)),
+              let end = calendar.date(byAdding: .month, value: 3, to: start) else { return 0 }
+        return min(max(now.timeIntervalSince(start) / end.timeIntervalSince(start), 0), 1)
+    }
+
+    func isoWeek(for now: Date) -> Int {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = TimeZone.current
+        return calendar.component(.weekOfYear, from: now)
+    }
+
+    /// `"today 18:30"`: that time on the day of `now`, for samples that must not drift into the past.
+    func todayAt(_ clock: Substring, now: Date) -> Date? {
+        let parts = clock.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        return progressCalendarLocked().date(bySettingHour: parts[0], minute: parts[1], second: 0, of: now)
     }
 
     func yearProgress(for now: Date) -> Double {

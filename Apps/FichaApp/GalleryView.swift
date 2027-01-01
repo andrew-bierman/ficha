@@ -138,7 +138,7 @@ struct GalleryView: View {
 
     private func familyPicker(compact: Bool) -> some View {
         Picker("Widget Family", selection: $filter.selectedFamily) {
-            ForEach(FichaFamilyFilter.allCases) { item in
+            ForEach(FichaFamilyFilter.offered) { item in
                 Text(compact ? item.shortTitle : item.title).tag(item)
             }
         }
@@ -198,7 +198,13 @@ struct GalleryView: View {
                 filter.interactiveOnly.toggle()
             }
             ForEach(catalogIndex.categoriesWithPresets) { category in
+                #if os(macOS)
+                if category != .lockScreenStandBy {
+                    categoryChip(for: category)
+                }
+                #else
                 categoryChip(for: category)
+                #endif
             }
         }
     }
