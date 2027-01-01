@@ -196,7 +196,7 @@ extension FichaPresets {
                         [
                             textNode("{{date.time12}}", size: 14, weight: .semibold, color: "#CBD5E1"),
                             WidgetNode(type: .spacer),
-                            textNode("Day {{date.dayProgress}}", size: 13, weight: .semibold, color: "#94A3B8", monospacedDigit: true)
+                            textNode("Day {{date.dayPercent}}", size: 13, weight: .semibold, color: "#94A3B8", monospacedDigit: true)
                         ],
                         spacing: 8
                     )
@@ -460,13 +460,13 @@ extension FichaPresets {
                         symbolNode("chart.bar.fill", size: 14, color: "#C4B5FD"),
                         textNode("{{date.year}} PROGRESS", size: 12, weight: .black, color: "#F8FAFC"),
                         WidgetNode(type: .spacer),
-                        badgeNode("Day {{date.dayProgress}}", systemName: "sun.max.fill", color: "#E0F2FE", background: "#0369A1", size: 9, padding: 4, cornerRadius: 6),
+                        badgeNode("Day {{date.dayPercent}}", systemName: "sun.max.fill", color: "#E0F2FE", background: "#0369A1", size: 9, padding: 4, cornerRadius: 6),
                         badgeNode("{{quarter}}", color: "#FEF3C7", background: "#6D28D9", size: 10, padding: 4, cornerRadius: 6)
                     ],
                     spacing: 6
                 ),
                 gaugeNode(
-                    label: "Year {{date.yearProgress}}",
+                    label: "Year",
                     valueTemplate: "{{date.yearProgress}}",
                     style: .linear,
                     color: "#8B5CF6",
@@ -510,7 +510,7 @@ extension FichaPresets {
                         ],
                         spacing: 6
                     ),
-                    gaugeNode(label: "Year {{date.yearPercent}}", valueTemplate: "{{date.yearProgress}}", style: .linear, color: "#8B5CF6", frame: WidgetFrame(maxWidth: "infinity")),
+                    gaugeNode(label: "Year", valueTemplate: "{{date.yearProgress}}", style: .linear, color: "#8B5CF6", frame: WidgetFrame(maxWidth: "infinity")),
                     gaugeNode(label: "Quarter {{quarter}}", valueTemplate: "{{quarterProgress}}", style: .linear, color: "#F59E0B", frame: WidgetFrame(maxWidth: "infinity")),
                     gaugeNode(label: "{{date.month}}", valueTemplate: "{{date.monthProgress}}", style: .linear, color: "#38BDF8", frame: WidgetFrame(maxWidth: "infinity"))
                 ],

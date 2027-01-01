@@ -44,6 +44,26 @@ final class FichaDateTokenTests: XCTestCase {
         XCTAssertEqual(engine.resolveDate("today 18:30", now: date(2027, 1, 1, 9)), date(2027, 1, 1, 18, 30))
     }
 
+    func testNoPresetPrintsARawFraction() {
+        let now = date(2027, 1, 1, 12)
+        var raw: [String] = []
+        for preset in FichaPresets.all {
+            for family in WidgetFamilyKind.allCases {
+                func visit(_ node: WidgetNode) {
+                    for template in [node.text, node.label].compactMap({ $0 }) where template.contains("{{date.") {
+                        let text = render(template, now)
+                        if text.range(of: #"\b0\.\d{3,}"#, options: .regularExpression) != nil {
+                            raw.append("\(preset.name) [\(family.rawValue)] \(text)")
+                        }
+                    }
+                    node.children?.forEach(visit)
+                }
+                visit(preset.resolvedRoot(for: family))
+            }
+        }
+        XCTAssertEqual(raw, [], raw.joined(separator: "\n"))
+    }
+
     func testClockPresetsKeepTicking() {
         for name in ["World Clock Trio", "Liquid Glass World Clock", "Liquid Glass Team Timezones"] {
             let preset = FichaPresets.all.first { $0.name == name }!
