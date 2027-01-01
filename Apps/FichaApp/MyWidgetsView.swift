@@ -21,7 +21,9 @@ struct MyWidgetsView: View {
     @State private var searchText = ""
     @State private var familyFilter: WidgetFamilyKind?
     @State private var liquidGlassOnly = false
+    #if os(iOS)
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
+    #endif
 
     private var hasActiveFilter: Bool {
         familyFilter != nil || liquidGlassOnly
@@ -42,6 +44,15 @@ struct MyWidgetsView: View {
             }
         }
         return WidgetFamilyKind.allCases.filter { present.contains($0) }
+    }
+
+    /// The Mac has no Lock Screen, so its sizes are not offered as filters there.
+    private func computeFilterFamilies() -> [WidgetFamilyKind] {
+        #if os(macOS)
+        computeAvailableFamilies().filter { !$0.isAccessory }
+        #else
+        computeAvailableFamilies()
+        #endif
     }
 
     private func computeFilteredDocuments() -> [WidgetDocument] {
@@ -91,34 +102,52 @@ struct MyWidgetsView: View {
         self.onUnsavedChangesChange = onUnsavedChangesChange
     }
 
-    var body: some View {
+    @ViewBuilder
+    private var splitView: some View {
+        #if os(macOS)
+        // Not a NavigationSplitView: nested in the app's sidebar TabView, its detail column is inset by the
+        // app sidebar's width a second time, which leaves a wide empty gap beside the list.
+        HSplitView {
+            sidebar
+                .frame(minWidth: 220, idealWidth: 260, maxWidth: 360, maxHeight: .infinity)
+            detail
+                .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .navigationTitle("My Widgets")
+        #else
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebar
                 .navigationTitle("My Widgets")
-                #if os(iOS)
                 // Omit `max:` on iOS so fold-aligned poses on iPhone Duo can widen the sidebar to the fold.
                 .navigationSplitViewColumnWidth(min: 240, ideal: 300)
-                #else
-                .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
-                #endif
         } detail: {
-            if let selectedID, let document = store.document(id: selectedID) {
-                WidgetEditorView(store: store, document: document) { hasUnsavedChanges in
-                    onUnsavedChangesChange(document.id, hasUnsavedChanges)
-                }
-                    .id(document.id)
-            } else {
-                ContentUnavailableView {
-                    Label("Select a Widget", systemImage: "rectangle.stack")
-                } description: {
-                    Text("Choose a widget from the sidebar or create a new one.")
-                } actions: {
-                    Button("New Blank Widget", systemImage: "plus", action: addBlankWidget)
-                        .buttonStyle(.borderedProminent)
-                }
-            }
+            detail
         }
         .navigationSplitViewStyle(.balanced)
+        #endif
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let selectedID, let document = store.document(id: selectedID) {
+            WidgetEditorView(store: store, document: document) { hasUnsavedChanges in
+                onUnsavedChangesChange(document.id, hasUnsavedChanges)
+            }
+                .id(document.id)
+        } else {
+            ContentUnavailableView {
+                Label("Select a Widget", systemImage: "rectangle.stack")
+            } description: {
+                Text("Choose a widget from the sidebar or create a new one.")
+            } actions: {
+                Button("New Blank Widget", systemImage: "plus", action: addBlankWidget)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    var body: some View {
+        splitView
         #if os(iOS)
         .onChange(of: horizontalSizeClass) { _, newSizeClass in
             if newSizeClass == .regular, selectedID == nil {
@@ -137,7 +166,7 @@ struct MyWidgetsView: View {
 
     private var sidebar: some View {
         let visibleDocuments = computeFilteredDocuments()
-        let families = computeAvailableFamilies()
+        let families = computeFilterFamilies()
         return List(selection: $selectedID) {
             ForEach(visibleDocuments) { doc in
                 WidgetRow(document: doc)
