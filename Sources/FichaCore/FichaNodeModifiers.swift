@@ -171,6 +171,7 @@ struct FichaCircularGaugeView: View, Equatable {
     let value: Double
     let bounds: ClosedRange<Double>
     let label: String
+    var symbol: String? = nil
     let percent: Int
     let tint: Color
 
@@ -189,7 +190,12 @@ struct FichaCircularGaugeView: View, Equatable {
     private var gauge: some View {
         Gauge(value: value, in: bounds) {
             // The opening at the bottom of the ring holds only a few characters; longer names would read "Boardi…".
-            Text(label.count <= 6 ? label : "")
+            if let symbol {
+                Image(systemName: symbol)
+                    .accessibilityLabel(label)
+            } else {
+                Text(label.count <= 6 ? label : "")
+            }
         } currentValueLabel: {
             Text("\(percent)%")
         }

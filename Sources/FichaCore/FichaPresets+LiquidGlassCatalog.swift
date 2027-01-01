@@ -46,7 +46,7 @@ extension FichaPresets {
     private static var glassRoReadinessSmallRoot: WidgetNode {
         WidgetNode(
             type: .vstack,
-            spacing: 8,
+            spacing: 5,
             alignment: .leading,
             children: [
                 WidgetNode(
@@ -82,7 +82,7 @@ extension FichaPresets {
                     modifiers: WidgetNodeModifiers(padding: 6, surface: .liquidGlass, cornerRadius: 10, font: .style("caption2"), weight: .semibold)
                 )
             ],
-            modifiers: WidgetNodeModifiers(padding: 14)
+            modifiers: WidgetNodeModifiers(padding: 11)
         )
     }
 
@@ -455,7 +455,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"origin":"SFO","destination":"NRT","flight":"JL 001","gate":"G94","seat":"4A","status":"On Time","progress":0.74,"departISO":"2026-12-31T18:30:00Z"}
+            {"origin":"SFO","destination":"NRT","flight":"JL 001","gate":"G94","seat":"4A","status":"On Time","progress":0.74,"departISO":"today 18:30"}
             """
         ),
         root: glassFlightMediumRoot,

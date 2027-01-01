@@ -264,6 +264,7 @@ public struct FichaNodeRenderer: View {
                     value: clamped,
                     bounds: minVal...maxVal,
                     label: labelText.isEmpty ? "Gauge" : labelText,
+                    symbol: node.systemName,
                     percent: percent,
                     tint: tint
                 )

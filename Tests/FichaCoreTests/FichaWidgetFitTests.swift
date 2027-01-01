@@ -27,30 +27,6 @@ final class FichaWidgetFitTests: XCTestCase {
         XCTAssertEqual(empty, [], empty.joined(separator: "\n"))
     }
 
-    /// Layouts already taller than their widget when this check was added. Fix and remove; never add.
-    private static let knownCropped: Set<String> = [
-        "Year / Quarter / Month Progress [small]",
-        "Year / Quarter / Month Progress [medium]",
-        "Daylight & Life Progress Rings [small]",
-        "Interactive Daily Checklist [small]",
-        "2×2 Habit Tally Grid [medium]",
-        "App & Shortcut Dock [small]",
-        "Weekly Metrics & Grid [small]",
-        "GitHub Repo Pulse [medium]",
-        "Studio Control Center [small]",
-        "Studio Control Center [medium]",
-        "AQI & UV Index Monitor [small]",
-        "Portfolio Breakdown Chart [small]",
-        "Pinned Sticky Note [medium]",
-        "Liquid Glass Readiness & Vitals [small]",
-        "Liquid Glass Year Progress Editorial [medium]",
-        "Liquid Glass Studio Dock [small]",
-        "Liquid Glass Quarter OKRs [medium]",
-        "Liquid Glass Travel Dock [small]",
-        "Liquid Glass Spend Envelope [medium]",
-        "Liquid Glass Spend Envelope [large]"
-    ]
-
     /// The smallest height the content can shrink to fits the widget, so nothing is cropped away.
     func testNothingIsTallerThanItsWidget() {
         var cropped: [String] = []
@@ -64,12 +40,41 @@ final class FichaWidgetFitTests: XCTestCase {
                 .frame(width: size.width)
                 let needed = NSHostingController(rootView: view)
                     .sizeThatFits(in: CGSize(width: size.width, height: 0)).height
-                if needed > size.height + 1, !Self.knownCropped.contains("\(preset.name) [\(family.rawValue)]") {
+                if needed > size.height + 1 {
                     cropped.append("\(preset.name) [\(family.rawValue)] \(Int(needed)) > \(Int(size.height))")
                 }
             }
         }
         XCTAssertEqual(cropped, [], "\(cropped.count):\n" + cropped.joined(separator: "\n"))
+    }
+
+    /// Nothing in a circular Lock Screen slot is long enough to be cut off.
+    func testCircularSlotsHoldOnlyShortValues() {
+        var long: [String] = []
+        for preset in FichaPresets.all {
+            let data = FichaTimelinePlanner.sampleData(for: preset)
+            let engine = FichaTemplateEngine()
+            func visit(_ node: WidgetNode) {
+                if node.type == .text || node.type == .badge {
+                    let text = engine.render(node.text ?? "", data: data, now: Date())
+                    if text.count > FichaCircularLayout.maxCharacters { long.append("\(preset.name): \(text)") }
+                }
+                node.children?.forEach(visit)
+            }
+            visit(FichaDocumentView.displayedRoot(for: preset, family: .accessoryCircular, data: data))
+        }
+        XCTAssertEqual(long, [], long.joined(separator: "\n"))
+    }
+
+    func testShortValue() {
+        XCTAssertEqual(FichaCircularLayout.shortValue("42%"), "42%")
+        XCTAssertEqual(FichaCircularLayout.shortValue("Yield 3.42%"), "3.42%")
+        XCTAssertEqual(FichaCircularLayout.shortValue("6.2 ft @ 14s"), "6.2 ft")
+        XCTAssertEqual(FichaCircularLayout.shortValue("70° · Eco"), "70°")
+        XCTAssertEqual(FichaCircularLayout.shortValue("Fri · Jan 1"), "Fri")
+        XCTAssertNil(FichaCircularLayout.shortValue("January 2027"))
+        XCTAssertNil(FichaCircularLayout.shortValue("Good Morning"))
+        XCTAssertNil(FichaCircularLayout.shortValue("San Francisco"))
     }
 
     /// A large widget is not one or two short lines in an empty card.

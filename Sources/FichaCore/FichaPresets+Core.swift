@@ -261,7 +261,7 @@ extension FichaPresets {
             sampleJSON: """
             {
               "event": "v1.0 Launch",
-              "daysLeft": "14",
+              "daysLeft": "{{countdown.2027-07-01}}",
               "progress": 0.72
             }
             """
@@ -824,7 +824,7 @@ extension FichaPresets {
             sampleJSON: """
             {
               "session": "Deep Work",
-              "endsAt": "2026-12-26T22:00:00Z"
+              "endsAt": "today 23:59"
             }
             """
         ),
@@ -1121,6 +1121,17 @@ extension FichaPresets {
             modifiers: WidgetNodeModifiers(padding: 16)
         ),
         familyLayouts: [
+            .small: vstackNode(
+                [
+                    textNode("{{title}}", size: 13, weight: .bold, color: "#FAFAFA", lineLimit: 1),
+                    chartNode(valuesKey: "counts", chartType: .bar, labelsKey: "days", showAxes: false, color: "#34D399", height: 64, frameMaxWidth: "infinity"),
+                    textNode("Total {{total}}", size: 12, weight: .bold, color: "#FAFAFA", lineLimit: 1, monospacedDigit: true),
+                    textNode("P95 {{p95}}", size: 11, weight: .semibold, color: "#34D399", lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 5,
+                alignment: .leading,
+                padding: 12
+            ),
             .medium: vstackNode(
                 [
                     hstackNode(

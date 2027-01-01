@@ -49,7 +49,7 @@ extension FichaPresets {
                     background: "#FFFFFF08",
                     cornerRadius: 10
                 ),
-                sparklineNode(valuesKey: "starsTrend", color: "#A78BFA", height: 48),
+                sparklineNode(valuesKey: "starsTrend", color: "#A78BFA", height: 32),
                 hstackNode(
                     [
                         symbolNode("star.fill", size: 10, color: "#FACC15"),
@@ -638,6 +638,25 @@ extension FichaPresets {
             padding: 12
         ),
         familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("{{city}}", size: 12, weight: .bold, color: "#ECFDF5", lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{aqiLabel}}", color: "#052E16", background: "#34D399", size: 10, padding: 3, cornerRadius: 6)
+                        ],
+                        spacing: 5
+                    ),
+                    textNode("{{aqi}} AQI", size: 20, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                    gaugeNode(label: "Air Quality", valueTemplate: "{{aqiProgress}}", style: .linear, color: "#34D399", frame: WidgetFrame(maxWidth: "infinity")),
+                    textNode("UV {{uv}} · {{uvLabel}}", size: 13, weight: .bold, color: "#FDE68A", lineLimit: 1, monospacedDigit: true),
+                    gaugeNode(label: "UV Index", valueTemplate: "{{uvProgress}}", style: .linear, color: "#F59E0B", frame: WidgetFrame(maxWidth: "infinity"))
+                ],
+                spacing: 4,
+                alignment: .leading,
+                padding: 12
+            ),
             .medium: hstackNode(
                 [
                     vstackNode(
@@ -1005,6 +1024,24 @@ extension FichaPresets {
             padding: 18
         ),
         familyLayouts: [
+            .small: vstackNode(
+                [
+                    hstackNode(
+                        [
+                            textNode("PORTFOLIO", size: 10, weight: .black, color: "#DDD6FE", lineLimit: 1),
+                            WidgetNode(type: .spacer),
+                            badgeNode("{{change}}", color: "#052E16", background: "#34D399", size: 10, padding: 3, cornerRadius: 6)
+                        ],
+                        spacing: 4
+                    ),
+                    textNode("{{total}}", size: 24, weight: .black, color: "#FFFFFF", design: .rounded, lineLimit: 1, monospacedDigit: true),
+                    chartNode(valuesKey: "allocation", chartType: .bar, labelsKey: "labels", showAxes: false, color: "#A78BFA", height: 60, frameMaxWidth: "infinity"),
+                    textNode("Basis {{costBasis}}", size: 10, weight: .medium, color: "#A5B4FC", lineLimit: 1, monospacedDigit: true)
+                ],
+                spacing: 5,
+                alignment: .leading,
+                padding: 12
+            ),
             .medium: hstackNode(
                 [
                     vstackNode(
@@ -1282,7 +1319,7 @@ extension FichaPresets {
                             hstackNode([symbolNode("circle.fill", size: 7, color: "#B45309"), textNode("{{line2}}", size: 15, weight: .semibold, color: "#422006")], spacing: 7),
                             hstackNode([symbolNode("circle.fill", size: 7, color: "#B45309"), textNode("{{line3}}", size: 15, weight: .semibold, color: "#422006")], spacing: 7)
                         ],
-                        spacing: 8,
+                        spacing: 3,
                         alignment: .leading
                     ),
                     WidgetNode(type: .spacer),
@@ -1296,9 +1333,9 @@ extension FichaPresets {
                         spacing: 5
                     )
                 ],
-                spacing: 11,
+                spacing: 6,
                 alignment: .leading,
-                padding: 18
+                padding: 12
             )
         ]
     )
