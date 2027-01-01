@@ -78,6 +78,15 @@ public struct FichaNodeRenderer: View {
                 tint: selectionTint
             )
         )
+        // Outermost, because the frame modifiers above would reset it: a price gets its width before the spacer
+        // beside it does, so it is not shrunk next to empty space.
+        .modifier(FichaPricePriority(isPrice: isPrice))
+    }
+
+    private var isPrice: Bool {
+        guard node.type == .text else { return false }
+        let text = Self.engine.render(node.text ?? "", data: data, now: now)
+        return text.count <= 10 && text.hasPrefix("$")
     }
 
     @ViewBuilder
@@ -174,8 +183,6 @@ public struct FichaNodeRenderer: View {
                 Text(rendered)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    // Numbers get their width before spacers do, so a price is not shrunk beside empty space.
-                    .layoutPriority(rendered.contains(where: \.isNumber) ? 1 : 0)
                     .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
             } else {
                 Text(rendered)
@@ -421,5 +428,19 @@ struct FichaToggleStyle: ToggleStyle {
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
         .background(configuration.isOn ? accent.opacity(0.4) : Color.primary.opacity(0.1), in: Capsule())
+    }
+}
+
+/// Only prices get a priority: setting one on every node, even zero, changes how spacers share a row.
+private struct FichaPricePriority: ViewModifier {
+    let isPrice: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isPrice {
+            content.layoutPriority(1)
+        } else {
+            content
+        }
     }
 }
