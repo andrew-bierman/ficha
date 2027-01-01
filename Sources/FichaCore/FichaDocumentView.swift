@@ -121,16 +121,14 @@ public struct FichaDocumentBackgroundView: View {
             case .system:
                 Color.clear
             case .liquidGlass:
-                if #available(iOS 26.0, macOS 26.0, *) {
-                    Color.clear
-                        .glassEffect(
-                            // Dark glass is tinted so light text stays readable over a white backdrop.
-                            document.appearance == .light ? .regular : .regular.tint(.black.opacity(0.4)),
-                            in: RoundedRectangle(cornerRadius: family.previewCornerRadius, style: .continuous)
-                        )
-                } else {
-                    Rectangle().fill(.ultraThinMaterial)
-                }
+                // Plain fills, never `glassEffect`: WidgetKit cannot archive it, and a widget that uses it comes
+                // out blank, content included. The app previews draw through here too, so they match.
+                LinearGradient(
+                    colors: (document.appearance == .light ? ["#F8FAFC", "#E2E8F0"] : ["#1E293B", "#0F172A"])
+                        .compactMap { Color(hex: $0) },
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
             }
         }
     }
