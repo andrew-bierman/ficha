@@ -251,9 +251,9 @@ extension FichaPresets {
                 ),
                 glassCard(
                     [
-                        WidgetNode(type: .gauge, label: "Day · {{date.dayPercent}}", valueTemplate: "{{date.dayProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8")),
-                        WidgetNode(type: .gauge, label: "{{date.month}} · {{date.monthPercent}}", valueTemplate: "{{date.monthProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#34D399")),
-                        WidgetNode(type: .gauge, label: "{{date.year}} · {{date.yearPercent}}", valueTemplate: "{{date.yearProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#A855F7"))
+                        WidgetNode(type: .gauge, label: "Day", valueTemplate: "{{date.dayProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#38BDF8")),
+                        WidgetNode(type: .gauge, label: "{{date.month}}", valueTemplate: "{{date.monthProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#34D399")),
+                        WidgetNode(type: .gauge, label: "{{date.year}}", valueTemplate: "{{date.yearProgress}}", minValue: 0, maxValue: 1, gaugeStyle: .linear, modifiers: WidgetNodeModifiers(foregroundHex: "#A855F7"))
                     ],
                     spacing: 4
                 )

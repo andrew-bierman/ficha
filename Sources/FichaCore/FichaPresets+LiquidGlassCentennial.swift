@@ -167,7 +167,7 @@ extension FichaPresets {
         background: .liquidGlass,
         dataSource: WidgetDataSource(
             sampleJSON: """
-            {"sf":"{{time.America/Los_Angeles}}","nyc":"{{time.America/New_York}}","lon":"{{time.Europe/London}}","tok":"{{time.Asia/Tokyo}}","overlap":"SF ↔ LON · 2h left","overlapPct":0.68}
+            {"sf":"{{time.America/Los_Angeles}}","nyc":"{{time.America/New_York}}","lon":"{{time.Europe/London}}","tok":"{{time.Asia/Tokyo}}","overlap":"SF ↔ LON overlap","overlapPct":0.68}
             """
         ),
         root: glassTeamTZMediumRoot,
@@ -1648,7 +1648,7 @@ extension FichaPresets {
                         WidgetNode(type: .button, systemName: "minus", label: "-$15", action: WidgetNodeAction(type: .incrementState, stateKey: "budget_left", delta: -15), modifiers: WidgetNodeModifiers(padding: 5, surface: .liquidGlass, foregroundHex: "#34D399", cornerRadius: 8, font: .style("caption2"), weight: .bold))
                     ],
                     spacing: 5,
-                    frame: WidgetFrame(width: 138)
+                    frame: WidgetFrame(width: 118)
                 ),
                 glassCard(
                     [
