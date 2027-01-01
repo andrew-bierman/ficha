@@ -3,6 +3,7 @@
 # Home Screen and fails when one comes out blank. macOS with Xcode only; about 10 minutes per run.
 #
 #   scripts/verify-widget-render.sh <out-dir> [iphone|ipad] [light|dark]
+#   FICHA_SWEEP_SIZES=extraLarge scripts/verify-widget-render.sh <out-dir> ipad
 #
 # The simulator lives in its own device set, so tools that slim the default simulators (disabling chronod,
 # which draws widgets) leave it alone. Set FICHA_SWEEP_UDID to reuse a prepared one, for example after
@@ -25,7 +26,10 @@ case $device in
     type=com.apple.CoreSimulator.SimDeviceType.iPhone-17; sizes=${FICHA_SWEEP_SIZES:-medium,large}
     # Where those two widgets sit in an iPhone 17 screenshot.
     if [ "$sizes" = medium,large ]; then rects=${FICHA_SWEEP_RECTS:-"medium=81,273,1128,762;large=81,873,1128,1965"}; fi ;;
-  ipad) type=com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB; sizes=${FICHA_SWEEP_SIZES:-small,medium,large} ;;
+  ipad)
+    type=com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB; sizes=${FICHA_SWEEP_SIZES:-small,medium,large}
+    if [ "$sizes" = small,medium,large ]; then rects=${FICHA_SWEEP_RECTS:-"small=279,111,594,426;medium=279,501,990,819;large=1077,111,1785,819"}; fi
+    if [ "$sizes" = extraLarge ]; then rects=${FICHA_SWEEP_RECTS:-"extraLarge=285,111,1776,816"}; fi ;;
   *) echo "unknown device $device" >&2; exit 2 ;;
 esac
 
