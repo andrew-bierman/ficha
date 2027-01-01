@@ -174,6 +174,8 @@ public struct FichaNodeRenderer: View {
                 Text(rendered)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    // Numbers get their width before spacers do, so a price is not shrunk beside empty space.
+                    .layoutPriority(rendered.contains(where: \.isNumber) ? 1 : 0)
                     .multilineTextAlignment(node.alignment?.textAlignment ?? .leading)
             } else {
                 Text(rendered)
