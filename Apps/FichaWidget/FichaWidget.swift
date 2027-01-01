@@ -50,6 +50,9 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: SelectFichaWidgetIntent, in context: Context) async -> Timeline<FichaTimelineEntry> {
+        #if FICHA_RENDER_SWEEP
+        if let sweep = renderSweepTimeline() { return sweep }
+        #endif
         let family = FichaTimelinePlanner.familyKind(for: context.family)
         let document = await resolveDocument(for: configuration, family: family)
         let payload = await fetcher.fetchWidgetPayload(for: document, family: family)
@@ -71,6 +74,37 @@ struct FichaTimelineProvider: AppIntentTimelineProvider {
 
         return Timeline(entries: entries, policy: .after(plan.nextRefresh))
     }
+
+    #if FICHA_RENDER_SWEEP
+    /// `scripts/verify-widget-render.sh` only: one entry per preset at fixed times, so every preset is drawn by
+    /// the real WidgetKit renderer. The script writes "<start epoch> <seconds per preset>" to the app group.
+    private func renderSweepTimeline() -> Timeline<FichaTimelineEntry>? {
+        guard
+            let file = FileManager.default
+                .containerURL(forSecurityApplicationGroupIdentifier: FichaStore.appGroupID)?
+                .appendingPathComponent("render-sweep.txt"),
+            let text = try? String(contentsOf: file, encoding: .utf8)
+        else { return nil }
+        let values = text.split(whereSeparator: \.isWhitespace).compactMap { Double($0) }
+        guard values.count == 2 else { return nil }
+        let glass = FichaPresets.all.filter(FichaCatalogFilter.isLiquidGlass)
+        let others = FichaPresets.all.filter { !FichaCatalogFilter.isLiquidGlass($0) }
+        let sample = others.enumerated().filter { $0.offset % 8 == 0 }.map(\.element)
+        let entries = (glass + sample).enumerated().map { index, document in
+            FichaTimelineEntry(
+                date: Date(timeIntervalSince1970: values[0] + Double(index) * values[1]),
+                document: document,
+                data: FichaTimelinePlanner.sampleData(for: document),
+                images: [:],
+                relevance: nil
+            )
+        }
+        try? (glass + sample).map(\.name).joined(separator: "\n")
+            .write(to: file.deletingLastPathComponent().appendingPathComponent("render-sweep-names.txt"),
+                   atomically: true, encoding: .utf8)
+        return Timeline(entries: entries, policy: .never)
+    }
+    #endif
 
     @MainActor
     private func resolveDocument(
@@ -110,19 +144,10 @@ struct FichaWidgetEntryView: View {
             now: entry.date,
             showsBackground: false
         )
-        .environment(\.fichaUsesFlatGlass, Self.usesFlatGlass)
         .containerBackground(for: .widget) {
             FichaDocumentBackgroundView(document: entry.document, family: resolvedFamily)
-                .environment(\.fichaUsesFlatGlass, Self.usesFlatGlass)
         }
     }
-
-    /// Confirmed blank on the Mac desktop. Not checked on iPhone or iPad, which keep the glass effect.
-    #if os(macOS)
-    private static let usesFlatGlass = true
-    #else
-    private static let usesFlatGlass = false
-    #endif
 
     private var resolvedFamily: WidgetFamilyKind {
         FichaTimelinePlanner.familyKind(for: widgetFamily, fallback: entry.document.family)

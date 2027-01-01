@@ -149,22 +149,16 @@ struct FichaNodeModifierApplier: ViewModifier {
 private struct FichaNodeSurfaceModifier: ViewModifier {
     let surface: WidgetNodeSurface?
     let cornerRadius: CGFloat
-    @Environment(\.fichaUsesFlatGlass) private var usesFlatGlass
 
     @ViewBuilder
     func body(content: Content) -> some View {
         switch surface {
         case .liquidGlass:
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            if usesFlatGlass {
-                content
-                    .background(Color.primary.opacity(0.08), in: shape)
-                    .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
-            } else if #available(iOS 26.0, macOS 26.0, *) {
-                content.glassEffect(.regular, in: shape)
-            } else {
-                content.background(.ultraThinMaterial, in: shape)
-            }
+            // No `glassEffect`: it blanks the whole widget. See `FichaDocumentBackgroundView`.
+            content
+                .background(Color.primary.opacity(0.08), in: shape)
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
         case nil:
             content
         }
